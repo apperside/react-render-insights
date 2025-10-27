@@ -1,0 +1,119 @@
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import './App.css';
+
+function Counter() {
+  const [count, setCount] = useState(0);
+  const [name, setName] = useState('Counter');
+
+  const doubledCount = useMemo(() => count * 2, [count]);
+
+  const handleIncrement = useCallback(() => {
+    setCount(c => c + 1);
+  }, []);
+
+  useEffect(() => {
+    console.log('Count changed:', count);
+  }, [count]);
+
+  return (
+    <div className="card">
+      <h2>{name}</h2>
+      <div className="count-display">
+        <div>Count: {count}</div>
+        <div>Doubled: {doubledCount}</div>
+      </div>
+      <div className="button-group">
+        <button onClick={handleIncrement}>Increment</button>
+        <button onClick={() => setCount(count - 1)}>Decrement</button>
+        <button onClick={() => setName('Updated Counter')}>Change Name</button>
+      </div>
+    </div>
+  );
+}
+
+function TodoList() {
+  const [todos, setTodos] = useState<string[]>(['Learn React', 'Build awesome apps']);
+  const [inputValue, setInputValue] = useState('');
+
+  const todoCount = useMemo(() => todos.length, [todos]);
+
+  const addTodo = useCallback(() => {
+    if (inputValue.trim()) {
+      setTodos([...todos, inputValue]);
+      setInputValue('');
+    }
+  }, [inputValue, todos]);
+
+  return (
+    <div className="card">
+      <h2>Todo List ({todoCount})</h2>
+      <div className="input-group">
+        <input
+          type="text"
+          value={inputValue}
+          onChange={(e) => setInputValue(e.target.value)}
+          onKeyPress={(e) => e.key === 'Enter' && addTodo()}
+          placeholder="Add a todo..."
+        />
+        <button onClick={addTodo}>Add</button>
+      </div>
+      <ul className="todo-list">
+        {todos.map((todo, idx) => (
+          <li key={idx}>
+            {todo}
+            <button onClick={() => setTodos(todos.filter((_, i) => i !== idx))}>
+              ×
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function App() {
+  const [showCounter, setShowCounter] = useState(true);
+  const [showTodos, setShowTodos] = useState(true);
+
+  return (
+    <div className="app">
+      <header className="app-header">
+        <h1>🔍 React Render Insights Demo</h1>
+        <p>Interact with the components below!</p>
+        <div className="toggle-group">
+          <label>
+            <input
+              type="checkbox"
+              checked={showCounter}
+              onChange={(e) => setShowCounter(e.target.checked)}
+            />
+            Show Counter
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={showTodos}
+              onChange={(e) => setShowTodos(e.target.checked)}
+            />
+            Show Todos
+          </label>
+        </div>
+      </header>
+
+      <main className="app-main">
+        {showCounter && <Counter />}
+        {showTodos && <TodoList />}
+      </main>
+
+      <footer className="app-footer">
+        <p>
+          👁️ Working demo with Counter and TodoList<br/>
+          🔬 For full debugging features, add core library files<br/>
+          📖 See conversation for complete source code
+        </p>
+      </footer>
+    </div>
+  );
+}
+
+export default App;

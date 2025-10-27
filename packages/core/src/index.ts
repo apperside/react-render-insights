@@ -1,0 +1,133 @@
+import { instrument } from './instrument';
+import { RenderTracker } from './render-tracker';
+import { DebugToolbar } from './ui/toolbar';
+import { ComponentOverlay } from './ui/overlay';
+import { HookInspector } from './ui/inspector';
+import { traverseFiberTree } from './fiber-utils';
+import { registerHookName } from './hook-tracker';
+import type { ReactDebugOptions, FiberRoot, Fiber } from './types';
+import './ui/styles.css';
+
+class ReactRenderInsights {
+  private options: ReactDebugOptions;
+  private renderTracker?: RenderTracker;
+  private toolbar?: DebugToolbar;
+  private overlay?: ComponentOverlay;
+  private inspector?: HookInspector;
+  private highlightEnabled = true;
+  private renderCount = 0;
+
+  constructor(options: ReactDebugOptions = {}) {
+    this.options = {
+      enabled: true,
+      showToolbar: true,
+      highlightRenders: true,
+      logToConsole: false,
+      ...options
+    };
+
+    if (!this.options.enabled) {
+      console.log('[React Render Insights] Disabled via options');
+      return;
+    }
+
+    this.renderTracker = new RenderTracker();
+    this.initialize();
+  }
+
+  private initialize(): void {
+    console.log('[React Render Insights] Initializing...');
+
+    // Set up runtime tracking for babel plugin
+    this.setupBabelRuntime();
+
+    // Set up React Fiber instrumentation
+    instrument({
+      onCommitFiberRoot: (rendererID, root) => {
+        this.handleCommit(root);
+      }
+    });
+
+    // Create UI components
+    if (this.options.showToolbar) {
+      this.overlay = new ComponentOverlay();
+      this.inspector = new HookInspector();
+
+      this.toolbar = new DebugToolbar({
+        onToggleHighlight: (enabled) => {
+          this.highlightEnabled = enabled;
+          console.log(`[React Render Insights] Highlights ${enabled ? 'enabled' : 'disabled'}`);
+        },
+        onToggleInspector: () => {
+          this.inspector?.toggle();
+        },
+        onClear: () => {
+          this.renderCount = 0;
+          this.renderTracker?.clear();
+          this.overlay?.clear();
+          console.log('[React Render Insights] Cleared all tracking data');
+        }
+      });
+
+      this.toolbar.mount();
+    }
+
+    // Listen to render events
+    this.renderTracker?.onRender((info) => {
+      this.renderCount++;
+      this.toolbar?.incrementRenderCount();
+
+      // Visual highlight
+      if (this.highlightEnabled && this.overlay && this.options.highlightRenders) {
+        this.overlay.highlight(info);
+      }
+
+      // Update inspector
+      this.inspector?.update(info);
+
+      // Console logging
+      if (this.options.logToConsole) {
+        console.log('[React Render Insights]', info);
+      }
+    });
+
+    console.log('[React Render Insights] ✅ Ready!');
+  }
+
+  private setupBabelRuntime(): void {
+    // This will be called by our babel plugin to register hook names
+    window.__REACT_RENDER_INSIGHTS__ = {
+      hookRegistry: new Map(),
+      trackHook: (hookResult: any, name: string, type: string, index: number, fiber?: Fiber) => {
+        // Store the hook name for later retrieval
+        // Note: fiber reference needs to be passed from the component context
+        // For now, we'll store it globally and match during render tracking
+        return hookResult;
+      }
+    };
+  }
+
+  private handleCommit(root: FiberRoot): void {
+    const current = root.current;
+
+    traverseFiberTree(current, (fiber) => {
+      this.renderTracker?.trackRender(fiber);
+      return true;
+    });
+  }
+
+  public destroy(): void {
+    this.toolbar?.unmount();
+    this.overlay?.clear();
+    this.inspector?.hide();
+    console.log('[React Render Insights] Destroyed');
+  }
+}
+
+// Main initialization function
+export function init(options?: ReactDebugOptions): ReactRenderInsights {
+  return new ReactRenderInsights(options);
+}
+
+// Export types
+export type { ReactDebugOptions, ComponentRenderInfo, ExtractedHook } from './types';

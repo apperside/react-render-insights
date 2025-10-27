@@ -1,0 +1,86 @@
+// Type definitions for React internals
+export interface Fiber {
+  tag: number;
+  type: any;
+  stateNode: any;
+  memoizedState: any;
+  memoizedProps: any;
+  pendingProps: any;
+  child: Fiber | null;
+  sibling: Fiber | null;
+  return: Fiber | null;
+  alternate: Fiber | null;
+  key: string | null;
+  index: number;
+  elementType: any;
+  _debugSource?: {
+    fileName: string;
+    lineNumber: number;
+  };
+}
+
+export interface Hook {
+  memoizedState: any;
+  baseState: any;
+  queue: any;
+  baseQueue: any;
+  next: Hook | null;
+}
+
+export interface FiberRoot {
+  current: Fiber;
+  containerInfo: any;
+}
+
+export interface ExtractedHook {
+  index: number;
+  type: string;
+  name?: string;
+  value: any;
+  dependencies?: any[];
+}
+
+export interface RenderChange {
+  type: 'props' | 'state' | 'hook' | 'context' | 'parent';
+  hookName?: string;
+  hookType?: string;
+  hookIndex?: number;
+  prevValue?: any;
+  nextValue?: any;
+  propName?: string;
+}
+
+export interface ComponentRenderInfo {
+  fiber: Fiber;
+  componentName: string;
+  changes: RenderChange[];
+  renderCount: number;
+  timestamp: number;
+}
+
+export interface ReactDebugOptions {
+  enabled?: boolean;
+  showToolbar?: boolean;
+  highlightRenders?: boolean;
+  logToConsole?: boolean;
+}
+
+export interface ReactDevToolsGlobalHook {
+  checkDCE: (fn: Function) => void;
+  supportsFiber: boolean;
+  renderers: Map<number, any>;
+  onScheduleFiberRoot: ((rendererID: number, root: FiberRoot, children: any) => void) | null;
+  onCommitFiberRoot: ((rendererID: number, root: FiberRoot, priorityLevel?: any) => void) | null;
+  onCommitFiberUnmount: ((rendererID: number, fiber: Fiber) => void) | null;
+  inject: (renderer: any) => number;
+}
+
+declare global {
+  interface Window {
+    __REACT_DEVTOOLS_GLOBAL_HOOK__?: ReactDevToolsGlobalHook;
+    __REACT_RENDER_INSIGHTS__?: {
+      trackHook: (hookResult: any, name: string, type: string, index: number, fiber?: any) => any;
+      hookRegistry: Map<any, Map<number, string>>;
+    };
+  }
+}
