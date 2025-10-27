@@ -68,6 +68,7 @@ export class HookInspector {
       `;
     } else {
       const hooks = extractHooks(this.currentInfo.fiber);
+      console.log('[React Render Insights] Extracted hooks:', hooks);
 
       this.container.innerHTML = `
         <div class="rri-inspector-header">
@@ -88,13 +89,20 @@ export class HookInspector {
 
     // Attach click handlers for clickable hooks
     const clickableHooks = document.querySelectorAll('.rri-hook-clickable');
+    console.log(`[React Render Insights] Found ${clickableHooks.length} clickable hooks`);
+
     clickableHooks.forEach(hook => {
       hook.addEventListener('click', (e) => {
         const target = e.currentTarget as HTMLElement;
         const file = target.dataset.file;
         const line = target.dataset.line;
+
+        console.log(`[React Render Insights] Hook clicked - file: ${file}, line: ${line}`);
+
         if (file && line) {
           this.openInIDE(file, parseInt(line));
+        } else {
+          console.warn('[React Render Insights] No file/line data available for this hook');
         }
       });
     });
