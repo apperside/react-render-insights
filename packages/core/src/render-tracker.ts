@@ -15,14 +15,12 @@ export class RenderTracker {
     };
   }
 
-  public trackRender(fiber: Fiber): void {
-    if (!isComponent(fiber)) return;
-
-    // Only track components that actually updated during this render cycle
-    if (!didFiberUpdate(fiber)) return;
+  public trackRender(fiber: Fiber): ComponentRenderInfo | null {
+    if (!isComponent(fiber)) return null;
 
     const previous = this.previousFibers.get(fiber);
     const changes: RenderChange[] = [];
+    const hasUpdates = didFiberUpdate(fiber);
 
     if (previous) {
       // Component updated - detect what changed
@@ -39,15 +37,19 @@ export class RenderTracker {
     // Store current fiber for next comparison
     this.previousFibers.set(fiber, fiber);
 
-    // Notify listeners
+    // Return component info for the caller to decide how to handle it
     const info: ComponentRenderInfo = {
       fiber,
       componentName: getComponentName(fiber),
       changes,
       renderCount: currentCount + 1,
-      timestamp: Date.now()
+      timestamp: Date.now(),
+      // Add metadata to distinguish between components that did work vs just re-rendered
+      didWork: hasUpdates,
+      reRenderReason: hasUpdates ? 'self' : 'parent'
     };
 
+    // Still notify listeners for backward compatibility
     this.listeners.forEach(listener => {
       try {
         listener(info);
@@ -55,6 +57,8 @@ export class RenderTracker {
         console.error('[React Render Insights] Listener error:', error);
       }
     });
+
+    return info;
   }
 
   private detectChanges(prev: Fiber, next: Fiber): RenderChange[] {

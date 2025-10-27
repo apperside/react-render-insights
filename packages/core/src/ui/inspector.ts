@@ -143,7 +143,7 @@ export class HookInspector {
         <div class="rri-section-title">${this.renderCycle.length} component${this.renderCycle.length !== 1 ? 's' : ''} rendered</div>
         ${this.renderCycle.map((comp, index) => {
           const isSelected = this.currentInfo === comp;
-          const changeDesc = this.getChangeDescription(comp.changes);
+          const changeDesc = this.getChangeDescription(comp.changes, comp);
 
           return `
             <div class="rri-component-item ${isSelected ? 'rri-component-selected' : ''}"
@@ -162,8 +162,15 @@ export class HookInspector {
     `;
   }
 
-  private getChangeDescription(changes: any[]): string {
-    if (!changes || changes.length === 0) return '🔄 No changes detected';
+  private getChangeDescription(changes: any[], componentInfo?: any): string {
+    // If no changes but component info shows it didn't do work, it re-rendered due to parent
+    if ((!changes || changes.length === 0) && componentInfo?.didWork === false) {
+      return '👆 Parent re-rendered';
+    }
+
+    if (!changes || changes.length === 0) {
+      return '🔄 No changes detected';
+    }
 
     const change = changes[0]; // Take first change as primary
 
@@ -226,11 +233,23 @@ export class HookInspector {
 
   private renderChanges(info?: ComponentRenderInfo): string {
     const currentInfo = info || this.currentInfo;
-    if (!currentInfo || currentInfo.changes.length === 0) return '';
+    if (!currentInfo) return '';
 
     return `
       <div class="rri-subsection">
         <div class="rri-subsection-title">What Changed</div>
+        ${currentInfo.changes.length === 0 ? `
+          <div class="rri-change-item">
+            <div class="rri-change-type">
+              ${currentInfo.didWork === false ? '👆 Parent component re-rendered' : '🔄 No changes detected'}
+            </div>
+            ${currentInfo.reRenderReason ? `
+              <div style="margin-top: 4px; font-size: 11px; color: #718096;">
+                Reason: ${currentInfo.reRenderReason === 'self' ? 'Component did work' : 'Re-rendered due to parent'}
+              </div>
+            ` : ''}
+          </div>
+        ` : ''}
         ${currentInfo.changes.map(change => {
           let label = '';
           if (change.type === 'hook' && change.hookName) {

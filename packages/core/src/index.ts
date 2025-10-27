@@ -152,7 +152,10 @@ class ReactRenderInsights {
     this.renderCycleCount++;
 
     traverseFiberTree(current, (fiber) => {
-      this.renderTracker?.trackRender(fiber);
+      const componentInfo = this.renderTracker?.trackRender(fiber);
+      if (componentInfo) {
+        this.currentRenderCycle.push(componentInfo);
+      }
       return true;
     });
 

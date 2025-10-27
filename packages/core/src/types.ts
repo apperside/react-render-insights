@@ -60,6 +60,8 @@ export interface ComponentRenderInfo {
   changes: RenderChange[];
   renderCount: number;
   timestamp: number;
+  didWork?: boolean;
+  reRenderReason?: 'self' | 'parent';
 }
 
 export interface ReactDebugOptions {
