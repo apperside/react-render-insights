@@ -58,6 +58,10 @@ export class HookInspector {
     if (cycle.length > 0 && !this.selectedComponent) {
       this.selectedComponent = cycle[0].componentName;
       this.currentInfo = cycle[0];
+    } else if (cycle.length === 0) {
+      // Clear selection when no components in cycle
+      this.selectedComponent = null;
+      this.currentInfo = null;
     }
 
     if (this.visible) {

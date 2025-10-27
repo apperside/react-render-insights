@@ -67,7 +67,16 @@ class ReactRenderInsights {
           this.renderCount = 0;
           this.renderTracker?.clear();
           this.overlay?.clear();
-          this.inspector?.update(null as any); // Clear inspector display
+
+          // Clear render cycle data
+          this.currentRenderCycle = [];
+          this.renderCycleCount = 0;
+
+          // Reset toolbar render count
+          this.toolbar?.updateRenderCount(0);
+
+          // Clear inspector display
+          this.inspector?.updateRenderCycle([], 0);
 
           // Clear hook registry data
           if (window.__REACT_RENDER_INSIGHTS__) {
@@ -81,6 +90,9 @@ class ReactRenderInsights {
 
       this.toolbar.mount();
       this.inspector.setToolbar(this.toolbar);
+
+      // Initialize toolbar with current render count
+      this.toolbar.updateRenderCount(this.renderCount);
     }
 
     // Listen to render events
