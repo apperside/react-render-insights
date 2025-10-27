@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import './App.css';
+import { NestedExample } from './NestedExample';
 
 function Counter() {
   const [count, setCount] = useState(0);
@@ -74,6 +75,7 @@ function TodoList() {
 function App() {
   const [showCounter, setShowCounter] = useState(true);
   const [showTodos, setShowTodos] = useState(true);
+  const [showNested, setShowNested] = useState(false);
 
   return (
     <div className="app">
@@ -81,35 +83,69 @@ function App() {
         <h1>🔍 React Render Insights Demo</h1>
         <p>Interact with the components below!</p>
         <div className="toggle-group">
-          <label>
+          <label style={{ fontWeight: showNested ? 'bold' : 'normal' }}>
             <input
               type="checkbox"
-              checked={showCounter}
-              onChange={(e) => setShowCounter(e.target.checked)}
+              checked={showNested}
+              onChange={(e) => {
+                setShowNested(e.target.checked);
+                if (e.target.checked) {
+                  setShowCounter(false);
+                  setShowTodos(false);
+                }
+              }}
             />
-            Show Counter
+            Show Nested Example (Advanced)
           </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={showTodos}
-              onChange={(e) => setShowTodos(e.target.checked)}
-            />
-            Show Todos
-          </label>
+          {!showNested && (
+            <>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={showCounter}
+                  onChange={(e) => setShowCounter(e.target.checked)}
+                />
+                Show Counter
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={showTodos}
+                  onChange={(e) => setShowTodos(e.target.checked)}
+                />
+                Show Todos
+              </label>
+            </>
+          )}
         </div>
       </header>
 
       <main className="app-main">
-        {showCounter && <Counter />}
-        {showTodos && <TodoList />}
+        {showNested ? (
+          <NestedExample />
+        ) : (
+          <>
+            {showCounter && <Counter />}
+            {showTodos && <TodoList />}
+          </>
+        )}
       </main>
 
       <footer className="app-footer">
         <p>
-          👁️ Working demo with Counter and TodoList<br/>
-          🔬 For full debugging features, add core library files<br/>
-          📖 See conversation for complete source code
+          {showNested ? (
+            <>
+              🎯 Nested Components Demo - Shows render propagation<br/>
+              🔄 Click control panel buttons to trigger specific renders<br/>
+              👁️ Watch how renders cascade through the component tree
+            </>
+          ) : (
+            <>
+              👁️ Working demo with Counter and TodoList<br/>
+              🔬 For full debugging features, add core library files<br/>
+              📖 See conversation for complete source code
+            </>
+          )}
         </p>
       </footer>
     </div>

@@ -167,9 +167,11 @@ export class HookInspector {
     const change = changes[0]; // Take first change as primary
 
     if (change.type === 'hook' && change.hookName) {
-      return `🔄 State changed: ${change.hookName}${change.prevValue !== undefined ? ` (${JSON.stringify(change.prevValue)} → ${JSON.stringify(change.nextValue)})` : ''}`;
+      const diff = this.formatCompactDiff(change.prevValue, change.nextValue);
+      return `🔄 State changed: ${change.hookName}${diff ? ` ${diff}` : ''}`;
     } else if (change.type === 'props' && change.propName) {
-      return `📦 Props changed: ${change.propName}${change.prevValue !== undefined ? ` (${JSON.stringify(change.prevValue)} → ${JSON.stringify(change.nextValue)})` : ''}`;
+      const diff = this.formatCompactDiff(change.prevValue, change.nextValue);
+      return `📦 Props changed: ${change.propName}${diff ? ` ${diff}` : ''}`;
     } else if (change.type === 'parent') {
       return '👆 Parent re-rendered';
     } else if (change.type === 'state') {
@@ -179,6 +181,36 @@ export class HookInspector {
     }
 
     return `🔄 ${change.type}`;
+  }
+
+  private formatCompactDiff(prevValue: any, nextValue: any): string {
+    if (prevValue === undefined || nextValue === undefined) return '';
+
+    // For primitives, use simple arrow notation
+    if (typeof prevValue !== 'object' || typeof nextValue !== 'object' || prevValue === null || nextValue === null) {
+      return `(${this.formatShortValue(prevValue)} → ${this.formatShortValue(nextValue)})`;
+    }
+
+    // For objects/arrays, show a compact representation
+    if (Array.isArray(prevValue) && Array.isArray(nextValue)) {
+      if (prevValue.length !== nextValue.length) {
+        return `([${prevValue.length} items] → [${nextValue.length} items])`;
+      }
+    }
+
+    return `(changed)`;
+  }
+
+  private formatShortValue(value: any): string {
+    if (value === undefined) return 'undefined';
+    if (value === null) return 'null';
+    if (typeof value === 'string') return value.length > 20 ? `"${value.slice(0, 20)}..."` : `"${value}"`;
+    if (typeof value === 'boolean') return String(value);
+    if (typeof value === 'number') return String(value);
+    if (typeof value === 'function') return '[Function]';
+    if (Array.isArray(value)) return `[${value.length} items]`;
+    if (typeof value === 'object') return '{...}';
+    return String(value);
   }
 
   private renderComponentDetails(info: ComponentRenderInfo, hooks: any[]): string {
@@ -213,18 +245,117 @@ export class HookInspector {
           return `
             <div class="rri-change-item">
               <div class="rri-change-type">${label}</div>
-              ${change.prevValue !== undefined ? `
-                <div style="margin-top: 4px; font-size: 11px;">
-                  <code>${JSON.stringify(change.prevValue)}</code>
-                  →
-                  <code>${JSON.stringify(change.nextValue)}</code>
-                </div>
-              ` : ''}
+              ${change.prevValue !== undefined ? this.renderDiff(change.prevValue, change.nextValue) : ''}
             </div>
           `;
         }).join('')}
       </div>
     `;
+  }
+
+  private renderDiff(prevValue: any, nextValue: any): string {
+    // For primitive values, show inline diff
+    if (typeof prevValue !== 'object' || typeof nextValue !== 'object' || prevValue === null || nextValue === null) {
+      return `
+        <div class="rri-diff-inline">
+          <span class="rri-diff-old">${this.formatValue(prevValue)}</span>
+          <span class="rri-diff-arrow">→</span>
+          <span class="rri-diff-new">${this.formatValue(nextValue)}</span>
+        </div>
+      `;
+    }
+
+    // For arrays, show length changes and sample items
+    if (Array.isArray(prevValue) && Array.isArray(nextValue)) {
+      const lengthChanged = prevValue.length !== nextValue.length;
+      const added = nextValue.length - prevValue.length;
+
+      return `
+        <div class="rri-diff-container">
+          <div class="rri-diff-summary">
+            Array: ${prevValue.length} → ${nextValue.length} items
+            ${lengthChanged ? `<span class="rri-diff-badge">${added > 0 ? `+${added}` : added}</span>` : ''}
+          </div>
+          ${this.renderDetailedDiff(prevValue, nextValue)}
+        </div>
+      `;
+    }
+
+    // For objects, show property changes
+    if (typeof prevValue === 'object' && typeof nextValue === 'object') {
+      const prevKeys = Object.keys(prevValue);
+      const nextKeys = Object.keys(nextValue);
+      const allKeys = new Set([...prevKeys, ...nextKeys]);
+      const changedKeys: string[] = [];
+
+      allKeys.forEach(key => {
+        if (prevValue[key] !== nextValue[key]) {
+          changedKeys.push(key);
+        }
+      });
+
+      return `
+        <div class="rri-diff-container">
+          <div class="rri-diff-summary">
+            Object: ${changedKeys.length} propert${changedKeys.length === 1 ? 'y' : 'ies'} changed
+          </div>
+          ${this.renderDetailedDiff(prevValue, nextValue)}
+        </div>
+      `;
+    }
+
+    // Fallback for other types
+    return `
+      <div class="rri-diff-inline">
+        <span class="rri-diff-old">${this.formatValue(prevValue)}</span>
+        <span class="rri-diff-arrow">→</span>
+        <span class="rri-diff-new">${this.formatValue(nextValue)}</span>
+      </div>
+    `;
+  }
+
+  private renderDetailedDiff(prevValue: any, nextValue: any): string {
+    const maxDisplay = 5; // Limit displayed items for performance
+
+    try {
+      const prevStr = JSON.stringify(prevValue, null, 2);
+      const nextStr = JSON.stringify(nextValue, null, 2);
+
+      // Simple side-by-side for small values
+      if (prevStr.length < 100 && nextStr.length < 100) {
+        return `
+          <div class="rri-diff-detail">
+            <div class="rri-diff-side">
+              <div class="rri-diff-label">Previous</div>
+              <pre class="rri-diff-code rri-diff-old-bg">${prevStr}</pre>
+            </div>
+            <div class="rri-diff-side">
+              <div class="rri-diff-label">Current</div>
+              <pre class="rri-diff-code rri-diff-new-bg">${nextStr}</pre>
+            </div>
+          </div>
+        `;
+      }
+
+      // Collapsed view for large values
+      return `
+        <details class="rri-diff-collapsible">
+          <summary>View full diff</summary>
+          <div class="rri-diff-detail">
+            <div class="rri-diff-side">
+              <div class="rri-diff-label">Previous</div>
+              <pre class="rri-diff-code rri-diff-old-bg">${prevStr}</pre>
+            </div>
+            <div class="rri-diff-side">
+              <div class="rri-diff-label">Current</div>
+              <pre class="rri-diff-code rri-diff-new-bg">${nextStr}</pre>
+            </div>
+          </div>
+        </details>
+      `;
+    } catch {
+      return `<div class="rri-diff-error">Unable to display diff</div>`;
+    }
   }
 
 
