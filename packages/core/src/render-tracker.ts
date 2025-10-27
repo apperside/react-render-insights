@@ -2,6 +2,44 @@ import type { Fiber, ComponentRenderInfo, RenderChange } from './types';
 import { getComponentName, getComponentDisplayName, shallowEqual, isComponent, didFiberUpdate } from './fiber-utils';
 import { extractHooks, compareHooks } from './hook-tracker';
 
+function compareValues(prev: any, next: any): boolean {
+  // Handle null/undefined
+  if (prev === next) return false;
+  if (prev === null || prev === undefined) return next !== null && next !== undefined;
+  if (next === null || next === undefined) return true;
+
+  // Handle different types
+  if (typeof prev !== typeof next) return true;
+
+  // Handle primitives
+  if (typeof prev !== 'object') {
+    return prev !== next;
+  }
+
+  // Handle arrays
+  if (Array.isArray(prev) && Array.isArray(next)) {
+    if (prev.length !== next.length) return true;
+    return prev.some((item, index) => compareValues(item, next[index]));
+  }
+
+  // Handle objects
+  if (typeof prev === 'object' && typeof next === 'object') {
+    const prevKeys = Object.keys(prev);
+    const nextKeys = Object.keys(next);
+
+    if (prevKeys.length !== nextKeys.length) return true;
+
+    return prevKeys.some(key => compareValues(prev[key], next[key]));
+  }
+
+  // Handle functions (always consider different unless same reference)
+  if (typeof prev === 'function') {
+    return prev !== next;
+  }
+
+  return prev !== next;
+}
+
 export class RenderTracker {
   private previousFibers = new WeakMap<Fiber, Fiber>();
   private renderCounts = new WeakMap<Fiber, number>();
@@ -63,10 +101,20 @@ export class RenderTracker {
 
   private detectChanges(prev: Fiber, next: Fiber): RenderChange[] {
     const changes: RenderChange[] = [];
+    const componentName = getComponentName(next);
 
-    // Check props changes
-    if (prev.memoizedProps !== next.memoizedProps && !shallowEqual(prev.memoizedProps, next.memoizedProps)) {
+    console.log(`[React Render Insights] Detecting changes for ${componentName}`);
+
+    // Check props changes with more robust comparison
+    if (prev.memoizedProps !== next.memoizedProps) {
+      console.log(`[React Render Insights] Props changed for ${componentName}:`, {
+        prev: prev.memoizedProps,
+        next: next.memoizedProps
+      });
+
       const changedProps = this.getChangedProps(prev.memoizedProps, next.memoizedProps);
+      console.log(`[React Render Insights] Changed props for ${componentName}:`, changedProps);
+
       changedProps.forEach(propName => {
         changes.push({
           type: 'props',
@@ -83,6 +131,16 @@ export class RenderTracker {
       const nextHooks = extractHooks(next);
       const changedHooks = compareHooks(prevHooks, nextHooks);
 
+      console.log(`[React Render Insights] Hook changes for ${componentName}:`, {
+        prevCount: prevHooks.length,
+        nextCount: nextHooks.length,
+        changedCount: changedHooks.length
+      });
+
+      if (changedHooks.length > 0) {
+        console.log(`[React Render Insights] Changed hooks for ${componentName}:`, changedHooks);
+      }
+
       changedHooks.forEach(hook => {
         const prevHook = prevHooks[hook.index];
         changes.push({
@@ -95,14 +153,29 @@ export class RenderTracker {
         });
       });
     } catch (error) {
-      // Hook extraction might fail, that's okay
+      console.warn(`[React Render Insights] Hook extraction failed for ${componentName}:`, error);
+    }
+
+    // Check state changes (for class components)
+    if (prev.memoizedState !== next.memoizedState) {
+      console.log(`[React Render Insights] State changed for ${componentName}:`, {
+        prev: prev.memoizedState,
+        next: next.memoizedState
+      });
+      changes.push({
+        type: 'state',
+        prevValue: prev.memoizedState,
+        nextValue: next.memoizedState
+      });
     }
 
     // If no specific changes detected but component rendered, mark as parent update
     if (changes.length === 0) {
+      console.log(`[React Render Insights] No changes detected for ${componentName}, marking as parent update`);
       changes.push({ type: 'parent' });
     }
 
+    console.log(`[React Render Insights] Final changes for ${componentName}:`, changes);
     return changes;
   }
 
@@ -115,7 +188,16 @@ export class RenderTracker {
 
     allKeys.forEach(key => {
       if (key === 'children') return; // Skip children
-      if (prevProps?.[key] !== nextProps?.[key]) {
+
+      const prevValue = prevProps?.[key];
+      const nextValue = nextProps?.[key];
+
+      // Use the same deep comparison as hooks
+      if (compareValues(prevValue, nextValue)) {
+        console.log(`[React Render Insights] Prop '${key}' changed:`, {
+          prev: prevValue,
+          next: nextValue
+        });
         changed.push(key);
       }
     });

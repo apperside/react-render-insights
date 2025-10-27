@@ -139,11 +139,57 @@ export function compareHooks(prevHooks: ExtractedHook[], nextHooks: ExtractedHoo
     const prev = prevHooks[i];
     const next = nextHooks[i];
 
-    // Simple equality check (can be improved with deep comparison)
-    if (prev.value !== next.value) {
+    // More robust comparison that handles different types
+    const hasChanged = compareValues(prev.value, next.value);
+
+    if (hasChanged) {
+      console.log(`[React Render Insights] Hook ${i} changed:`, {
+        name: next.name || `Hook ${i}`,
+        type: next.type,
+        prev: prev.value,
+        next: next.value
+      });
       changedHooks.push(next);
     }
   }
 
   return changedHooks;
+}
+
+function compareValues(prev: any, next: any): boolean {
+  // Handle null/undefined
+  if (prev === next) return false;
+  if (prev === null || prev === undefined) return next !== null && next !== undefined;
+  if (next === null || next === undefined) return true;
+
+  // Handle different types
+  if (typeof prev !== typeof next) return true;
+
+  // Handle primitives
+  if (typeof prev !== 'object') {
+    return prev !== next;
+  }
+
+  // Handle arrays
+  if (Array.isArray(prev) && Array.isArray(next)) {
+    if (prev.length !== next.length) return true;
+    return prev.some((item, index) => compareValues(item, next[index]));
+  }
+
+  // Handle objects
+  if (typeof prev === 'object' && typeof next === 'object') {
+    const prevKeys = Object.keys(prev);
+    const nextKeys = Object.keys(next);
+
+    if (prevKeys.length !== nextKeys.length) return true;
+
+    return prevKeys.some(key => compareValues(prev[key], next[key]));
+  }
+
+  // Handle functions (always consider different unless same reference)
+  if (typeof prev === 'function') {
+    return prev !== next;
+  }
+
+  return prev !== next;
 }

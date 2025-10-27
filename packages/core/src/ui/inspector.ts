@@ -74,7 +74,10 @@ export class HookInspector {
 
     // Add current cycle to history if it's different from the last one
     if (this.renderCycleHistory.length === 0 ||
-        JSON.stringify(this.renderCycleHistory[this.renderCycleHistory.length - 1]) !== JSON.stringify(cycle)) {
+        this.renderCycleHistory[this.renderCycleHistory.length - 1].length !== cycle.length ||
+        this.renderCycleHistory[this.renderCycleHistory.length - 1].some((prevComp, index) =>
+          !cycle[index] || prevComp.componentName !== cycle[index].componentName
+        )) {
 
       this.renderCycleHistory.push([...cycle]);
       if (this.renderCycleHistory.length > this.MAX_HISTORY_SIZE) {
@@ -100,7 +103,7 @@ export class HookInspector {
   }
 
   public navigateToPreviousCycle(): void {
-    if (this.renderCycleHistory.length > 0 && this.currentCycleIndex > 0) {
+    if (this.renderCycleHistory.length > 1 && this.currentCycleIndex > 0) {
       this.currentCycleIndex--;
       this.renderCycle = this.renderCycleHistory[this.currentCycleIndex];
       this.renderCycleCount = this.currentCycleIndex + 1;
@@ -111,7 +114,7 @@ export class HookInspector {
   }
 
   public navigateToNextCycle(): void {
-    if (this.renderCycleHistory.length > 0 && this.currentCycleIndex < this.renderCycleHistory.length - 1) {
+    if (this.renderCycleHistory.length > 1 && this.currentCycleIndex < this.renderCycleHistory.length - 1) {
       this.currentCycleIndex++;
       this.renderCycle = this.renderCycleHistory[this.currentCycleIndex];
       this.renderCycleCount = this.currentCycleIndex + 1;
@@ -122,7 +125,7 @@ export class HookInspector {
   }
 
   public navigateToLatestCycle(): void {
-    if (this.renderCycleHistory.length > 0 && this.currentCycleIndex < this.renderCycleHistory.length - 1) {
+    if (this.renderCycleHistory.length > 1 && this.currentCycleIndex < this.renderCycleHistory.length - 1) {
       this.currentCycleIndex = this.renderCycleHistory.length - 1;
       this.renderCycle = this.renderCycleHistory[this.currentCycleIndex];
       this.renderCycleCount = this.currentCycleIndex + 1;
@@ -135,8 +138,8 @@ export class HookInspector {
   private render(): void {
     if (!this.container) return;
 
-    const canGoPrevious = this.currentCycleIndex > 0;
-    const canGoNext = this.currentCycleIndex < this.renderCycleHistory.length - 1;
+    const canGoPrevious = this.renderCycleHistory.length > 1 && this.currentCycleIndex > 0;
+    const canGoNext = this.renderCycleHistory.length > 1 && this.currentCycleIndex < this.renderCycleHistory.length - 1;
     const isViewingHistory = this.renderCycleHistory.length > 1;
 
     if (this.renderCycle.length === 0) {
@@ -257,16 +260,35 @@ export class HookInspector {
         ${this.renderCycle.map((comp, index) => {
           const isSelected = this.currentInfo === comp;
           const changeDesc = this.getChangeDescription(comp.changes, comp);
+          const changeCount = comp.changes.length;
+          const hasChanges = changeCount > 0;
 
           return `
-            <div class="rri-component-item ${isSelected ? 'rri-component-selected' : ''}"
+            <div class="rri-component-item ${isSelected ? 'rri-component-selected' : ''} ${hasChanges ? 'rri-component-has-changes' : 'rri-component-no-changes'}"
                  data-component-index="${index}">
               <div class="rri-component-name">
                 ${isSelected ? '▼' : '▶'} ${comp.componentName}
                 ${isSelected ? '<span class="rri-selected-badge">SELECTED</span>' : ''}
+                ${hasChanges ? `<span class="rri-change-count">${changeCount}</span>` : ''}
               </div>
               <div class="rri-component-change">
                 ${changeDesc}
+                ${comp.changes.length > 0 ? `
+                  <div style="font-size: 10px; color: #718096; margin-top: 2px;">
+                    ${comp.changes.map(c => {
+                      if (c.type === 'hook' && c.hookName) return `🔄 ${c.hookName}`;
+                      if (c.type === 'props' && c.propName) return `📦 ${c.propName}`;
+                      if (c.type === 'state') return '🔄 State';
+                      if (c.type === 'context') return '🌐 Context';
+                      return `🔄 ${c.type}`;
+                    }).join(', ')}
+                  </div>
+                ` : ''}
+                ${comp.didWork === false ? `
+                  <div style="font-size: 10px; color: #718096; margin-top: 2px;">
+                    Re-rendered due to parent changes
+                  </div>
+                ` : ''}
               </div>
             </div>
           `;
@@ -285,23 +307,35 @@ export class HookInspector {
       return '🔄 No changes detected';
     }
 
-    const change = changes[0]; // Take first change as primary
+    // Show all types of changes with specific details
+    const changeTypes = new Set(changes.map(c => c.type));
+    const descriptions: string[] = [];
 
-    if (change.type === 'hook' && change.hookName) {
-      const diff = this.formatCompactDiff(change.prevValue, change.nextValue);
-      return `🔄 State changed: ${change.hookName}${diff ? ` ${diff}` : ''}`;
-    } else if (change.type === 'props' && change.propName) {
-      const diff = this.formatCompactDiff(change.prevValue, change.nextValue);
-      return `📦 Props changed: ${change.propName}${diff ? ` ${diff}` : ''}`;
-    } else if (change.type === 'parent') {
-      return '👆 Parent re-rendered';
-    } else if (change.type === 'state') {
-      return '🔄 State changed';
-    } else if (change.type === 'context') {
-      return '🌐 Context changed';
+    changes.forEach(change => {
+      if (change.type === 'hook' && change.hookName) {
+        const diff = this.formatCompactDiff(change.prevValue, change.nextValue);
+        descriptions.push(`🔄 ${change.hookName}${diff ? ` ${diff}` : ''}`);
+      } else if (change.type === 'props' && change.propName) {
+        const diff = this.formatCompactDiff(change.prevValue, change.nextValue);
+        descriptions.push(`📦 ${change.propName}${diff ? ` ${diff}` : ''}`);
+      } else if (change.type === 'state') {
+        const diff = this.formatCompactDiff(change.prevValue, change.nextValue);
+        descriptions.push(`🔄 State${diff ? ` ${diff}` : ''}`);
+      } else if (change.type === 'context') {
+        descriptions.push('🌐 Context changed');
+      } else if (change.type === 'parent') {
+        descriptions.push('👆 Parent re-rendered');
+      }
+    });
+
+    // Remove duplicates and join
+    const uniqueDescriptions = [...new Set(descriptions)];
+
+    if (uniqueDescriptions.length === 1) {
+      return uniqueDescriptions[0];
+    } else {
+      return uniqueDescriptions.join(' + ');
     }
-
-    return `🔄 ${change.type}`;
   }
 
   private formatCompactDiff(prevValue: any, nextValue: any): string {
@@ -339,7 +373,9 @@ export class HookInspector {
       <div class="rri-section">
         <div class="rri-section-title">Component Details: ${info.componentName}</div>
         ${this.renderChanges(info)}
+        ${this.renderCurrentProps(info)}
         ${this.renderHooks(hooks, info.changes)}
+        ${this.renderCurrentContext(info)}
       </div>
     `;
   }
@@ -352,31 +388,48 @@ export class HookInspector {
       <div class="rri-subsection">
         <div class="rri-subsection-title">What Changed</div>
         ${currentInfo.changes.length === 0 ? `
-          <div class="rri-change-item">
+          <div class="rri-change-item ${currentInfo.didWork === false ? 'rri-parent-change' : 'rri-no-changes'}">
             <div class="rri-change-type">
-              ${currentInfo.didWork === false ? '👆 Parent component re-rendered' : '🔄 No changes detected'}
+              ${currentInfo.didWork === false ?
+                '👆 Parent component re-rendered' :
+                '🔄 No specific changes detected'}
             </div>
             ${currentInfo.reRenderReason ? `
               <div style="margin-top: 4px; font-size: 11px; color: #718096;">
-                Reason: ${currentInfo.reRenderReason === 'self' ? 'Component did work' : 'Re-rendered due to parent'}
+                ${currentInfo.reRenderReason === 'self' ?
+                  'Component performed updates in this render cycle' :
+                  'Component re-rendered because its parent updated'}
               </div>
             ` : ''}
           </div>
         ` : ''}
         ${currentInfo.changes.map(change => {
           let label = '';
+          let icon = '';
+          let changeClass = '';
+
           if (change.type === 'hook' && change.hookName) {
-            label = `State: ${change.hookName}`;
+            label = `🔄 ${change.hookName}`;
+            changeClass = 'rri-hook-change';
           } else if (change.type === 'props' && change.propName) {
-            label = `Prop: ${change.propName}`;
+            label = `📦 ${change.propName}`;
+            changeClass = 'rri-prop-change';
+          } else if (change.type === 'state') {
+            label = `🔄 Component State`;
+            changeClass = 'rri-state-change';
+          } else if (change.type === 'context') {
+            label = `🌐 Context`;
+            changeClass = 'rri-context-change';
           } else if (change.type === 'parent') {
-            label = 'Parent component re-rendered';
+            label = `👆 Parent Update`;
+            changeClass = 'rri-parent-change';
           } else {
-            label = change.type.charAt(0).toUpperCase() + change.type.slice(1);
+            label = `🔄 ${change.type.charAt(0).toUpperCase() + change.type.slice(1)}`;
+            changeClass = 'rri-other-change';
           }
 
           return `
-            <div class="rri-change-item">
+            <div class="rri-change-item ${changeClass}">
               <div class="rri-change-type">${label}</div>
               ${change.prevValue !== undefined ? this.renderDiff(change.prevValue, change.nextValue) : ''}
             </div>
@@ -492,6 +545,65 @@ export class HookInspector {
   }
 
 
+  private renderCurrentProps(info: ComponentRenderInfo): string {
+    if (!info.fiber.memoizedProps) return '';
+
+    const props = info.fiber.memoizedProps;
+    const changedProps = new Set(info.changes.filter(c => c.type === 'props').map(c => c.propName));
+    const propEntries = Object.entries(props).filter(([key]) => key !== 'children'); // Skip children
+
+    if (propEntries.length === 0) return '';
+
+    return `
+      <div class="rri-subsection">
+        <div class="rri-subsection-title">📦 Props (${propEntries.length})</div>
+        ${propEntries.map(([key, value]) => {
+          const isChanged = changedProps.has(key);
+          const change = info.changes.find(c => c.type === 'props' && c.propName === key);
+          return `
+            <div class="rri-prop-item ${isChanged ? 'rri-prop-changed' : ''}">
+              <div class="rri-prop-header">
+                <div class="rri-prop-name">${key}</div>
+                ${isChanged ? '<div class="rri-prop-changed-badge">CHANGED</div>' : ''}
+              </div>
+              ${isChanged && change ? `
+                <div class="rri-prop-diff">
+                  <div class="rri-diff-before">
+                    <span class="rri-diff-label">Before:</span>
+                    <div class="rri-diff-value">${this.formatValue(change.prevValue)}</div>
+                  </div>
+                  <div class="rri-diff-after">
+                    <span class="rri-diff-label">After:</span>
+                    <div class="rri-diff-value">${this.formatValue(change.nextValue)}</div>
+                  </div>
+                </div>
+              ` : `
+                <div class="rri-prop-value">
+                  ${this.formatValue(value)}
+                </div>
+              `}
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  private renderCurrentContext(info: ComponentRenderInfo): string {
+    // Context extraction is complex in React internals
+    // For now, show a helpful message about context
+    return `
+      <div class="rri-subsection">
+        <div class="rri-subsection-title">🌐 Context</div>
+        <div style="text-align: center; padding: 12px; color: #a0aec0; font-size: 11px; background: #f7fafc; border-radius: 4px; border: 1px solid #e2e8f0;">
+          Context values are provided by parent components and are complex to extract from React internals.
+          <br><br>
+          <strong>Tip:</strong> Check the parent components in the render list to see which contexts they provide.
+        </div>
+      </div>
+    `;
+  }
+
   private renderHooks(hooks: any[], changes: any[]): string {
     if (hooks.length === 0) {
       return `
@@ -513,7 +625,7 @@ export class HookInspector {
     if (changedHooks.length > 0) {
       allHooksContent.push(`
         <div class="rri-subsection">
-          <div class="rri-subsection-title">🔄 Changed Hooks (${changedHooks.length})</div>
+          <div class="rri-subsection-title">🔄 What Changed (${changedHooks.length})</div>
           ${changedHooks.map(hook => {
             const change = changes.find(c => c.type === 'hook' && c.hookIndex === hook.index);
             return `
@@ -561,7 +673,7 @@ export class HookInspector {
     // Show all hooks
     allHooksContent.push(`
       <div class="rri-subsection">
-        <div class="rri-subsection-title">📋 All Hooks (${hooks.length})</div>
+        <div class="rri-subsection-title">📋 Current State (${hooks.length})</div>
         ${hooks.map(hook => {
           const isChanged = changedHookIndices.has(hook.index);
           const change = changes.find(c => c.type === 'hook' && c.hookIndex === hook.index);
@@ -572,7 +684,7 @@ export class HookInspector {
                 <div class="rri-hook-index">${hook.index}</div>
                 <div class="rri-hook-name">${hook.name || `Hook ${hook.index}`}</div>
                 <div class="rri-hook-type">${hook.type}</div>
-                ${isChanged ? '<div class="rri-hook-changed-badge">CHANGED</div>' : ''}
+                ${isChanged ? '<div class="rri-hook-changed-badge">✨ CHANGED</div>' : ''}
               </div>
               ${isChanged && change ? `
                 <div class="rri-hook-diff">
@@ -608,7 +720,7 @@ export class HookInspector {
 
     return `
       <div class="rri-section">
-        <div class="rri-section-title">Hooks (${hooks.length})</div>
+        <div class="rri-section-title">🔗 Hooks (${hooks.length})</div>
         ${allHooksContent.join('')}
       </div>
     `;
