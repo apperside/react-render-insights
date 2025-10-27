@@ -226,7 +226,7 @@ export class HookInspector {
       <div class="rri-section">
         <div class="rri-section-title">Component Details: ${info.componentName}</div>
         ${this.renderChanges(info)}
-        ${this.renderHooks(hooks)}
+        ${this.renderHooks(hooks, info.changes)}
       </div>
     `;
   }
@@ -379,7 +379,7 @@ export class HookInspector {
   }
 
 
-  private renderHooks(hooks: any[]): string {
+  private renderHooks(hooks: any[], changes: any[]): string {
     if (hooks.length === 0) {
       return `
         <div class="rri-section">
@@ -391,32 +391,93 @@ export class HookInspector {
       `;
     }
 
+    // Separate changed hooks from all hooks
+    const changedHookIndices = new Set(changes.filter(c => c.type === 'hook').map(c => c.hookIndex));
+    const changedHooks = hooks.filter(hook => changedHookIndices.has(hook.index));
+    const allHooksContent: string[] = [];
+
+    // Show changed hooks first
+    if (changedHooks.length > 0) {
+      allHooksContent.push(`
+        <div class="rri-subsection">
+          <div class="rri-subsection-title">🔄 Changed Hooks (${changedHooks.length})</div>
+          ${changedHooks.map(hook => {
+            const change = changes.find(c => c.type === 'hook' && c.hookIndex === hook.index);
+            return `
+              <div class="rri-hook-item rri-hook-changed ${hook.fileName ? 'rri-hook-clickable' : ''}"
+                   ${hook.fileName ? `data-file="${hook.fileName}" data-line="${hook.lineNumber || 1}"` : ''}>
+                <div class="rri-hook-header">
+                  <div class="rri-hook-index">${hook.index}</div>
+                  <div class="rri-hook-name">${hook.name || `Hook ${hook.index}`}</div>
+                  <div class="rri-hook-type">${hook.type}</div>
+                </div>
+                ${change ? `
+                  <div class="rri-hook-diff">
+                    <div style="font-size: 11px; color: #e53e3e; margin-bottom: 2px;">Before:</div>
+                    <div style="margin-bottom: 4px;">${this.formatValue(change.prevValue)}</div>
+                    <div style="font-size: 11px; color: #38a169; margin-bottom: 2px;">After:</div>
+                    <div>${this.formatValue(change.nextValue)}</div>
+                  </div>
+                ` : `
+                  <div class="rri-hook-value">
+                    ${this.formatValue(hook.value)}
+                  </div>
+                `}
+                ${hook.fileName ? `
+                  <div class="rri-hook-location" title="Click to open in IDE">
+                    📍 ${hook.fileName.split('/').pop()}:${hook.lineNumber || 1}
+                  </div>
+                ` : ''}
+                ${hook.dependencies ? `
+                  <div style="margin-top: 6px; font-size: 11px; color: #718096;">
+                    <strong>Dependencies:</strong> ${JSON.stringify(hook.dependencies)}
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `);
+    }
+
+    // Show all hooks
+    allHooksContent.push(`
+      <div class="rri-subsection">
+        <div class="rri-subsection-title">📋 All Hooks (${hooks.length})</div>
+        ${hooks.map(hook => {
+          const isChanged = changedHookIndices.has(hook.index);
+          return `
+            <div class="rri-hook-item ${isChanged ? 'rri-hook-changed' : ''} ${hook.fileName ? 'rri-hook-clickable' : ''}"
+                 ${hook.fileName ? `data-file="${hook.fileName}" data-line="${hook.lineNumber || 1}"` : ''}>
+              <div class="rri-hook-header">
+                <div class="rri-hook-index">${hook.index}</div>
+                <div class="rri-hook-name">${hook.name || `Hook ${hook.index}`}</div>
+                <div class="rri-hook-type">${hook.type}</div>
+                ${isChanged ? '<div class="rri-hook-changed-badge">CHANGED</div>' : ''}
+              </div>
+              <div class="rri-hook-value">
+                ${this.formatValue(hook.value)}
+              </div>
+              ${hook.fileName ? `
+                <div class="rri-hook-location" title="Click to open in IDE">
+                  📍 ${hook.fileName.split('/').pop()}:${hook.lineNumber || 1}
+                </div>
+              ` : ''}
+              ${hook.dependencies ? `
+                <div style="margin-top: 6px; font-size: 11px; color: #718096;">
+                  <strong>Dependencies:</strong> ${JSON.stringify(hook.dependencies)}
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `);
+
     return `
       <div class="rri-section">
         <div class="rri-section-title">Hooks (${hooks.length})</div>
-        ${hooks.map(hook => `
-          <div class="rri-hook-item ${hook.fileName ? 'rri-hook-clickable' : ''}"
-               ${hook.fileName ? `data-file="${hook.fileName}" data-line="${hook.lineNumber || 1}"` : ''}>
-            <div class="rri-hook-header">
-              <div class="rri-hook-index">${hook.index}</div>
-              <div class="rri-hook-name">${hook.name || `Hook ${hook.index}`}</div>
-              <div class="rri-hook-type">${hook.type}</div>
-            </div>
-            <div class="rri-hook-value">
-              ${this.formatValue(hook.value)}
-            </div>
-            ${hook.fileName ? `
-              <div class="rri-hook-location" title="Click to open in IDE">
-                📍 ${hook.fileName.split('/').pop()}:${hook.lineNumber || 1}
-              </div>
-            ` : ''}
-            ${hook.dependencies ? `
-              <div style="margin-top: 6px; font-size: 11px; color: #718096;">
-                <strong>Dependencies:</strong> ${JSON.stringify(hook.dependencies)}
-              </div>
-            ` : ''}
-          </div>
-        `).join('')}
+        ${allHooksContent.join('')}
       </div>
     `;
   }
