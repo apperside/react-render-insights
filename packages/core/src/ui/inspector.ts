@@ -9,6 +9,9 @@ export class HookInspector {
   private toolbar?: DebugToolbar;
   private renderCycle: ComponentRenderInfo[] = [];
   private renderCycleCount = 0;
+  private renderCycleHistory: ComponentRenderInfo[][] = [];
+  private currentCycleIndex = 0;
+  private readonly MAX_HISTORY_SIZE = 10;
 
   public setToolbar(toolbar: DebugToolbar): void {
     this.toolbar = toolbar;
@@ -50,6 +53,17 @@ export class HookInspector {
   }
 
   public updateRenderCycle(cycle: ComponentRenderInfo[], cycleCount: number): void {
+    // Add current cycle to history if it's different from the last one
+    if (this.renderCycleHistory.length === 0 ||
+        JSON.stringify(this.renderCycleHistory[this.renderCycleHistory.length - 1]) !== JSON.stringify(cycle)) {
+
+      this.renderCycleHistory.push([...cycle]);
+      if (this.renderCycleHistory.length > this.MAX_HISTORY_SIZE) {
+        this.renderCycleHistory.shift(); // Remove oldest
+      }
+      this.currentCycleIndex = this.renderCycleHistory.length - 1;
+    }
+
     this.renderCycle = cycle;
     this.renderCycleCount = cycleCount;
 
@@ -66,8 +80,45 @@ export class HookInspector {
     }
   }
 
+  public navigateToPreviousCycle(): void {
+    if (this.currentCycleIndex > 0) {
+      this.currentCycleIndex--;
+      this.renderCycle = this.renderCycleHistory[this.currentCycleIndex];
+      this.renderCycleCount = this.currentCycleIndex + 1;
+      if (this.visible) {
+        this.render();
+      }
+    }
+  }
+
+  public navigateToNextCycle(): void {
+    if (this.currentCycleIndex < this.renderCycleHistory.length - 1) {
+      this.currentCycleIndex++;
+      this.renderCycle = this.renderCycleHistory[this.currentCycleIndex];
+      this.renderCycleCount = this.currentCycleIndex + 1;
+      if (this.visible) {
+        this.render();
+      }
+    }
+  }
+
+  public navigateToLatestCycle(): void {
+    if (this.currentCycleIndex < this.renderCycleHistory.length - 1) {
+      this.currentCycleIndex = this.renderCycleHistory.length - 1;
+      this.renderCycle = this.renderCycleHistory[this.currentCycleIndex];
+      this.renderCycleCount = this.currentCycleIndex + 1;
+      if (this.visible) {
+        this.render();
+      }
+    }
+  }
+
   private render(): void {
     if (!this.container) return;
+
+    const canGoPrevious = this.currentCycleIndex > 0;
+    const canGoNext = this.currentCycleIndex < this.renderCycleHistory.length - 1;
+    const isViewingHistory = this.renderCycleHistory.length > 1;
 
     if (this.renderCycle.length === 0) {
       this.container.innerHTML = `
@@ -91,7 +142,22 @@ export class HookInspector {
 
       this.container.innerHTML = `
         <div class="rri-inspector-header">
-          <h3>🔄 Render Cycle #${this.renderCycleCount}</h3>
+          <div class="rri-cycle-navigation">
+            <button class="rri-nav-btn ${canGoPrevious ? '' : 'rri-nav-disabled'}"
+                    id="rri-prev-cycle" ${canGoPrevious ? '' : 'disabled'}>
+              ⬅️
+            </button>
+            <h3>🔄 ${isViewingHistory ? `Cycle ${this.currentCycleIndex + 1}/${this.renderCycleHistory.length}` : `Render Cycle #${this.renderCycleCount}`}</h3>
+            <button class="rri-nav-btn ${canGoNext ? '' : 'rri-nav-disabled'}"
+                    id="rri-next-cycle" ${canGoNext ? '' : 'disabled'}>
+              ➡️
+            </button>
+            ${canGoNext ? `
+              <button class="rri-nav-btn rri-nav-latest" id="rri-latest-cycle" title="Go to latest cycle">
+                ⏭️
+              </button>
+            ` : ''}
+          </div>
           <button class="rri-close-btn" id="rri-inspector-close">×</button>
         </div>
         <div class="rri-inspector-content">
@@ -107,6 +173,15 @@ export class HookInspector {
     // Attach close button listener
     const closeBtn = document.getElementById('rri-inspector-close');
     closeBtn?.addEventListener('click', () => this.hide());
+
+    // Attach navigation button listeners
+    const prevBtn = document.getElementById('rri-prev-cycle');
+    const nextBtn = document.getElementById('rri-next-cycle');
+    const latestBtn = document.getElementById('rri-latest-cycle');
+
+    prevBtn?.addEventListener('click', () => this.navigateToPreviousCycle());
+    nextBtn?.addEventListener('click', () => this.navigateToNextCycle());
+    latestBtn?.addEventListener('click', () => this.navigateToLatestCycle());
 
     // Attach click handlers for component selection
     const componentItems = document.querySelectorAll('.rri-component-item');
@@ -410,13 +485,18 @@ export class HookInspector {
                   <div class="rri-hook-index">${hook.index}</div>
                   <div class="rri-hook-name">${hook.name || `Hook ${hook.index}`}</div>
                   <div class="rri-hook-type">${hook.type}</div>
+                  <div class="rri-hook-changed-badge">CHANGED</div>
                 </div>
                 ${change ? `
                   <div class="rri-hook-diff">
-                    <div style="font-size: 11px; color: #e53e3e; margin-bottom: 2px;">Before:</div>
-                    <div style="margin-bottom: 4px;">${this.formatValue(change.prevValue)}</div>
-                    <div style="font-size: 11px; color: #38a169; margin-bottom: 2px;">After:</div>
-                    <div>${this.formatValue(change.nextValue)}</div>
+                    <div class="rri-diff-before">
+                      <span class="rri-diff-label">Before:</span>
+                      <div class="rri-diff-value">${this.formatValue(change.prevValue)}</div>
+                    </div>
+                    <div class="rri-diff-after">
+                      <span class="rri-diff-label">After:</span>
+                      <div class="rri-diff-value">${this.formatValue(change.nextValue)}</div>
+                    </div>
                   </div>
                 ` : `
                   <div class="rri-hook-value">
@@ -446,6 +526,7 @@ export class HookInspector {
         <div class="rri-subsection-title">📋 All Hooks (${hooks.length})</div>
         ${hooks.map(hook => {
           const isChanged = changedHookIndices.has(hook.index);
+          const change = changes.find(c => c.type === 'hook' && c.hookIndex === hook.index);
           return `
             <div class="rri-hook-item ${isChanged ? 'rri-hook-changed' : ''} ${hook.fileName ? 'rri-hook-clickable' : ''}"
                  ${hook.fileName ? `data-file="${hook.fileName}" data-line="${hook.lineNumber || 1}"` : ''}>
@@ -455,9 +536,22 @@ export class HookInspector {
                 <div class="rri-hook-type">${hook.type}</div>
                 ${isChanged ? '<div class="rri-hook-changed-badge">CHANGED</div>' : ''}
               </div>
-              <div class="rri-hook-value">
-                ${this.formatValue(hook.value)}
-              </div>
+              ${isChanged && change ? `
+                <div class="rri-hook-diff">
+                  <div class="rri-diff-before">
+                    <span class="rri-diff-label">Before:</span>
+                    <div class="rri-diff-value">${this.formatValue(change.prevValue)}</div>
+                  </div>
+                  <div class="rri-diff-after">
+                    <span class="rri-diff-label">After:</span>
+                    <div class="rri-diff-value">${this.formatValue(change.nextValue)}</div>
+                  </div>
+                </div>
+              ` : `
+                <div class="rri-hook-value">
+                  ${this.formatValue(hook.value)}
+                </div>
+              `}
               ${hook.fileName ? `
                 <div class="rri-hook-location" title="Click to open in IDE">
                   📍 ${hook.fileName.split('/').pop()}:${hook.lineNumber || 1}

@@ -3,7 +3,7 @@ import { RenderTracker } from './render-tracker';
 import { DebugToolbar } from './ui/toolbar';
 import { ComponentOverlay } from './ui/overlay';
 import { HookInspector } from './ui/inspector';
-import { traverseFiberTree } from './fiber-utils';
+import { traverseFiberTree, getDOMNode } from './fiber-utils';
 import { registerHookName } from './hook-tracker';
 import type { ReactDebugOptions, FiberRoot, Fiber, ComponentRenderInfo } from './types';
 import './ui/styles.css';
@@ -151,10 +151,18 @@ class ReactRenderInsights {
     this.currentRenderCycle = [];
     this.renderCycleCount++;
 
+    // Use a Set to track seen DOM nodes to avoid StrictMode duplicates
+    const seenDOMNodes = new Set<HTMLElement>();
+
     traverseFiberTree(current, (fiber) => {
       const componentInfo = this.renderTracker?.trackRender(fiber);
       if (componentInfo) {
-        this.currentRenderCycle.push(componentInfo);
+        // Check if this component has a unique DOM node to avoid StrictMode duplicates
+        const domNode = getDOMNode(fiber);
+        if (domNode && !seenDOMNodes.has(domNode)) {
+          seenDOMNodes.add(domNode);
+          this.currentRenderCycle.push(componentInfo);
+        }
       }
       return true;
     });

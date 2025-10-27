@@ -1,5 +1,5 @@
 import type { Fiber, ComponentRenderInfo, RenderChange } from './types';
-import { getComponentName, shallowEqual, isComponent, didFiberUpdate } from './fiber-utils';
+import { getComponentName, getComponentDisplayName, shallowEqual, isComponent, didFiberUpdate } from './fiber-utils';
 import { extractHooks, compareHooks } from './hook-tracker';
 
 export class RenderTracker {
@@ -40,7 +40,7 @@ export class RenderTracker {
     // Return component info for the caller to decide how to handle it
     const info: ComponentRenderInfo = {
       fiber,
-      componentName: getComponentName(fiber),
+      componentName: getComponentDisplayName(fiber),
       changes,
       renderCount: currentCount + 1,
       timestamp: Date.now(),

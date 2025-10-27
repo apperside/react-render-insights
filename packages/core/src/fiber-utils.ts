@@ -44,6 +44,32 @@ export function getComponentName(fiber: Fiber): string {
   return 'Unknown';
 }
 
+export function getComponentDisplayName(fiber: Fiber): string {
+  if (!fiber) return 'Unknown';
+
+  const componentName = getComponentName(fiber);
+  if (componentName === 'Unknown' || componentName === 'Anonymous') {
+    return componentName;
+  }
+
+  // Try to find parent component context
+  let current = fiber.return;
+  let depth = 0;
+
+  while (current && depth < 3) { // Limit depth to avoid too long names
+    if (isComponent(current)) {
+      const parentName = getComponentName(current);
+      if (parentName && parentName !== 'Unknown' && parentName !== componentName) {
+        return `${componentName} (${parentName})`;
+      }
+    }
+    current = current.return;
+    depth++;
+  }
+
+  return componentName;
+}
+
 export function isComponent(fiber: Fiber): boolean {
   // Tag 0 = FunctionComponent, Tag 1 = ClassComponent
   return fiber.tag === 0 || fiber.tag === 1;
