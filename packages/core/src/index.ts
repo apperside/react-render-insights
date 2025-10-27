@@ -89,6 +89,7 @@ class ReactRenderInsights {
 
       this.toolbar.mount();
       this.inspector.setToolbar(this.toolbar);
+      this.inspector.setOverlay(this.overlay!);
 
       // Initialize toolbar with current render count
       this.toolbar.updateRenderCount(this.renderCount);

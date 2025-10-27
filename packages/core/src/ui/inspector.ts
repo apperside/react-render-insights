@@ -1,12 +1,14 @@
 import type { ComponentRenderInfo } from '../types';
 import { extractHooks } from '../hook-tracker';
 import { DebugToolbar } from './toolbar';
+import { ComponentOverlay } from './overlay';
 
 export class HookInspector {
   private container: HTMLElement | null = null;
   private visible = false;
   private currentInfo: ComponentRenderInfo | null = null;
   private toolbar?: DebugToolbar;
+  private overlay?: ComponentOverlay;
   private renderCycle: ComponentRenderInfo[] = [];
   private renderCycleCount = 0;
   private renderCycleHistory: ComponentRenderInfo[][] = [];
@@ -15,6 +17,10 @@ export class HookInspector {
 
   public setToolbar(toolbar: DebugToolbar): void {
     this.toolbar = toolbar;
+  }
+
+  public setOverlay(overlay: ComponentOverlay): void {
+    this.overlay = overlay;
   }
 
   public toggle(): void {
@@ -196,7 +202,7 @@ export class HookInspector {
     nextBtn?.addEventListener('click', () => this.navigateToNextCycle());
     latestBtn?.addEventListener('click', () => this.navigateToLatestCycle());
 
-    // Attach click handlers for component selection
+    // Attach hover and click handlers for component selection
     const componentItems = document.querySelectorAll('.rri-component-item');
     componentItems.forEach(item => {
       item.addEventListener('click', (e) => {
@@ -206,6 +212,25 @@ export class HookInspector {
           const index = parseInt(componentIndex);
           this.currentInfo = this.renderCycle[index] || null;
           this.render();
+        }
+      });
+
+      // Add hover highlighting
+      item.addEventListener('mouseenter', (e) => {
+        const target = e.currentTarget as HTMLElement;
+        const componentIndex = target.dataset.componentIndex;
+        if (componentIndex !== undefined && this.overlay) {
+          const index = parseInt(componentIndex);
+          const componentInfo = this.renderCycle[index];
+          if (componentInfo) {
+            this.overlay.hoverHighlight(componentInfo);
+          }
+        }
+      });
+
+      item.addEventListener('mouseleave', () => {
+        if (this.overlay) {
+          this.overlay.removeHoverHighlight();
         }
       });
     });

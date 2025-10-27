@@ -3,6 +3,7 @@ import { getDOMNode } from '../fiber-utils';
 
 export class ComponentOverlay {
   private overlays: HTMLElement[] = [];
+  private hoverOverlay: HTMLElement | null = null;
 
   public highlight(info: ComponentRenderInfo): void {
     const domNode = getDOMNode(info.fiber);
@@ -44,6 +45,57 @@ export class ComponentOverlay {
     }, 1500);
   }
 
+  public hoverHighlight(info: ComponentRenderInfo): void {
+    // Remove existing hover overlay
+    this.removeHoverHighlight();
+
+    const domNode = getDOMNode(info.fiber);
+    if (!domNode) return;
+
+    const rect = domNode.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+
+    const overlay = document.createElement('div');
+    overlay.className = 'rri-hover-overlay';
+    overlay.style.top = `${rect.top}px`;
+    overlay.style.left = `${rect.left}px`;
+    overlay.style.width = `${rect.width}px`;
+    overlay.style.height = `${rect.height}px`;
+
+    // Hover overlay styling - blue color for hover, more prominent
+    overlay.style.border = '2px solid #667eea';
+    overlay.style.backgroundColor = 'rgba(102, 126, 234, 0.1)';
+    overlay.style.borderRadius = '4px';
+    overlay.style.pointerEvents = 'none';
+    overlay.style.zIndex = '999998'; // Just below the inspector
+
+    // Add label for hover
+    const label = document.createElement('div');
+    label.className = 'rri-hover-label';
+    label.style.position = 'absolute';
+    label.style.top = '-24px';
+    label.style.left = '0';
+    label.style.backgroundColor = '#667eea';
+    label.style.color = 'white';
+    label.style.padding = '2px 6px';
+    label.style.borderRadius = '3px';
+    label.style.fontSize = '11px';
+    label.style.fontWeight = '600';
+    label.style.whiteSpace = 'nowrap';
+    label.textContent = `${info.componentName} (#${info.renderCount})`;
+    overlay.appendChild(label);
+
+    document.body.appendChild(overlay);
+    this.hoverOverlay = overlay;
+  }
+
+  public removeHoverHighlight(): void {
+    if (this.hoverOverlay) {
+      this.hoverOverlay.remove();
+      this.hoverOverlay = null;
+    }
+  }
+
   private getColorForChanges(changes: any[]): string {
     const hasHookChange = changes.some(c => c.type === 'hook');
     const hasPropChange = changes.some(c => c.type === 'props');
@@ -58,5 +110,6 @@ export class ComponentOverlay {
   public clear(): void {
     this.overlays.forEach(overlay => overlay.remove());
     this.overlays = [];
+    this.removeHoverHighlight();
   }
 }

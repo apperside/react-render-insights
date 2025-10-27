@@ -106,6 +106,37 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
 
+/* Hover Overlay */
+.rri-hover-overlay {
+  position: fixed;
+  pointer-events: none;
+  border: 2px solid #667eea !important;
+  background-color: rgba(102, 126, 234, 0.1) !important;
+  border-radius: 4px;
+  box-sizing: border-box;
+  z-index: 999997; /* Just below regular overlays */
+  transition: all 0.2s ease;
+}
+
+.rri-hover-overlay:hover {
+  border-color: #5a60d8 !important;
+  background-color: rgba(102, 126, 234, 0.15) !important;
+}
+
+.rri-hover-label {
+  position: absolute;
+  top: -24px;
+  left: 0;
+  background-color: #667eea;
+  color: white;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
 /* Inspector Panel */
 #rri-inspector {
   position: fixed;
