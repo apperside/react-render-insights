@@ -1,5 +1,5 @@
 import type { ComponentRenderInfo } from '../types';
-import { extractHooks } from '../hook-tracker';
+import { extractHooks, extractContextValues } from '../hook-tracker';
 import { DebugToolbar } from './toolbar';
 import { ComponentOverlay } from './overlay';
 
@@ -242,6 +242,20 @@ export class HookInspector {
     const clickableHooks = document.querySelectorAll('.rri-hook-clickable');
     clickableHooks.forEach(hook => {
       hook.addEventListener('click', (e) => {
+        const target = e.currentTarget as HTMLElement;
+        const file = target.dataset.file;
+        const line = target.dataset.line;
+
+        if (file && line) {
+          this.openInIDE(file, parseInt(line));
+        }
+      });
+    });
+
+    // Attach click handlers for clickable props
+    const clickableProps = document.querySelectorAll('.rri-prop-clickable');
+    clickableProps.forEach(prop => {
+      prop.addEventListener('click', (e) => {
         const target = e.currentTarget as HTMLElement;
         const file = target.dataset.file;
         const line = target.dataset.line;
@@ -554,14 +568,21 @@ export class HookInspector {
 
     if (propEntries.length === 0) return '';
 
+    // Get prop source locations from registry
+    const propSources = window.__REACT_RENDER_INSIGHTS__?.componentPropSources?.get(info.componentName);
+
     return `
       <div class="rri-subsection">
         <div class="rri-subsection-title">📦 Props (${propEntries.length})</div>
         ${propEntries.map(([key, value]) => {
           const isChanged = changedProps.has(key);
           const change = info.changes.find(c => c.type === 'props' && c.propName === key);
+          const propSource = propSources?.get(key);
+          const hasSource = propSource && propSource.fileName && propSource.lineNumber;
+
           return `
-            <div class="rri-prop-item ${isChanged ? 'rri-prop-changed' : ''}">
+            <div class="rri-prop-item ${isChanged ? 'rri-prop-changed' : ''} ${hasSource ? 'rri-prop-clickable' : ''}"
+                 ${hasSource ? `data-file="${propSource.fileName}" data-line="${propSource.lineNumber}"` : ''}>
               <div class="rri-prop-header">
                 <div class="rri-prop-name">${key}</div>
                 ${isChanged ? '<div class="rri-prop-changed-badge">CHANGED</div>' : ''}
@@ -582,6 +603,11 @@ export class HookInspector {
                   ${this.formatValue(value)}
                 </div>
               `}
+              ${hasSource ? `
+                <div class="rri-prop-location" title="Click to open in IDE">
+                  📍 ${propSource.fileName.split('/').pop()}:${propSource.lineNumber}
+                </div>
+              ` : ''}
             </div>
           `;
         }).join('')}
@@ -590,18 +616,43 @@ export class HookInspector {
   }
 
   private renderCurrentContext(info: ComponentRenderInfo): string {
-    // Context extraction is complex in React internals
-    // For now, show a helpful message about context
-    return `
-      <div class="rri-subsection">
-        <div class="rri-subsection-title">🌐 Context</div>
-        <div style="text-align: center; padding: 12px; color: #a0aec0; font-size: 11px; background: #f7fafc; border-radius: 4px; border: 1px solid #e2e8f0;">
-          Context values are provided by parent components and are complex to extract from React internals.
-          <br><br>
-          <strong>Tip:</strong> Check the parent components in the render list to see which contexts they provide.
+    try {
+      const contexts = extractContextValues(info.fiber);
+
+      if (contexts.length === 0) {
+        return `
+          <div class="rri-subsection">
+            <div class="rri-subsection-title">🌐 Context</div>
+            <div style="text-align: center; padding: 12px; color: #a0aec0; font-size: 11px; background: #f7fafc; border-radius: 4px; border: 1px solid #e2e8f0;">
+              No context consumers detected in this component.
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="rri-subsection">
+          <div class="rri-subsection-title">🌐 Context (${contexts.length})</div>
+          ${contexts.map(ctx => `
+            <div class="rri-context-item">
+              <div class="rri-context-name">${ctx.name}</div>
+              <div class="rri-context-value">
+                ${this.formatValue(ctx.value)}
+              </div>
+            </div>
+          `).join('')}
         </div>
-      </div>
-    `;
+      `;
+    } catch (error) {
+      return `
+        <div class="rri-subsection">
+          <div class="rri-subsection-title">🌐 Context</div>
+          <div style="text-align: center; padding: 12px; color: #e53e3e; font-size: 11px; background: #fff5f5; border-radius: 4px; border: 1px solid #feb2b2;">
+            Unable to extract context values from this component.
+          </div>
+        </div>
+      `;
+    }
   }
 
   private renderHooks(hooks: any[], changes: any[]): string {

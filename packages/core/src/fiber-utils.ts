@@ -127,31 +127,54 @@ export function shallowEqual(obj1: any, obj2: any): boolean {
 }
 
 export function didFiberUpdate(fiber: Fiber): boolean {
-  // Check if the fiber has any update flags
-  if (fiber.flags && fiber.flags > 0) return true;
-  if (fiber.effectTag && fiber.effectTag > 0) return true;
+  const componentName = getComponentName(fiber);
+
+  // React 18+ uses the "alternate" fiber to track what changed
+  // If the fiber's alternate is different, it means the component re-rendered
+  const alternate = fiber.alternate;
+
+  if (!alternate) {
+    // No alternate means this is a new/mounting component
+    console.log(`[didFiberUpdate] ${componentName}: NO ALTERNATE (mounting) -> TRUE`);
+    return true;
+  }
+
+  // Check if props changed (different reference means re-render)
+  if (fiber.memoizedProps !== alternate.memoizedProps) {
+    console.log(`[didFiberUpdate] ${componentName}: PROPS CHANGED -> TRUE`);
+    return true;
+  }
+
+  // Check if state changed
+  if (fiber.memoizedState !== alternate.memoizedState) {
+    console.log(`[didFiberUpdate] ${componentName}: STATE CHANGED -> TRUE`);
+    return true;
+  }
 
   // Check for common React update flags (these values may vary between React versions)
   const UPDATE_FLAGS = {
     PerformedWork: 1,
-    Placement: 2,
     Update: 4,
-    ChildDeletion: 8,
-    ContentReset: 16,
-    Callback: 32,
-    DidCapture: 64,
-    Ref: 128,
-    Snapshot: 256,
-    Passive: 512,
-    Hydrating: 1024,
-    Visibility: 2048,
-    ForceUpdateForLegacySuspense: 4096,
   };
 
-  // If flags contain any update-related flags, the component rendered
+  // Only check for PerformedWork or Update flags (not Placement, Ref, etc.)
   if (fiber.flags) {
-    return (fiber.flags & (UPDATE_FLAGS.PerformedWork | UPDATE_FLAGS.Update | UPDATE_FLAGS.Placement)) > 0;
+    const hasUpdateFlags = (fiber.flags & (UPDATE_FLAGS.PerformedWork | UPDATE_FLAGS.Update)) > 0;
+    if (hasUpdateFlags) {
+      console.log(`[didFiberUpdate] ${componentName}: HAS UPDATE FLAGS (${fiber.flags}) -> TRUE`);
+      return true;
+    }
   }
 
+  // Also check legacy effectTag for older React versions
+  if (fiber.effectTag) {
+    const hasUpdateFlags = (fiber.effectTag & (UPDATE_FLAGS.PerformedWork | UPDATE_FLAGS.Update)) > 0;
+    if (hasUpdateFlags) {
+      console.log(`[didFiberUpdate] ${componentName}: HAS EFFECT TAG (${fiber.effectTag}) -> TRUE`);
+      return true;
+    }
+  }
+
+  console.log(`[didFiberUpdate] ${componentName}: NO CHANGES -> FALSE`);
   return false;
 }

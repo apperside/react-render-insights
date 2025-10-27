@@ -88,7 +88,9 @@ declare global {
       trackHook: (hookResult: any, name: string, type: string, index: number, fiber?: any) => any;
       hookRegistry: Map<any, Map<number, string>>;
       componentHookNames: Map<string, Map<number, string | { name: string; fileName?: string; lineNumber?: number }>>;
+      componentPropSources: Map<string, Map<string, { fileName: string; lineNumber: number }>>;
       registerHook: (hookName: string, hookType: string, hookIndex: number, componentName: string, fileName?: string, lineNumber?: number) => void;
+      registerProp: (componentName: string, propName: string, fileName: string, lineNumber: number) => void;
     };
   }
 }

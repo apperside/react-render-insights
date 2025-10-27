@@ -117,6 +117,7 @@ class ReactRenderInsights {
       window.__REACT_RENDER_INSIGHTS__ = {
         hookRegistry: new Map(),
         componentHookNames: new Map(), // Map<componentName, Map<hookIndex, hookName>>
+        componentPropSources: new Map(), // Map<componentName, Map<propName, {fileName, lineNumber}>>
         trackHook: (hookResult: any, name: string, type: string, index: number, fiber?: Fiber) => {
           // Legacy method - not used by new Babel plugin
           return hookResult;
@@ -133,6 +134,18 @@ class ReactRenderInsights {
           });
 
           console.log(`[React Render Insights] Registered hook "${hookName}" (${hookType}) at index ${hookIndex} in ${componentName}${fileName ? ` at ${fileName}:${lineNumber}` : ''}`);
+        },
+        registerProp: (componentName: string, propName: string, fileName: string, lineNumber: number) => {
+          // Store prop source by component name + prop name
+          if (!window.__REACT_RENDER_INSIGHTS__!.componentPropSources.has(componentName)) {
+            window.__REACT_RENDER_INSIGHTS__!.componentPropSources.set(componentName, new Map());
+          }
+          window.__REACT_RENDER_INSIGHTS__!.componentPropSources.get(componentName)!.set(propName, {
+            fileName,
+            lineNumber
+          });
+
+          console.log(`[React Render Insights] Registered prop "${propName}" for ${componentName} at ${fileName}:${lineNumber}`);
         }
       };
     }
@@ -154,7 +167,8 @@ class ReactRenderInsights {
 
     traverseFiberTree(current, (fiber) => {
       const componentInfo = this.renderTracker?.trackRender(fiber);
-      if (componentInfo) {
+      // Only include components that actually did work (rendered)
+      if (componentInfo && componentInfo.didWork) {
         // Check if this component has a unique DOM node to avoid StrictMode duplicates
         const domNode = getDOMNode(fiber);
         if (domNode && !seenDOMNodes.has(domNode)) {

@@ -193,3 +193,52 @@ function compareValues(prev: any, next: any): boolean {
 
   return prev !== next;
 }
+
+// Extract context consumers from a fiber
+export function extractContextValues(fiber: Fiber): Array<{ name: string; value: any }> {
+  const contexts: Array<{ name: string; value: any }> = [];
+
+  try {
+    // Check if fiber has dependencies (context consumers)
+    if (fiber.dependencies) {
+      let dependency = fiber.dependencies.firstContext;
+
+      while (dependency) {
+        try {
+          // Get context object
+          const context = dependency.context;
+
+          if (context && context._currentValue !== undefined) {
+            // Try to get a meaningful name for the context
+            let contextName = 'Context';
+
+            // Check if context has a displayName
+            if (context.displayName) {
+              contextName = context.displayName;
+            } else if (context._currentValue && typeof context._currentValue === 'object') {
+              // Try to infer name from the value shape
+              const keys = Object.keys(context._currentValue);
+              if (keys.length > 0) {
+                contextName = `Context (${keys.slice(0, 2).join(', ')})`;
+              }
+            }
+
+            contexts.push({
+              name: contextName,
+              value: context._currentValue
+            });
+          }
+
+          dependency = dependency.next;
+        } catch (e) {
+          // Skip this dependency if we can't read it
+          break;
+        }
+      }
+    }
+  } catch (error) {
+    // Context extraction failed, return empty array
+  }
+
+  return contexts;
+}

@@ -82,24 +82,19 @@ module.exports = function({ types: babelTypes }) {
         const parentStatement = path.getStatementParent();
 
         if (parentStatement) {
+          // Create: window.__REACT_RENDER_INSIGHTS__?.registerHook?.(hookName, hookType, hookIndex, componentName, fileName, lineNumber)
           const trackingCall = t.expressionStatement(
             t.optionalCallExpression(
               t.optionalMemberExpression(
-                t.optionalMemberExpression(
-                  t.memberExpression(
-                    t.identifier('window'),
-                    t.identifier('__REACT_RENDER_INSIGHTS__')
-                  ),
-                  t.identifier('registerHook'),
-                  false,
-                  true
+                t.memberExpression(
+                  t.identifier('window'),
+                  t.identifier('__REACT_RENDER_INSIGHTS__')
                 ),
-                t.identifier('call'),
+                t.identifier('registerHook'),
                 false,
-                false
+                true  // optional chaining
               ),
               [
-                t.identifier('window.__REACT_RENDER_INSIGHTS__'),
                 t.stringLiteral(variableName),
                 t.stringLiteral(hookName),
                 t.numericLiteral(hookIndex),
@@ -114,6 +109,64 @@ module.exports = function({ types: babelTypes }) {
           parentStatement.insertAfter(trackingCall);
           hookIndex++;
         }
+      },
+
+      // Track JSX prop definitions for click-to-source
+      JSXElement(path, state) {
+        const { node } = path;
+        const openingElement = node.openingElement;
+
+        if (!t.isJSXIdentifier(openingElement.name)) {
+          return;
+        }
+
+        const componentName = openingElement.name.name;
+
+        // Only track if it's a component (starts with capital letter)
+        if (!/^[A-Z]/.test(componentName)) {
+          return;
+        }
+
+        // Track each prop with its source location
+        openingElement.attributes.forEach(attr => {
+          if (t.isJSXAttribute(attr) && t.isJSXIdentifier(attr.name)) {
+            const propName = attr.name.name;
+            const loc = attr.loc;
+            const fileName = state.file.opts.filename || 'unknown';
+            const lineNumber = loc ? loc.start.line : 0;
+
+            // Inject tracking call for this prop
+            // window.__REACT_RENDER_INSIGHTS__?.registerProp?.(componentName, propName, fileName, lineNumber)
+            const trackingCall = t.expressionStatement(
+              t.optionalCallExpression(
+                t.optionalMemberExpression(
+                  t.memberExpression(
+                    t.identifier('window'),
+                    t.identifier('__REACT_RENDER_INSIGHTS__')
+                  ),
+                  t.identifier('registerProp'),
+                  false,
+                  true  // optional chaining
+                ),
+                [
+                  t.stringLiteral(componentName),
+                  t.stringLiteral(propName),
+                  t.stringLiteral(fileName),
+                  t.numericLiteral(lineNumber)
+                ],
+                false
+              )
+            );
+
+            // Insert at the beginning of the program (executed once)
+            const program = path.findParent(p => p.isProgram());
+            if (program && !path.getData('propTracked')) {
+              // Mark as tracked to avoid duplicates
+              path.setData('propTracked', true);
+              program.unshiftContainer('body', trackingCall);
+            }
+          }
+        });
       }
     }
   };

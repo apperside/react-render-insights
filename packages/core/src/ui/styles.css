@@ -564,6 +564,30 @@
   border: 1px solid #e2e8f0;
 }
 
+.rri-prop-clickable {
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.rri-prop-clickable:hover {
+  background: #e8f0fe;
+  border-color: #667eea;
+  transform: translateX(2px);
+}
+
+.rri-prop-location {
+  font-size: 11px;
+  color: #667eea;
+  margin-top: 6px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.rri-prop-clickable:hover .rri-prop-location {
+  text-decoration: underline;
+  color: #5a60d8;
+}
+
 /* Context Styles */
 .rri-context-item {
   background: #f0f9ff;
