@@ -7,6 +7,9 @@ export class HookInspector {
   private visible = false;
   private currentInfo: ComponentRenderInfo | null = null;
   private toolbar?: DebugToolbar;
+  private renderCycle: ComponentRenderInfo[] = [];
+  private renderCycleCount = 0;
+  private selectedComponent: string | null = null;
 
   public setToolbar(toolbar: DebugToolbar): void {
     this.toolbar = toolbar;
@@ -47,38 +50,55 @@ export class HookInspector {
     }
   }
 
+  public updateRenderCycle(cycle: ComponentRenderInfo[], cycleCount: number): void {
+    this.renderCycle = cycle;
+    this.renderCycleCount = cycleCount;
+
+    // Auto-select first component if none selected
+    if (cycle.length > 0 && !this.selectedComponent) {
+      this.selectedComponent = cycle[0].componentName;
+      this.currentInfo = cycle[0];
+    }
+
+    if (this.visible) {
+      this.render();
+    }
+  }
+
   private render(): void {
     if (!this.container) return;
 
-    if (!this.currentInfo) {
+    if (this.renderCycle.length === 0) {
       this.container.innerHTML = `
         <div class="rri-inspector-header">
-          <h3>Hook Inspector</h3>
+          <h3>🔍 React Render Insights</h3>
           <button class="rri-close-btn" id="rri-inspector-close">×</button>
         </div>
         <div class="rri-inspector-content">
           <div class="rri-empty-state">
             <div class="rri-empty-state-icon">🔬</div>
-            <p>No component selected</p>
+            <p>No renders detected</p>
             <p style="font-size: 12px; margin-top: 8px;">
-              Interact with your app to see hook details
+              Interact with your app to see render details
             </p>
           </div>
         </div>
       `;
     } else {
-      const hooks = extractHooks(this.currentInfo.fiber);
-      console.log('[React Render Insights] Extracted hooks:', hooks);
+      const selectedInfo = this.renderCycle.find(c => c.componentName === this.selectedComponent) || this.renderCycle[0];
+      const hooks = selectedInfo ? extractHooks(selectedInfo.fiber) : [];
 
       this.container.innerHTML = `
         <div class="rri-inspector-header">
-          <h3>${this.currentInfo.componentName}</h3>
+          <h3>🔄 Render Cycle #${this.renderCycleCount}</h3>
           <button class="rri-close-btn" id="rri-inspector-close">×</button>
         </div>
         <div class="rri-inspector-content">
-          ${this.renderRenderInfo()}
-          ${this.renderChanges()}
-          ${this.renderHooks(hooks)}
+          ${this.renderComponentList()}
+          ${selectedInfo ? `
+            <div class="rri-divider"></div>
+            ${this.renderComponentDetails(selectedInfo, hooks)}
+          ` : ''}
         </div>
       `;
     }
@@ -87,55 +107,105 @@ export class HookInspector {
     const closeBtn = document.getElementById('rri-inspector-close');
     closeBtn?.addEventListener('click', () => this.hide());
 
+    // Attach click handlers for component selection
+    const componentItems = document.querySelectorAll('.rri-component-item');
+    componentItems.forEach(item => {
+      item.addEventListener('click', (e) => {
+        const target = e.currentTarget as HTMLElement;
+        const componentName = target.dataset.component;
+        if (componentName) {
+          this.selectedComponent = componentName;
+          this.currentInfo = this.renderCycle.find(c => c.componentName === componentName) || null;
+          this.render();
+        }
+      });
+    });
+
     // Attach click handlers for clickable hooks
     const clickableHooks = document.querySelectorAll('.rri-hook-clickable');
-    console.log(`[React Render Insights] Found ${clickableHooks.length} clickable hooks`);
-
     clickableHooks.forEach(hook => {
       hook.addEventListener('click', (e) => {
         const target = e.currentTarget as HTMLElement;
         const file = target.dataset.file;
         const line = target.dataset.line;
 
-        console.log(`[React Render Insights] Hook clicked - file: ${file}, line: ${line}`);
-
         if (file && line) {
           this.openInIDE(file, parseInt(line));
-        } else {
-          console.warn('[React Render Insights] No file/line data available for this hook');
         }
       });
     });
   }
 
-  private renderRenderInfo(): string {
-    if (!this.currentInfo) return '';
-
+  private renderComponentList(): string {
     return `
       <div class="rri-section">
-        <div class="rri-section-title">Render Info</div>
-        <div class="rri-hook-item">
-          <div style="font-size: 12px;">
-            <strong>Render Count:</strong> ${this.currentInfo.renderCount}<br>
-            <strong>Timestamp:</strong> ${new Date(this.currentInfo.timestamp).toLocaleTimeString()}
-          </div>
-        </div>
+        <div class="rri-section-title">${this.renderCycle.length} component${this.renderCycle.length !== 1 ? 's' : ''} rendered</div>
+        ${this.renderCycle.map(comp => {
+          const isSelected = comp.componentName === this.selectedComponent;
+          const changeDesc = this.getChangeDescription(comp.changes);
+
+          return `
+            <div class="rri-component-item ${isSelected ? 'rri-component-selected' : ''}"
+                 data-component="${comp.componentName}">
+              <div class="rri-component-name">
+                ${isSelected ? '▼' : '▶'} ${comp.componentName}
+                ${isSelected ? '<span class="rri-selected-badge">SELECTED</span>' : ''}
+              </div>
+              <div class="rri-component-change">
+                ${changeDesc}
+              </div>
+            </div>
+          `;
+        }).join('')}
       </div>
     `;
   }
 
-  private renderChanges(): string {
-    if (!this.currentInfo || this.currentInfo.changes.length === 0) return '';
+  private getChangeDescription(changes: any[]): string {
+    if (!changes || changes.length === 0) return '🔄 No changes detected';
 
+    const change = changes[0]; // Take first change as primary
+
+    if (change.type === 'hook' && change.hookName) {
+      return `🔄 State changed: ${change.hookName}${change.prevValue !== undefined ? ` (${JSON.stringify(change.prevValue)} → ${JSON.stringify(change.nextValue)})` : ''}`;
+    } else if (change.type === 'props' && change.propName) {
+      return `📦 Props changed: ${change.propName}${change.prevValue !== undefined ? ` (${JSON.stringify(change.prevValue)} → ${JSON.stringify(change.nextValue)})` : ''}`;
+    } else if (change.type === 'parent') {
+      return '👆 Parent re-rendered';
+    } else if (change.type === 'state') {
+      return '🔄 State changed';
+    } else if (change.type === 'context') {
+      return '🌐 Context changed';
+    }
+
+    return `🔄 ${change.type}`;
+  }
+
+  private renderComponentDetails(info: ComponentRenderInfo, hooks: any[]): string {
     return `
       <div class="rri-section">
-        <div class="rri-section-title">What Changed</div>
-        ${this.currentInfo.changes.map(change => {
+        <div class="rri-section-title">Component Details: ${info.componentName}</div>
+        ${this.renderChanges(info)}
+        ${this.renderHooks(hooks)}
+      </div>
+    `;
+  }
+
+  private renderChanges(info?: ComponentRenderInfo): string {
+    const currentInfo = info || this.currentInfo;
+    if (!currentInfo || currentInfo.changes.length === 0) return '';
+
+    return `
+      <div class="rri-subsection">
+        <div class="rri-subsection-title">What Changed</div>
+        ${currentInfo.changes.map(change => {
           let label = '';
           if (change.type === 'hook' && change.hookName) {
-            label = `Hook: ${change.hookName} (${change.hookType})`;
+            label = `State: ${change.hookName}`;
           } else if (change.type === 'props' && change.propName) {
             label = `Prop: ${change.propName}`;
+          } else if (change.type === 'parent') {
+            label = 'Parent component re-rendered';
           } else {
             label = change.type.charAt(0).toUpperCase() + change.type.slice(1);
           }
@@ -156,6 +226,7 @@ export class HookInspector {
       </div>
     `;
   }
+
 
   private renderHooks(hooks: any[]): string {
     if (hooks.length === 0) {

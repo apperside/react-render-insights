@@ -16,6 +16,8 @@ class ReactRenderInsights {
   private inspector?: HookInspector;
   private highlightEnabled = true;
   private renderCount = 0;
+  private currentRenderCycle: ComponentRenderInfo[] = [];
+  private renderCycleCount = 0;
 
   constructor(options: ReactDebugOptions = {}) {
     this.options = {
@@ -86,13 +88,13 @@ class ReactRenderInsights {
       this.renderCount++;
       this.toolbar?.incrementRenderCount();
 
+      // Collect component for current render cycle
+      this.currentRenderCycle.push(info);
+
       // Visual highlight
       if (this.highlightEnabled && this.overlay && this.options.highlightRenders) {
         this.overlay.highlight(info);
       }
-
-      // Update inspector
-      this.inspector?.update(info);
 
       // Console logging
       if (this.options.logToConsole) {
@@ -133,10 +135,19 @@ class ReactRenderInsights {
   private handleCommit(root: FiberRoot): void {
     const current = root.current;
 
+    // Start new render cycle
+    this.currentRenderCycle = [];
+    this.renderCycleCount++;
+
     traverseFiberTree(current, (fiber) => {
       this.renderTracker?.trackRender(fiber);
       return true;
     });
+
+    // After traversing, update inspector with all components
+    if (this.currentRenderCycle.length > 0) {
+      this.inspector?.updateRenderCycle(this.currentRenderCycle, this.renderCycleCount);
+    }
   }
 
   public destroy(): void {
