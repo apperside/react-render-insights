@@ -9,7 +9,6 @@ export class HookInspector {
   private toolbar?: DebugToolbar;
   private renderCycle: ComponentRenderInfo[] = [];
   private renderCycleCount = 0;
-  private selectedComponent: string | null = null;
 
   public setToolbar(toolbar: DebugToolbar): void {
     this.toolbar = toolbar;
@@ -55,12 +54,10 @@ export class HookInspector {
     this.renderCycleCount = cycleCount;
 
     // Auto-select first component if none selected
-    if (cycle.length > 0 && !this.selectedComponent) {
-      this.selectedComponent = cycle[0].componentName;
+    if (cycle.length > 0 && !this.currentInfo) {
       this.currentInfo = cycle[0];
     } else if (cycle.length === 0) {
       // Clear selection when no components in cycle
-      this.selectedComponent = null;
       this.currentInfo = null;
     }
 
@@ -89,7 +86,7 @@ export class HookInspector {
         </div>
       `;
     } else {
-      const selectedInfo = this.renderCycle.find(c => c.componentName === this.selectedComponent) || this.renderCycle[0];
+      const selectedInfo = this.currentInfo || this.renderCycle[0];
       const hooks = selectedInfo ? extractHooks(selectedInfo.fiber) : [];
 
       this.container.innerHTML = `
@@ -116,10 +113,10 @@ export class HookInspector {
     componentItems.forEach(item => {
       item.addEventListener('click', (e) => {
         const target = e.currentTarget as HTMLElement;
-        const componentName = target.dataset.component;
-        if (componentName) {
-          this.selectedComponent = componentName;
-          this.currentInfo = this.renderCycle.find(c => c.componentName === componentName) || null;
+        const componentIndex = target.dataset.componentIndex;
+        if (componentIndex !== undefined) {
+          const index = parseInt(componentIndex);
+          this.currentInfo = this.renderCycle[index] || null;
           this.render();
         }
       });
@@ -144,13 +141,13 @@ export class HookInspector {
     return `
       <div class="rri-section">
         <div class="rri-section-title">${this.renderCycle.length} component${this.renderCycle.length !== 1 ? 's' : ''} rendered</div>
-        ${this.renderCycle.map(comp => {
-          const isSelected = comp.componentName === this.selectedComponent;
+        ${this.renderCycle.map((comp, index) => {
+          const isSelected = this.currentInfo === comp;
           const changeDesc = this.getChangeDescription(comp.changes);
 
           return `
             <div class="rri-component-item ${isSelected ? 'rri-component-selected' : ''}"
-                 data-component="${comp.componentName}">
+                 data-component-index="${index}">
               <div class="rri-component-name">
                 ${isSelected ? '▼' : '▶'} ${comp.componentName}
                 ${isSelected ? '<span class="rri-selected-badge">SELECTED</span>' : ''}
