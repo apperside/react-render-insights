@@ -5,6 +5,7 @@ export class DebugToolbar {
   private offsetY = 0;
   private highlightEnabled = true;
   private totalRenders = 0;
+  private selectedIDE: string = localStorage.getItem('rri-selected-ide') || 'vscode';
 
   private onToggleHighlight?: (enabled: boolean) => void;
   private onToggleInspector?: () => void;
@@ -32,6 +33,17 @@ export class DebugToolbar {
         <div class="rri-toolbar-title">
           🔍 React Render Insights
         </div>
+      </div>
+      <div class="rri-ide-selector">
+        <label>IDE:</label>
+        <select id="rri-ide-select" class="rri-select">
+          <option value="vscode" ${this.selectedIDE === 'vscode' ? 'selected' : ''}>VSCode</option>
+          <option value="cursor" ${this.selectedIDE === 'cursor' ? 'selected' : ''}>Cursor</option>
+          <option value="webstorm" ${this.selectedIDE === 'webstorm' ? 'selected' : ''}>WebStorm</option>
+          <option value="sublime" ${this.selectedIDE === 'sublime' ? 'selected' : ''}>Sublime</option>
+          <option value="phpstorm" ${this.selectedIDE === 'phpstorm' ? 'selected' : ''}>PhpStorm</option>
+          <option value="idea" ${this.selectedIDE === 'idea' ? 'selected' : ''}>IntelliJ</option>
+        </select>
       </div>
       <div class="rri-toolbar-controls">
         <button class="rri-btn active" id="rri-toggle-highlight">
@@ -81,10 +93,23 @@ export class DebugToolbar {
       this.updateRenderCount(0);
       this.onClear?.();
     });
+
+    // IDE selector
+    const ideSelect = document.getElementById('rri-ide-select') as HTMLSelectElement;
+    ideSelect?.addEventListener('change', (e) => {
+      this.selectedIDE = (e.target as HTMLSelectElement).value;
+      localStorage.setItem('rri-selected-ide', this.selectedIDE);
+      console.log(`[React Render Insights] IDE changed to: ${this.selectedIDE}`);
+    });
+  }
+
+  public getSelectedIDE(): string {
+    return this.selectedIDE;
   }
 
   private handleMouseDown = (e: MouseEvent): void => {
-    if ((e.target as HTMLElement).tagName === 'BUTTON') return;
+    const target = e.target as HTMLElement;
+    if (target.tagName === 'BUTTON' || target.tagName === 'SELECT' || target.tagName === 'OPTION') return;
 
     this.isDragging = true;
     if (this.container) {

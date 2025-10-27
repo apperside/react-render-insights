@@ -263,3 +263,62 @@
   font-size: 48px;
   margin-bottom: 12px;
 }
+
+/* IDE Selector */
+.rri-ide-selector {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  font-size: 12px;
+}
+
+.rri-ide-selector label {
+  color: rgba(255, 255, 255, 0.9);
+  font-weight: 500;
+}
+
+.rri-select {
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: white;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  cursor: pointer;
+  outline: none;
+}
+
+.rri-select:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.rri-select option {
+  background: #667eea;
+  color: white;
+}
+
+/* Clickable Hooks */
+.rri-hook-clickable {
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.rri-hook-clickable:hover {
+  background: #e8f0fe;
+  border-color: #667eea;
+  transform: translateX(2px);
+}
+
+.rri-hook-location {
+  font-size: 11px;
+  color: #667eea;
+  margin-top: 6px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.rri-hook-clickable:hover .rri-hook-location {
+  text-decoration: underline;
+  color: #5a60d8;
+}

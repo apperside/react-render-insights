@@ -70,6 +70,7 @@ class ReactRenderInsights {
       });
 
       this.toolbar.mount();
+      this.inspector.setToolbar(this.toolbar);
     }
 
     // Listen to render events
@@ -96,15 +97,29 @@ class ReactRenderInsights {
 
   private setupBabelRuntime(): void {
     // This will be called by our babel plugin to register hook names
-    window.__REACT_RENDER_INSIGHTS__ = {
-      hookRegistry: new Map(),
-      trackHook: (hookResult: any, name: string, type: string, index: number, fiber?: Fiber) => {
-        // Store the hook name for later retrieval
-        // Note: fiber reference needs to be passed from the component context
-        // For now, we'll store it globally and match during render tracking
-        return hookResult;
-      }
-    };
+    if (!window.__REACT_RENDER_INSIGHTS__) {
+      window.__REACT_RENDER_INSIGHTS__ = {
+        hookRegistry: new Map(),
+        componentHookNames: new Map(), // Map<componentName, Map<hookIndex, hookName>>
+        trackHook: (hookResult: any, name: string, type: string, index: number, fiber?: Fiber) => {
+          // Legacy method - not used by new Babel plugin
+          return hookResult;
+        },
+        registerHook: (hookName: string, hookType: string, hookIndex: number, componentName: string, fileName?: string, lineNumber?: number) => {
+          // Store hook name by component name + hook index
+          if (!window.__REACT_RENDER_INSIGHTS__!.componentHookNames.has(componentName)) {
+            window.__REACT_RENDER_INSIGHTS__!.componentHookNames.set(componentName, new Map());
+          }
+          window.__REACT_RENDER_INSIGHTS__!.componentHookNames.get(componentName)!.set(hookIndex, {
+            name: hookName,
+            fileName,
+            lineNumber
+          });
+
+          console.log(`[React Render Insights] Registered hook "${hookName}" (${hookType}) at index ${hookIndex} in ${componentName}${fileName ? ` at ${fileName}:${lineNumber}` : ''}`);
+        }
+      };
+    }
   }
 
   private handleCommit(root: FiberRoot): void {

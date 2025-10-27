@@ -15,10 +15,12 @@ export function extractHooks(fiber: Fiber): ExtractedHook[] {
       value: currentHook.memoizedState
     };
 
-    // Try to get custom name from our babel plugin
-    const customName = getCustomHookName(fiber, index);
-    if (customName) {
-      hookInfo.name = customName;
+    // Try to get custom name and source location from our babel plugin
+    const customData = getCustomHookData(fiber, index);
+    if (customData) {
+      hookInfo.name = customData.name;
+      hookInfo.fileName = customData.fileName;
+      hookInfo.lineNumber = customData.lineNumber;
     }
 
     // Extract dependencies for effect hooks
@@ -77,11 +79,40 @@ function inferHookType(hook: Hook): string {
   return 'unknown';
 }
 
-function getCustomHookName(fiber: Fiber, index: number): string | undefined {
-  if (!window.__REACT_RENDER_INSIGHTS__) return undefined;
+function getCustomHookData(fiber: Fiber, index: number): { name: string; fileName?: string; lineNumber?: number } | undefined {
+  if (!window.__REACT_RENDER_INSIGHTS__?.componentHookNames) return undefined;
 
-  const registry = window.__REACT_RENDER_INSIGHTS__.hookRegistry;
-  return registry.get(fiber)?.get(index);
+  // Get component name from fiber
+  const componentName = getComponentName(fiber);
+
+  // Look up hook data by component name + index
+  const componentHooks = window.__REACT_RENDER_INSIGHTS__.componentHookNames.get(componentName);
+  const hookData = componentHooks?.get(index);
+
+  if (typeof hookData === 'string') {
+    // Legacy format - just the name
+    return { name: hookData };
+  }
+
+  return hookData;
+}
+
+function getComponentName(fiber: Fiber): string {
+  if (!fiber) return 'Unknown';
+
+  const { type } = fiber;
+
+  // Function component
+  if (typeof type === 'function') {
+    return type.displayName || type.name || 'Anonymous';
+  }
+
+  // Class component
+  if (typeof type === 'object' && type !== null) {
+    return type.displayName || 'Component';
+  }
+
+  return 'Unknown';
 }
 
 export function registerHookName(fiber: Fiber, index: number, name: string): void {

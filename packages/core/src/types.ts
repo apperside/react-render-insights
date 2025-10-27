@@ -38,6 +38,8 @@ export interface ExtractedHook {
   name?: string;
   value: any;
   dependencies?: any[];
+  fileName?: string;
+  lineNumber?: number;
 }
 
 export interface RenderChange {
@@ -81,6 +83,8 @@ declare global {
     __REACT_RENDER_INSIGHTS__?: {
       trackHook: (hookResult: any, name: string, type: string, index: number, fiber?: any) => any;
       hookRegistry: Map<any, Map<number, string>>;
+      componentHookNames: Map<string, Map<number, string | { name: string; fileName?: string; lineNumber?: number }>>;
+      registerHook: (hookName: string, hookType: string, hookIndex: number, componentName: string, fileName?: string, lineNumber?: number) => void;
     };
   }
 }
