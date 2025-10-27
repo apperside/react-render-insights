@@ -1,5 +1,5 @@
 import type { Fiber, ComponentRenderInfo, RenderChange } from './types';
-import { getComponentName, shallowEqual, isComponent } from './fiber-utils';
+import { getComponentName, shallowEqual, isComponent, didFiberUpdate } from './fiber-utils';
 import { extractHooks, compareHooks } from './hook-tracker';
 
 export class RenderTracker {
@@ -17,6 +17,9 @@ export class RenderTracker {
 
   public trackRender(fiber: Fiber): void {
     if (!isComponent(fiber)) return;
+
+    // Only track components that actually updated during this render cycle
+    if (!didFiberUpdate(fiber)) return;
 
     const previous = this.previousFibers.get(fiber);
     const changes: RenderChange[] = [];

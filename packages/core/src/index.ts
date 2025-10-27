@@ -5,7 +5,7 @@ import { ComponentOverlay } from './ui/overlay';
 import { HookInspector } from './ui/inspector';
 import { traverseFiberTree } from './fiber-utils';
 import { registerHookName } from './hook-tracker';
-import type { ReactDebugOptions, FiberRoot, Fiber } from './types';
+import type { ReactDebugOptions, FiberRoot, Fiber, ComponentRenderInfo } from './types';
 import './ui/styles.css';
 
 class ReactRenderInsights {

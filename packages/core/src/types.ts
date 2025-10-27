@@ -13,6 +13,8 @@ export interface Fiber {
   key: string | null;
   index: number;
   elementType: any;
+  flags?: number;
+  effectTag?: number;
   _debugSource?: {
     fileName: string;
     lineNumber: number;

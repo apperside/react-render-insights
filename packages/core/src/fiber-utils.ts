@@ -99,3 +99,33 @@ export function shallowEqual(obj1: any, obj2: any): boolean {
 
   return true;
 }
+
+export function didFiberUpdate(fiber: Fiber): boolean {
+  // Check if the fiber has any update flags
+  if (fiber.flags && fiber.flags > 0) return true;
+  if (fiber.effectTag && fiber.effectTag > 0) return true;
+
+  // Check for common React update flags (these values may vary between React versions)
+  const UPDATE_FLAGS = {
+    PerformedWork: 1,
+    Placement: 2,
+    Update: 4,
+    ChildDeletion: 8,
+    ContentReset: 16,
+    Callback: 32,
+    DidCapture: 64,
+    Ref: 128,
+    Snapshot: 256,
+    Passive: 512,
+    Hydrating: 1024,
+    Visibility: 2048,
+    ForceUpdateForLegacySuspense: 4096,
+  };
+
+  // If flags contain any update-related flags, the component rendered
+  if (fiber.flags) {
+    return (fiber.flags & (UPDATE_FLAGS.PerformedWork | UPDATE_FLAGS.Update | UPDATE_FLAGS.Placement)) > 0;
+  }
+
+  return false;
+}

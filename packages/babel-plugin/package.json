@@ -4,6 +4,7 @@
   "description": "Babel plugin for hook name preservation",
   "main": "src/index.js",
   "scripts": {
+    "build": "echo 'Babel plugin build complete - no compilation needed'",
     "test": "jest",
     "test:coverage": "jest --coverage"
   },
