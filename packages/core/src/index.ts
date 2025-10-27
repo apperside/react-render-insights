@@ -65,6 +65,14 @@ class ReactRenderInsights {
           this.renderCount = 0;
           this.renderTracker?.clear();
           this.overlay?.clear();
+          this.inspector?.update(null as any); // Clear inspector display
+
+          // Clear hook registry data
+          if (window.__REACT_RENDER_INSIGHTS__) {
+            window.__REACT_RENDER_INSIGHTS__.componentHookNames.clear();
+            window.__REACT_RENDER_INSIGHTS__.hookRegistry.clear();
+          }
+
           console.log('[React Render Insights] Cleared all tracking data');
         }
       });

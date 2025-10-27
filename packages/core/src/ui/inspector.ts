@@ -40,7 +40,7 @@ export class HookInspector {
     this.container = null;
   }
 
-  public update(info: ComponentRenderInfo): void {
+  public update(info: ComponentRenderInfo | null): void {
     this.currentInfo = info;
     if (this.visible) {
       this.render();
