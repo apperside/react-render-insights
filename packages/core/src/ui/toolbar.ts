@@ -89,8 +89,6 @@ export class DebugToolbar {
 
     const clearBtn = document.getElementById('rri-clear');
     clearBtn?.addEventListener('click', () => {
-      this.totalRenders = 0;
-      this.updateRenderCount(0);
       this.onClear?.();
     });
 

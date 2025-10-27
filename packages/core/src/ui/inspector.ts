@@ -53,6 +53,19 @@ export class HookInspector {
   }
 
   public updateRenderCycle(cycle: ComponentRenderInfo[], cycleCount: number): void {
+    // If cycle is empty (clear operation), reset history
+    if (cycle.length === 0) {
+      this.renderCycleHistory = [];
+      this.currentCycleIndex = 0;
+      this.renderCycle = [];
+      this.renderCycleCount = 0;
+      this.currentInfo = null;
+      if (this.visible) {
+        this.render();
+      }
+      return;
+    }
+
     // Add current cycle to history if it's different from the last one
     if (this.renderCycleHistory.length === 0 ||
         JSON.stringify(this.renderCycleHistory[this.renderCycleHistory.length - 1]) !== JSON.stringify(cycle)) {
@@ -81,7 +94,7 @@ export class HookInspector {
   }
 
   public navigateToPreviousCycle(): void {
-    if (this.currentCycleIndex > 0) {
+    if (this.renderCycleHistory.length > 0 && this.currentCycleIndex > 0) {
       this.currentCycleIndex--;
       this.renderCycle = this.renderCycleHistory[this.currentCycleIndex];
       this.renderCycleCount = this.currentCycleIndex + 1;
@@ -92,7 +105,7 @@ export class HookInspector {
   }
 
   public navigateToNextCycle(): void {
-    if (this.currentCycleIndex < this.renderCycleHistory.length - 1) {
+    if (this.renderCycleHistory.length > 0 && this.currentCycleIndex < this.renderCycleHistory.length - 1) {
       this.currentCycleIndex++;
       this.renderCycle = this.renderCycleHistory[this.currentCycleIndex];
       this.renderCycleCount = this.currentCycleIndex + 1;
@@ -103,7 +116,7 @@ export class HookInspector {
   }
 
   public navigateToLatestCycle(): void {
-    if (this.currentCycleIndex < this.renderCycleHistory.length - 1) {
+    if (this.renderCycleHistory.length > 0 && this.currentCycleIndex < this.renderCycleHistory.length - 1) {
       this.currentCycleIndex = this.renderCycleHistory.length - 1;
       this.renderCycle = this.renderCycleHistory[this.currentCycleIndex];
       this.renderCycleCount = this.currentCycleIndex + 1;

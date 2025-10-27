@@ -64,19 +64,18 @@ class ReactRenderInsights {
           this.inspector?.toggle();
         },
         onClear: () => {
+          // Clear in reverse order to ensure proper cleanup
           this.renderCount = 0;
+          this.renderCycleCount = 0;
+          this.currentRenderCycle = [];
           this.renderTracker?.clear();
           this.overlay?.clear();
 
-          // Clear render cycle data
-          this.currentRenderCycle = [];
-          this.renderCycleCount = 0;
-
-          // Reset toolbar render count
-          this.toolbar?.updateRenderCount(0);
-
-          // Clear inspector display
+          // Clear inspector display and history
           this.inspector?.updateRenderCycle([], 0);
+
+          // Reset toolbar render count (do this last to ensure it shows 0)
+          this.toolbar?.updateRenderCount(0);
 
           // Clear hook registry data
           if (window.__REACT_RENDER_INSIGHTS__) {
@@ -95,14 +94,8 @@ class ReactRenderInsights {
       this.toolbar.updateRenderCount(this.renderCount);
     }
 
-    // Listen to render events
+    // Listen to render events for highlights and logging only
     this.renderTracker?.onRender((info) => {
-      this.renderCount++;
-      this.toolbar?.incrementRenderCount();
-
-      // Collect component for current render cycle
-      this.currentRenderCycle.push(info);
-
       // Visual highlight
       if (this.highlightEnabled && this.overlay && this.options.highlightRenders) {
         this.overlay.highlight(info);
@@ -150,6 +143,10 @@ class ReactRenderInsights {
     // Start new render cycle
     this.currentRenderCycle = [];
     this.renderCycleCount++;
+    this.renderCount++;
+
+    // Update toolbar render count
+    this.toolbar?.incrementRenderCount();
 
     // Use a Set to track seen DOM nodes to avoid StrictMode duplicates
     const seenDOMNodes = new Set<HTMLElement>();
