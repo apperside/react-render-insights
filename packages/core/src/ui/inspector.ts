@@ -252,8 +252,8 @@ export class HookInspector {
       });
     });
 
-    // Attach click handlers for clickable props
-    const clickableProps = document.querySelectorAll('.rri-prop-clickable');
+    // Attach click handlers for clickable props and component sources
+    const clickableProps = document.querySelectorAll('.rri-prop-clickable, .rri-component-source');
     clickableProps.forEach(prop => {
       prop.addEventListener('click', (e) => {
         const target = e.currentTarget as HTMLElement;
@@ -261,6 +261,7 @@ export class HookInspector {
         const line = target.dataset.line;
 
         if (file && line) {
+          e.stopPropagation(); // Prevent event bubbling
           this.openInIDE(file, parseInt(line));
         }
       });
@@ -385,7 +386,10 @@ export class HookInspector {
   private renderComponentDetails(info: ComponentRenderInfo, hooks: any[]): string {
     return `
       <div class="rri-section">
-        <div class="rri-section-title">Component Details: ${info.componentName}</div>
+        <div class="rri-section-title">
+          Component Details: ${info.componentName}
+          ${this.renderComponentSource(info)}
+        </div>
         ${this.renderChanges(info)}
         ${this.renderCurrentProps(info)}
         ${this.renderHooks(hooks, info.changes)}
@@ -558,6 +562,28 @@ export class HookInspector {
     }
   }
 
+  /**
+   * Render component source location from React's _debugSource
+   * Shows a clickable link to open the component in IDE
+   */
+  private renderComponentSource(info: ComponentRenderInfo): string {
+    const source = info.fiber._debugSource;
+    if (!source || !source.fileName) return '';
+
+    const fileName = source.fileName;
+    const lineNumber = source.lineNumber || 1;
+    const shortFileName = fileName.split('/').pop() || fileName;
+
+    return `
+      <div class="rri-component-source rri-prop-clickable"
+           data-file="${fileName}"
+           data-line="${lineNumber}"
+           title="Click to open component definition in IDE"
+           style="display: inline-block; margin-left: 8px; font-size: 11px; color: #4a5568; background: #edf2f7; padding: 2px 8px; border-radius: 4px; cursor: pointer;">
+        📍 ${shortFileName}:${lineNumber}
+      </div>
+    `;
+  }
 
   private renderCurrentProps(info: ComponentRenderInfo): string {
     if (!info.fiber.memoizedProps) return '';

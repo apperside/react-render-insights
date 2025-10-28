@@ -84,6 +84,7 @@ class ReactRenderInsights {
   private renderCount = 0;
   private currentRenderCycle: ComponentRenderInfo[] = [];
   private renderCycleCount = 0;
+  private pendingUIUpdate: number | null = null;
 
   constructor(options: ReactDebugOptions = {}) {
     try {
@@ -93,6 +94,13 @@ class ReactRenderInsights {
       // Configure logger
       logger.setEnabled(this.options.enabled ?? true);
       logger.setLevel(this.options.logLevel ?? 'warn');
+
+      // Check if running in production - automatically disable
+      if (typeof process !== 'undefined' && process.env?.NODE_ENV === 'production') {
+        logger.warn('React Render Insights automatically disabled in production');
+        console.warn('[React Render Insights] Automatically disabled in production environment');
+        return;
+      }
 
       if (!this.options.enabled) {
         logger.info('React Render Insights disabled via options');
@@ -281,11 +289,19 @@ class ReactRenderInsights {
         return true;
       });
 
-      // After traversing, update inspector with all components
-      if (this.currentRenderCycle.length > 0) {
-        this.inspector?.updateRenderCycle(this.currentRenderCycle, this.renderCycleCount);
-        logger.debug(`Render cycle #${this.renderCycleCount}: ${this.currentRenderCycle.length} components rendered`);
+      // After traversing, batch UI updates using requestAnimationFrame
+      // This prevents UI slowdown when many components render rapidly
+      if (this.pendingUIUpdate !== null) {
+        cancelAnimationFrame(this.pendingUIUpdate);
       }
+
+      this.pendingUIUpdate = requestAnimationFrame(() => {
+        if (this.currentRenderCycle.length > 0) {
+          this.inspector?.updateRenderCycle(this.currentRenderCycle, this.renderCycleCount);
+          logger.debug(`Render cycle #${this.renderCycleCount}: ${this.currentRenderCycle.length} components rendered`);
+        }
+        this.pendingUIUpdate = null;
+      });
     } catch (error) {
       logger.error('Error handling commit', error);
     }
@@ -342,6 +358,12 @@ class ReactRenderInsights {
    */
   public destroy(): void {
     try {
+      // Cancel any pending UI updates
+      if (this.pendingUIUpdate !== null) {
+        cancelAnimationFrame(this.pendingUIUpdate);
+        this.pendingUIUpdate = null;
+      }
+
       this.toolbar?.unmount();
       this.overlay?.clear();
       this.inspector?.hide();
