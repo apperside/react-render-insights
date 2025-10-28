@@ -298,7 +298,7 @@ export class HookInspector {
                     }).join(', ')}
                   </div>
                 ` : ''}
-                ${comp.didWork === false ? `
+                ${comp.didWork === false && comp.changes.length === 0 ? `
                   <div style="font-size: 10px; color: #718096; margin-top: 2px;">
                     Re-rendered due to parent changes
                   </div>
@@ -423,13 +423,13 @@ export class HookInspector {
           let changeClass = '';
 
           if (change.type === 'hook' && change.hookName) {
-            label = `🔄 ${change.hookName}`;
+            label = `🔄 State: ${change.hookName}`;
             changeClass = 'rri-hook-change';
           } else if (change.type === 'props' && change.propName) {
-            label = `📦 ${change.propName}`;
+            label = `📦 Prop: ${change.propName}`;
             changeClass = 'rri-prop-change';
           } else if (change.type === 'state') {
-            label = `🔄 Component State`;
+            label = `🔄 State: (class component)`;
             changeClass = 'rri-state-change';
           } else if (change.type === 'context') {
             label = `🌐 Context`;
