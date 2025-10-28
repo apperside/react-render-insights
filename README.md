@@ -13,6 +13,41 @@ A powerful React debugging library that shows **exact hook names** and provides 
 
 ## 🚀 Quick Start
 
+### Installation
+
+```bash
+npm install @react-render-insights/core @react-render-insights/babel-plugin
+```
+
+### Setup
+
+1. **Configure Babel** (in `.babelrc` or `babel.config.js`):
+```javascript
+{
+  "plugins": ["@react-render-insights/babel-plugin"]
+}
+```
+
+2. **Initialize in your app**:
+```javascript
+import { init } from '@react-render-insights/core';
+
+// Basic initialization
+init();
+
+// With options
+init({
+  enabled: process.env.NODE_ENV === 'development',
+  logLevel: 'warn',           // 'error' | 'warn' | 'info' | 'debug' | 'silent'
+  maxCacheSize: 1000,         // Prevent memory leaks
+  showToolbar: true,
+  highlightRenders: true,
+  logToConsole: false
+});
+```
+
+### Development
+
 ```bash
 # Install dependencies
 npm install
@@ -20,18 +55,30 @@ npm install
 # Build packages
 npm run build
 
-# Run tests
-npm test
-
 # Start demo app
 npm run dev
 ```
 
 Open http://localhost:5173 and interact with the demo app!
 
+## ⚙️ Configuration
+
+```typescript
+interface ReactDebugOptions {
+  enabled?: boolean;          // Enable/disable (default: true)
+  showToolbar?: boolean;      // Show toolbar UI (default: true)
+  highlightRenders?: boolean; // Flash on render (default: true)
+  logToConsole?: boolean;     // Log renders (default: false)
+  logLevel?: 'error' | 'warn' | 'info' | 'debug' | 'silent'; // (default: 'warn')
+  maxCacheSize?: number;      // Cache limit (default: 1000)
+}
+```
+
 ## 📖 Documentation
 
-See the example app in `examples/basic` for usage examples.
+- See the example app in `examples/basic` for usage examples
+- Read [IMPROVEMENTS.md](./IMPROVEMENTS.md) for technical details
+- Check out the [Deep Dive Documentation](./FIBER_DEEP_DIVE.md) for React Fiber insights
 
 ## 🛠️ Development
 

@@ -69,6 +69,8 @@ export interface ReactDebugOptions {
   showToolbar?: boolean;
   highlightRenders?: boolean;
   logToConsole?: boolean;
+  logLevel?: 'error' | 'warn' | 'info' | 'debug' | 'silent';
+  maxCacheSize?: number;
 }
 
 export interface ReactDevToolsGlobalHook {

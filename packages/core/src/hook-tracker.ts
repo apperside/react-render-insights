@@ -1,61 +1,127 @@
-import type { Fiber, Hook, ExtractedHook } from './types';
+/**
+ * Hook extraction and tracking utilities
+ * Detects React hooks from fiber nodes and tracks changes
+ */
 
+import type { Fiber, Hook, ExtractedHook } from './types';
+import { isValidFiber, isHookLike } from './utils/type-guards';
+import { compareValues } from './utils/comparison';
+import { HookExtractionError } from './errors';
+import { logger } from './utils/logger';
+
+/**
+ * Extract all hooks from a fiber node
+ * Walks the hook linked list and extracts information about each hook
+ *
+ * @param fiber - Fiber node containing hooks
+ * @returns Array of extracted hook information
+ * @throws {HookExtractionError} If extraction fails catastrophically
+ *
+ * @example
+ * ```typescript
+ * const hooks = extractHooks(fiber);
+ * hooks.forEach(hook => {
+ *   console.log(`${hook.name || hook.type}: ${hook.value}`);
+ * });
+ * ```
+ */
 export function extractHooks(fiber: Fiber): ExtractedHook[] {
   const hooks: ExtractedHook[] = [];
 
-  if (!fiber.memoizedState) return hooks;
-
-  let currentHook: Hook | null = fiber.memoizedState;
-  let index = 0;
-
-  while (currentHook) {
-    const hookInfo: ExtractedHook = {
-      index,
-      type: inferHookType(currentHook),
-      value: currentHook.memoizedState
-    };
-
-    // Try to get custom name and source location from our babel plugin
-    const customData = getCustomHookData(fiber, index);
-    if (customData) {
-      hookInfo.name = customData.name;
-      hookInfo.fileName = customData.fileName;
-      hookInfo.lineNumber = customData.lineNumber;
+  try {
+    if (!isValidFiber(fiber)) {
+      logger.warn('Invalid fiber passed to extractHooks', { fiber });
+      return hooks;
     }
 
-    // Extract dependencies for effect hooks
-    if (hookInfo.type === 'useEffect' || hookInfo.type === 'useLayoutEffect') {
-      const effectState = currentHook.memoizedState;
-      if (effectState && typeof effectState === 'object' && 'deps' in effectState) {
-        hookInfo.dependencies = effectState.deps;
+    if (!fiber.memoizedState) {
+      // No hooks - this is expected for components without hooks
+      return hooks;
+    }
+
+    let currentHook: Hook | null = fiber.memoizedState;
+    let index = 0;
+    const MAX_HOOKS = 100; // Safety limit to prevent infinite loops
+
+    while (currentHook && index < MAX_HOOKS) {
+      if (!isHookLike(currentHook)) {
+        logger.warn(`Hook at index ${index} doesn't look like a valid hook`, { hook: currentHook });
+        break;
       }
+
+      const hookInfo: ExtractedHook = {
+        index,
+        type: inferHookType(currentHook),
+        value: currentHook.memoizedState,
+      };
+
+      // Try to get custom name and source location from our babel plugin
+      const customData = getCustomHookData(fiber, index);
+      if (customData) {
+        hookInfo.name = customData.name;
+        hookInfo.fileName = customData.fileName;
+        hookInfo.lineNumber = customData.lineNumber;
+      }
+
+      // Extract dependencies for effect hooks
+      if (hookInfo.type === 'useEffect' || hookInfo.type === 'useLayoutEffect') {
+        const effectState = currentHook.memoizedState;
+        if (effectState && typeof effectState === 'object' && 'deps' in effectState) {
+          hookInfo.dependencies = effectState.deps;
+        }
+      }
+
+      // For useMemo/useCallback, extract dependencies
+      if (Array.isArray(currentHook.memoizedState) && currentHook.memoizedState.length === 2) {
+        hookInfo.value = currentHook.memoizedState[0];
+        hookInfo.dependencies = currentHook.memoizedState[1];
+      }
+
+      hooks.push(hookInfo);
+      currentHook = currentHook.next;
+      index++;
     }
 
-    // For useMemo/useCallback, extract dependencies
-    if (Array.isArray(currentHook.memoizedState) && currentHook.memoizedState.length === 2) {
-      hookInfo.value = currentHook.memoizedState[0];
-      hookInfo.dependencies = currentHook.memoizedState[1];
+    if (index >= MAX_HOOKS) {
+      logger.warn(`Stopped hook extraction at ${MAX_HOOKS} hooks (safety limit)`);
     }
 
-    hooks.push(hookInfo);
-    currentHook = currentHook.next;
-    index++;
+    logger.debug(`Extracted ${hooks.length} hooks from ${getComponentName(fiber)}`);
+    return hooks;
+  } catch (error) {
+    logger.error('Hook extraction failed', error);
+    throw new HookExtractionError('Failed to extract hooks', fiber, error as Error);
   }
-
-  return hooks;
 }
 
+/**
+ * Infer the type of React hook from its structure
+ * Uses internal React hook properties to guess the hook type
+ *
+ * @param hook - Hook object from fiber
+ * @returns Hook type string (useState, useEffect, etc.)
+ */
 function inferHookType(hook: Hook): string {
   const state = hook.memoizedState;
 
   // useState / useReducer - has a queue with dispatch
   if (hook.queue?.dispatch) {
+    // Try to distinguish useState from useReducer
+    const reducerName = (hook.queue as any)?.lastRenderedReducer?.name;
+    if (reducerName && !reducerName.includes('useState')) {
+      return 'useReducer';
+    }
     return 'useState';
   }
 
   // useEffect / useLayoutEffect - has effect object with tag
   if (state && typeof state === 'object' && 'tag' in state && 'create' in state) {
-    return 'useEffect';
+    // Try to distinguish useEffect from useLayoutEffect by tag
+    const tag = (state as any).tag;
+    // LayoutEffect has tag 4, PassiveEffect has tag 5
+    if (tag === 4) return 'useLayoutEffect';
+    if (tag === 5) return 'useEffect';
+    return 'useEffect'; // Default to useEffect
   }
 
   // useMemo / useCallback - array with [value, deps]
@@ -76,10 +142,37 @@ function inferHookType(hook: Hook): string {
     return 'useContext';
   }
 
+  // useId - string starting with ':'
+  if (typeof state === 'string' && state.startsWith(':')) {
+    return 'useId';
+  }
+
+  // useTransition - [isPending, startTransition]
+  if (
+    Array.isArray(state) &&
+    state.length === 2 &&
+    typeof state[0] === 'boolean' &&
+    typeof state[1] === 'function'
+  ) {
+    return 'useTransition';
+  }
+
+  logger.debug('Unknown hook type', { hook });
   return 'unknown';
 }
 
-function getCustomHookData(fiber: Fiber, index: number): { name: string; fileName?: string; lineNumber?: number } | undefined {
+/**
+ * Get custom hook metadata from Babel plugin
+ *
+ * @param fiber - Fiber node
+ * @param index - Hook index
+ * @returns Hook metadata (name, source location) or undefined
+ */
+function getCustomHookData(
+  fiber: Fiber,
+  index: number
+): { name: string; fileName?: string; lineNumber?: number } | undefined {
+  if (typeof window === 'undefined') return undefined;
   if (!window.__REACT_RENDER_INSIGHTS__?.componentHookNames) return undefined;
 
   // Get component name from fiber
@@ -97,6 +190,10 @@ function getCustomHookData(fiber: Fiber, index: number): { name: string; fileNam
   return hookData;
 }
 
+/**
+ * Get component name from fiber
+ * Internal helper to avoid circular dependency
+ */
 function getComponentName(fiber: Fiber): string {
   if (!fiber) return 'Unknown';
 
@@ -115,11 +212,23 @@ function getComponentName(fiber: Fiber): string {
   return 'Unknown';
 }
 
+/**
+ * Register a hook name for a component
+ * Legacy function for backward compatibility
+ *
+ * @deprecated Use Babel plugin's registerHook instead
+ */
 export function registerHookName(fiber: Fiber, index: number, name: string): void {
+  if (typeof window === 'undefined') return;
+
   if (!window.__REACT_RENDER_INSIGHTS__) {
     window.__REACT_RENDER_INSIGHTS__ = {
       trackHook: () => {},
-      hookRegistry: new Map()
+      hookRegistry: new Map(),
+      componentHookNames: new Map(),
+      componentPropSources: new Map(),
+      registerHook: () => {},
+      registerProp: () => {},
     };
   }
 
@@ -132,73 +241,77 @@ export function registerHookName(fiber: Fiber, index: number, name: string): voi
   registry.get(fiber)!.set(index, name);
 }
 
+/**
+ * Compare two arrays of hooks to find which changed
+ *
+ * @param prevHooks - Previous hooks array
+ * @param nextHooks - Next hooks array
+ * @returns Array of hooks that changed
+ *
+ * @example
+ * ```typescript
+ * const changedHooks = compareHooks(prevHooks, nextHooks);
+ * changedHooks.forEach(hook => {
+ *   console.log(`Hook ${hook.name} changed from ${prevValue} to ${hook.value}`);
+ * });
+ * ```
+ */
 export function compareHooks(prevHooks: ExtractedHook[], nextHooks: ExtractedHook[]): ExtractedHook[] {
   const changedHooks: ExtractedHook[] = [];
 
-  for (let i = 0; i < Math.min(prevHooks.length, nextHooks.length); i++) {
-    const prev = prevHooks[i];
-    const next = nextHooks[i];
+  try {
+    for (let i = 0; i < Math.min(prevHooks.length, nextHooks.length); i++) {
+      const prev = prevHooks[i];
+      const next = nextHooks[i];
 
-    // More robust comparison that handles different types
-    const hasChanged = compareValues(prev.value, next.value);
+      // More robust comparison that handles different types
+      const hasChanged = compareValues(prev.value, next.value);
 
-    if (hasChanged) {
-      console.log(`[React Render Insights] Hook ${i} changed:`, {
-        name: next.name || `Hook ${i}`,
-        type: next.type,
-        prev: prev.value,
-        next: next.value
-      });
-      changedHooks.push(next);
+      if (hasChanged) {
+        logger.debug(`Hook ${i} (${next.name || next.type}) changed`, {
+          prev: prev.value,
+          next: next.value,
+        });
+        changedHooks.push(next);
+      }
     }
-  }
 
-  return changedHooks;
+    // If hook count changed, something definitely changed
+    if (prevHooks.length !== nextHooks.length) {
+      logger.warn(
+        `Hook count changed from ${prevHooks.length} to ${nextHooks.length}. This violates Rules of Hooks!`
+      );
+    }
+
+    return changedHooks;
+  } catch (error) {
+    logger.error('Hook comparison failed', error);
+    return [];
+  }
 }
 
-function compareValues(prev: any, next: any): boolean {
-  // Handle null/undefined
-  if (prev === next) return false;
-  if (prev === null || prev === undefined) return next !== null && next !== undefined;
-  if (next === null || next === undefined) return true;
-
-  // Handle different types
-  if (typeof prev !== typeof next) return true;
-
-  // Handle primitives
-  if (typeof prev !== 'object') {
-    return prev !== next;
-  }
-
-  // Handle arrays
-  if (Array.isArray(prev) && Array.isArray(next)) {
-    if (prev.length !== next.length) return true;
-    return prev.some((item, index) => compareValues(item, next[index]));
-  }
-
-  // Handle objects
-  if (typeof prev === 'object' && typeof next === 'object') {
-    const prevKeys = Object.keys(prev);
-    const nextKeys = Object.keys(next);
-
-    if (prevKeys.length !== nextKeys.length) return true;
-
-    return prevKeys.some(key => compareValues(prev[key], next[key]));
-  }
-
-  // Handle functions (always consider different unless same reference)
-  if (typeof prev === 'function') {
-    return prev !== next;
-  }
-
-  return prev !== next;
-}
-
-// Extract context consumers from a fiber
+/**
+ * Extract context values consumed by a component
+ *
+ * @param fiber - Fiber node
+ * @returns Array of context name/value pairs
+ *
+ * @example
+ * ```typescript
+ * const contexts = extractContextValues(fiber);
+ * contexts.forEach(ctx => {
+ *   console.log(`Context ${ctx.name}: ${JSON.stringify(ctx.value)}`);
+ * });
+ * ```
+ */
 export function extractContextValues(fiber: Fiber): Array<{ name: string; value: any }> {
   const contexts: Array<{ name: string; value: any }> = [];
 
   try {
+    if (!isValidFiber(fiber)) {
+      return contexts;
+    }
+
     // Check if fiber has dependencies (context consumers)
     if (fiber.dependencies) {
       let dependency = fiber.dependencies.firstContext;
@@ -225,18 +338,20 @@ export function extractContextValues(fiber: Fiber): Array<{ name: string; value:
 
             contexts.push({
               name: contextName,
-              value: context._currentValue
+              value: context._currentValue,
             });
           }
 
           dependency = dependency.next;
         } catch (e) {
           // Skip this dependency if we can't read it
+          logger.debug('Failed to extract context dependency', e);
           break;
         }
       }
     }
   } catch (error) {
+    logger.warn('Context extraction failed', error);
     // Context extraction failed, return empty array
   }
 

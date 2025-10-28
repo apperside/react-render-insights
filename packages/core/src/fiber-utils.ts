@@ -1,22 +1,63 @@
-import type { Fiber } from './types';
+/**
+ * Utilities for working with React Fiber internals
+ * Provides traversal, identification, and manipulation of fiber nodes
+ */
 
+import type { Fiber } from './types';
+import { FiberTag, COMPONENT_TAGS, FiberFlags, hasFlag, getFiberTagName } from './constants/fiber';
+import { isValidFiber } from './utils/type-guards';
+import { shallowEqual } from './utils/comparison';
+import { InvalidFiberError } from './errors';
+import { logger } from './utils/logger';
+
+/**
+ * Traverse the fiber tree depth-first
+ * Visits parent nodes before their children
+ *
+ * @param fiber - Root fiber to start traversal
+ * @param callback - Function called for each fiber. Return false to stop traversal.
+ *
+ * @example
+ * ```typescript
+ * traverseFiberTree(rootFiber, (fiber) => {
+ *   console.log(getComponentName(fiber));
+ *   return true; // Continue traversal
+ * });
+ * ```
+ */
 export function traverseFiberTree(
   fiber: Fiber | null,
   callback: (fiber: Fiber) => void | boolean
 ): void {
   if (!fiber) return;
 
-  const shouldContinue = callback(fiber);
-  if (shouldContinue === false) return;
+  try {
+    const shouldContinue = callback(fiber);
+    if (shouldContinue === false) return;
 
-  // Traverse children
-  let child = fiber.child;
-  while (child) {
-    traverseFiberTree(child, callback);
-    child = child.sibling;
+    // Traverse children
+    let child = fiber.child;
+    while (child) {
+      traverseFiberTree(child, callback);
+      child = child.sibling;
+    }
+  } catch (error) {
+    logger.error('Error during fiber tree traversal', error);
+    // Don't throw - continue with other fibers
   }
 }
 
+/**
+ * Get the display name of a component from its fiber
+ *
+ * @param fiber - Fiber node
+ * @returns Component name or 'Unknown'
+ *
+ * @example
+ * ```typescript
+ * getComponentName(fiber); // "UserProfile"
+ * ```
+ */
 export function getComponentName(fiber: Fiber): string {
   if (!fiber) return 'Unknown';
 
@@ -37,13 +78,25 @@ export function getComponentName(fiber: Fiber): string {
     return type;
   }
 
-  // Fragment
-  if (tag === 7) return 'Fragment';
-  if (tag === 11) return 'Fragment';
+  // Special tags
+  if (tag === FiberTag.Fragment) return 'Fragment';
+  if (tag === FiberTag.SuspenseComponent) return 'Suspense';
+  if (tag === FiberTag.Profiler) return 'Profiler';
 
-  return 'Unknown';
+  return getFiberTagName(tag);
 }
 
+/**
+ * Get a display name with parent context
+ *
+ * @param fiber - Fiber node
+ * @returns Component name with parent context like "Avatar (UserProfile)"
+ *
+ * @example
+ * ```typescript
+ * getComponentDisplayName(fiber); // "Avatar (UserProfile)"
+ * ```
+ */
 export function getComponentDisplayName(fiber: Fiber): string {
   if (!fiber) return 'Unknown';
 
@@ -56,7 +109,8 @@ export function getComponentDisplayName(fiber: Fiber): string {
   let current = fiber.return;
   let depth = 0;
 
-  while (current && depth < 3) { // Limit depth to avoid too long names
+  while (current && depth < 3) {
+    // Limit depth to avoid too long names
     if (isComponent(current)) {
       const parentName = getComponentName(current);
       if (parentName && parentName !== 'Unknown' && parentName !== componentName) {
@@ -70,11 +124,47 @@ export function getComponentDisplayName(fiber: Fiber): string {
   return componentName;
 }
 
+/**
+ * Check if a fiber represents a React component
+ * (vs a DOM element, fragment, etc.)
+ *
+ * Supports:
+ * - Function components
+ * - Class components
+ * - ForwardRef components
+ * - Memo components
+ * - Lazy components (after loaded)
+ *
+ * @param fiber - Fiber to check
+ * @returns true if fiber is a component
+ * @throws {InvalidFiberError} If fiber is invalid
+ *
+ * @example
+ * ```typescript
+ * if (isComponent(fiber)) {
+ *   console.log('This is a component!');
+ * }
+ * ```
+ */
 export function isComponent(fiber: Fiber): boolean {
-  // Tag 0 = FunctionComponent, Tag 1 = ClassComponent
-  return fiber.tag === 0 || fiber.tag === 1;
+  if (!isValidFiber(fiber)) {
+    throw new InvalidFiberError('Fiber structure is invalid', fiber);
+  }
+
+  const isComp = (COMPONENT_TAGS as readonly number[]).includes(fiber.tag);
+
+  logger.debug(`isComponent: ${getComponentName(fiber)} (tag ${fiber.tag}/${getFiberTagName(fiber.tag)}) = ${isComp}`);
+
+  return isComp;
 }
 
+/**
+ * Find a fiber node by its DOM element
+ *
+ * @param root - Root fiber to search from
+ * @param node - DOM element to find
+ * @returns Fiber node or null if not found
+ */
 export function findFiberByDOMNode(root: Fiber, node: HTMLElement): Fiber | null {
   let result: Fiber | null = null;
 
@@ -89,92 +179,120 @@ export function findFiberByDOMNode(root: Fiber, node: HTMLElement): Fiber | null
   return result;
 }
 
+/**
+ * Get the DOM node associated with a fiber
+ * For components, traverses down to find the actual DOM element
+ *
+ * @param fiber - Fiber node
+ * @returns HTML element or null
+ *
+ * @example
+ * ```typescript
+ * const element = getDOMNode(fiber);
+ * if (element) {
+ *   element.scrollIntoView();
+ * }
+ * ```
+ */
 export function getDOMNode(fiber: Fiber): HTMLElement | null {
-  // For function/class components, traverse down to find actual DOM
-  if (isComponent(fiber)) {
-    let child = fiber.child;
-    while (child) {
-      const node = getDOMNode(child);
-      if (node) return node;
-      child = child.sibling;
+  try {
+    // For function/class components, traverse down to find actual DOM
+    if (isComponent(fiber)) {
+      let child = fiber.child;
+      while (child) {
+        const node = getDOMNode(child);
+        if (node) return node;
+        child = child.sibling;
+      }
+      return null;
     }
+
+    // For host components, return stateNode
+    if (fiber.stateNode instanceof HTMLElement) {
+      return fiber.stateNode;
+    }
+
+    return null;
+  } catch (error) {
+    logger.warn('Failed to get DOM node from fiber', { fiber, error });
     return null;
   }
-
-  // For host components, return stateNode
-  if (fiber.stateNode instanceof HTMLElement) {
-    return fiber.stateNode;
-  }
-
-  return null;
 }
 
-export function shallowEqual(obj1: any, obj2: any): boolean {
-  if (obj1 === obj2) return true;
-  if (typeof obj1 !== 'object' || typeof obj2 !== 'object') return false;
-  if (obj1 === null || obj2 === null) return false;
+/**
+ * Legacy shallow equality check
+ * @deprecated Use shallowEqual from utils/comparison.ts
+ */
+export { shallowEqual };
 
-  const keys1 = Object.keys(obj1);
-  const keys2 = Object.keys(obj2);
-
-  if (keys1.length !== keys2.length) return false;
-
-  for (const key of keys1) {
-    if (obj1[key] !== obj2[key]) return false;
-  }
-
-  return true;
-}
-
+/**
+ * Check if a fiber has been updated
+ * Uses alternate fiber and flags to determine if component rendered
+ *
+ * @param fiber - Fiber to check
+ * @returns true if fiber was updated
+ */
 export function didFiberUpdate(fiber: Fiber): boolean {
   const componentName = getComponentName(fiber);
 
   // React 18+ uses the "alternate" fiber to track what changed
-  // If the fiber's alternate is different, it means the component re-rendered
   const alternate = fiber.alternate;
 
   if (!alternate) {
     // No alternate means this is a new/mounting component
-    console.log(`[didFiberUpdate] ${componentName}: NO ALTERNATE (mounting) -> TRUE`);
+    logger.debug(`didFiberUpdate ${componentName}: NO ALTERNATE (mounting) -> TRUE`);
     return true;
   }
 
   // Check if props changed (different reference means re-render)
   if (fiber.memoizedProps !== alternate.memoizedProps) {
-    console.log(`[didFiberUpdate] ${componentName}: PROPS CHANGED -> TRUE`);
+    logger.debug(`didFiberUpdate ${componentName}: PROPS CHANGED -> TRUE`);
     return true;
   }
 
   // Check if state changed
   if (fiber.memoizedState !== alternate.memoizedState) {
-    console.log(`[didFiberUpdate] ${componentName}: STATE CHANGED -> TRUE`);
+    logger.debug(`didFiberUpdate ${componentName}: STATE CHANGED -> TRUE`);
     return true;
   }
 
-  // Check for common React update flags (these values may vary between React versions)
-  const UPDATE_FLAGS = {
-    PerformedWork: 1,
-    Update: 4,
-  };
-
-  // Only check for PerformedWork or Update flags (not Placement, Ref, etc.)
+  // Check for common React update flags
   if (fiber.flags) {
-    const hasUpdateFlags = (fiber.flags & (UPDATE_FLAGS.PerformedWork | UPDATE_FLAGS.Update)) > 0;
+    const hasUpdateFlags =
+      hasFlag(fiber.flags, FiberFlags.PerformedWork) ||
+      hasFlag(fiber.flags, FiberFlags.Update);
+
     if (hasUpdateFlags) {
-      console.log(`[didFiberUpdate] ${componentName}: HAS UPDATE FLAGS (${fiber.flags}) -> TRUE`);
+      logger.debug(`didFiberUpdate ${componentName}: HAS UPDATE FLAGS (${fiber.flags}) -> TRUE`);
       return true;
     }
   }
 
   // Also check legacy effectTag for older React versions
   if (fiber.effectTag) {
-    const hasUpdateFlags = (fiber.effectTag & (UPDATE_FLAGS.PerformedWork | UPDATE_FLAGS.Update)) > 0;
+    // Legacy flags use same values
+    const hasUpdateFlags = (fiber.effectTag & (FiberFlags.PerformedWork | FiberFlags.Update)) > 0;
     if (hasUpdateFlags) {
-      console.log(`[didFiberUpdate] ${componentName}: HAS EFFECT TAG (${fiber.effectTag}) -> TRUE`);
+      logger.debug(`didFiberUpdate ${componentName}: HAS EFFECT TAG (${fiber.effectTag}) -> TRUE`);
       return true;
     }
   }
 
-  console.log(`[didFiberUpdate] ${componentName}: NO CHANGES -> FALSE`);
+  logger.debug(`didFiberUpdate ${componentName}: NO CHANGES -> FALSE`);
   return false;
+}
+
+/**
+ * Get the type of component (for detailed classification)
+ *
+ * @param fiber - Fiber node
+ * @returns String describing component type
+ *
+ * @example
+ * ```typescript
+ * getComponentType(fiber); // "FunctionComponent" or "MemoComponent" etc.
+ * ```
+ */
+export function getComponentType(fiber: Fiber): string {
+  return getFiberTagName(fiber.tag);
 }
