@@ -8,6 +8,7 @@
     "examples/*"
   ],
   "scripts": {
+    "postinstall": "npm run build",
     "build": "npm run build -w packages/core && npm run build -w packages/babel-plugin",
     "dev": "npm run dev -w examples/basic",
     "test": "npm run test -w packages/core && npm run test -w packages/babel-plugin",

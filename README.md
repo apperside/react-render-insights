@@ -48,11 +48,21 @@ init({
 
 ### Development
 
+#### Quick Start (One Command)
+
+```bash
+npm install && npm run dev
+```
+
+> **Note:** `npm install` automatically builds the packages via the `postinstall` script, so you can start developing immediately!
+
+#### Manual Build (If Needed)
+
 ```bash
 # Install dependencies
 npm install
 
-# Build packages
+# Build packages (runs automatically after install)
 npm run build
 
 # Start demo app
@@ -60,6 +70,19 @@ npm run dev
 ```
 
 Open http://localhost:5173 and interact with the demo app!
+
+#### Fresh Clone Setup
+
+If you've just cloned the repo:
+
+```bash
+git clone <your-repo-url>
+cd react-render-insights
+npm install    # Automatically builds packages
+npm run dev    # Start development server
+```
+
+> ⚠️ **Important:** The packages must be built before running the dev server. If you see errors about missing `@react-render-insights/core`, run `npm run build` manually.
 
 ## ⚙️ Configuration
 
