@@ -17,6 +17,9 @@ import { Route as rootRoute } from './routes/__root'
 // Create Virtual Routes
 
 const IndexLazyImport = createFileRoute('/')()
+const ExamplesCounterLazyImport = createFileRoute('/examples/counter')()
+const ExamplesTodoLazyImport = createFileRoute('/examples/todo')()
+const ExamplesComplexLazyImport = createFileRoute('/examples/complex')()
 
 // Create/Update Routes
 
@@ -24,6 +27,21 @@ const IndexLazyRoute = IndexLazyImport.update({
   path: '/',
   getParentRoute: () => rootRoute,
 } as any).lazy(() => import('./routes/index.lazy').then((d) => d.Route))
+
+const ExamplesCounterLazyRoute = ExamplesCounterLazyImport.update({
+  path: '/examples/counter',
+  getParentRoute: () => rootRoute,
+} as any).lazy(() => import('./routes/examples/counter.lazy').then((d) => d.Route))
+
+const ExamplesTodoLazyRoute = ExamplesTodoLazyImport.update({
+  path: '/examples/todo',
+  getParentRoute: () => rootRoute,
+} as any).lazy(() => import('./routes/examples/todo.lazy').then((d) => d.Route))
+
+const ExamplesComplexLazyRoute = ExamplesComplexLazyImport.update({
+  path: '/examples/complex',
+  getParentRoute: () => rootRoute,
+} as any).lazy(() => import('./routes/examples/complex.lazy').then((d) => d.Route))
 
 // Populate the FileRoutesByPath interface
 
@@ -36,6 +54,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexLazyImport
       parentRoute: typeof rootRoute
     }
+    '/examples/counter': {
+      id: '/examples/counter'
+      path: '/examples/counter'
+      fullPath: '/examples/counter'
+      preLoaderRoute: typeof ExamplesCounterLazyImport
+      parentRoute: typeof rootRoute
+    }
+    '/examples/todo': {
+      id: '/examples/todo'
+      path: '/examples/todo'
+      fullPath: '/examples/todo'
+      preLoaderRoute: typeof ExamplesTodoLazyImport
+      parentRoute: typeof rootRoute
+    }
+    '/examples/complex': {
+      id: '/examples/complex'
+      path: '/examples/complex'
+      fullPath: '/examples/complex'
+      preLoaderRoute: typeof ExamplesComplexLazyImport
+      parentRoute: typeof rootRoute
+    }
   }
 }
 
@@ -43,10 +82,10 @@ declare module '@tanstack/react-router' {
 
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByPath
-  fullPaths: '/'
+  fullPaths: '/' | '/examples/counter' | '/examples/todo' | '/examples/complex'
   fileRoutesByTo: FileRoutesByPath
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/examples/counter' | '/examples/todo' | '/examples/complex'
+  id: '__root__' | '/' | '/examples/counter' | '/examples/todo' | '/examples/complex'
   fileRoutesById: {
     __root__: {
       id: '__root__'
@@ -62,15 +101,42 @@ export interface FileRouteTypes {
       preLoaderRoute: typeof IndexLazyImport
       parentRoute: typeof rootRoute
     }
+    '/examples/counter': {
+      id: '/examples/counter'
+      path: '/examples/counter'
+      fullPath: '/examples/counter'
+      preLoaderRoute: typeof ExamplesCounterLazyImport
+      parentRoute: typeof rootRoute
+    }
+    '/examples/todo': {
+      id: '/examples/todo'
+      path: '/examples/todo'
+      fullPath: '/examples/todo'
+      preLoaderRoute: typeof ExamplesTodoLazyImport
+      parentRoute: typeof rootRoute
+    }
+    '/examples/complex': {
+      id: '/examples/complex'
+      path: '/examples/complex'
+      fullPath: '/examples/complex'
+      preLoaderRoute: typeof ExamplesComplexLazyImport
+      parentRoute: typeof rootRoute
+    }
   }
 }
 
 export interface RootRouteChildren {
   IndexLazyRoute: typeof IndexLazyRoute
+  ExamplesCounterLazyRoute: typeof ExamplesCounterLazyRoute
+  ExamplesTodoLazyRoute: typeof ExamplesTodoLazyRoute
+  ExamplesComplexLazyRoute: typeof ExamplesComplexLazyRoute
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexLazyRoute: IndexLazyRoute,
+  ExamplesCounterLazyRoute: ExamplesCounterLazyRoute,
+  ExamplesTodoLazyRoute: ExamplesTodoLazyRoute,
+  ExamplesComplexLazyRoute: ExamplesComplexLazyRoute,
 }
 
 export const routeTree = rootRoute._addFileChildren(rootRouteChildren)._addFileTypes<FileRouteTypes>()

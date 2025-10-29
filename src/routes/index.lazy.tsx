@@ -5,6 +5,7 @@ import { lazy, Suspense, useEffect, useState, useRef } from 'react';
 import { Hero } from '../components/sections/Hero';
 import { ProblemSolution } from '../components/sections/ProblemSolution';
 import { Features } from '../components/sections/Features';
+import { DemoShowcase } from '../components/sections/DemoShowcase';
 
 // Below-the-fold content - lazy load for optimal performance
 const Demo = lazy(() => import('../components/sections/Demo').then(m => ({ default: m.Demo })));
@@ -81,6 +82,7 @@ function Index() {
       <Hero />
       <ProblemSolution />
       <Features />
+      <DemoShowcase />
       
       {/* Below-the-fold: Viewport-based lazy load for optimal performance */}
       <LazySection>

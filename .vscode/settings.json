@@ -1,0 +1,3 @@
+{
+    "gitlens.ai.generateCommitMessage.customInstructions": "Write commit messages using the Conventional Commits standard, max 50 characters in subject, and include a body if changes are complex."
+}
