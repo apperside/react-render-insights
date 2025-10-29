@@ -169,8 +169,8 @@ class ReactRenderInsights {
 
       // Listen to render events for highlights and logging only
       this.renderTracker?.onRender((info) => {
-        // Visual highlight
-        if (this.highlightEnabled && this.overlay && this.options.highlightRenders) {
+        // Visual highlight - only highlight components that actually did work
+        if (this.highlightEnabled && this.overlay && this.options.highlightRenders && info.didWork) {
           this.overlay.highlight(info);
         }
 
