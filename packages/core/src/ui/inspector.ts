@@ -266,6 +266,21 @@ export class HookInspector {
         }
       });
     });
+
+    // Attach click handlers for clickable change items
+    const clickableChanges = document.querySelectorAll('.rri-change-clickable');
+    clickableChanges.forEach(change => {
+      change.addEventListener('click', (e) => {
+        const target = e.currentTarget as HTMLElement;
+        const file = target.dataset.file;
+        const line = target.dataset.line;
+
+        if (file && line) {
+          e.stopPropagation(); // Prevent event bubbling
+          this.openInIDE(file, parseInt(line));
+        }
+      });
+    });
   }
 
   private renderComponentList(): string {
@@ -446,10 +461,17 @@ export class HookInspector {
             changeClass = 'rri-other-change';
           }
 
+          const hasSource = change.fileName && change.lineNumber;
           return `
-            <div class="rri-change-item ${changeClass}">
+            <div class="rri-change-item ${changeClass} ${hasSource ? 'rri-change-clickable' : ''}"
+                 ${hasSource ? `data-file="${change.fileName}" data-line="${change.lineNumber}"` : ''}>
               <div class="rri-change-type">${label}</div>
               ${change.prevValue !== undefined ? this.renderDiff(change.prevValue, change.nextValue) : ''}
+              ${hasSource ? `
+                <div class="rri-change-location" title="Click to open in IDE">
+                  📍 ${change.fileName!.split('/').pop()}:${change.lineNumber}
+                </div>
+              ` : ''}
             </div>
           `;
         }).join('')}
@@ -816,12 +838,20 @@ export class HookInspector {
   }
 
   private openInIDE(fileName: string, lineNumber: number): void {
-    const ide = this.toolbar?.getSelectedIDE() || localStorage.getItem('rri-selected-ide') || 'vscode';
+    const toolbarIDE = this.toolbar?.getSelectedIDE();
+    const localStorageIDE = localStorage.getItem('rri-selected-ide');
+    const ide = toolbarIDE || localStorageIDE || 'vscode';
+
+    console.log('[React Render Insights] IDE Selection Debug:', {
+      toolbarIDE,
+      localStorageIDE,
+      finalIDE: ide
+    });
 
     // Define URL schemes for different IDEs
     const schemes: { [key: string]: (file: string, line: number) => string } = {
       vscode: (file, line) => `vscode://file/${file}:${line}:1`,
-      cursor: (file, line) => `vscode://file/${file}:${line}:1`,  // Cursor uses same scheme as VSCode
+      cursor: (file, line) => `cursor://file/${file}:${line}:1`,  // Cursor uses cursor:// scheme
       webstorm: (file, line) => `webstorm://open?file=${file}&line=${line}`,
       phpstorm: (file, line) => `phpstorm://open?file=${file}&line=${line}`,
       idea: (file, line) => `idea://open?file=${file}&line=${line}`,
@@ -835,5 +865,6 @@ export class HookInspector {
     window.location.href = url;
 
     console.log(`[React Render Insights] Opening in ${ide}: ${fileName}:${lineNumber}`);
+    console.log(`[React Render Insights] URL: ${url}`);
   }
 }

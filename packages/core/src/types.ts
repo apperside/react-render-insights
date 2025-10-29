@@ -52,6 +52,8 @@ export interface RenderChange {
   prevValue?: any;
   nextValue?: any;
   propName?: string;
+  fileName?: string;
+  lineNumber?: number;
 }
 
 export interface ComponentRenderInfo {

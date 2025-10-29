@@ -260,6 +260,8 @@ export class RenderTracker {
           hookIndex: hook.index,
           prevValue: prevHook?.value,
           nextValue: hook.value,
+          fileName: hook.fileName,
+          lineNumber: hook.lineNumber,
         });
       });
     } catch (error) {

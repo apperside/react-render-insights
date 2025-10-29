@@ -448,6 +448,28 @@
   background: #edf2f7;
 }
 
+.rri-change-clickable {
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.rri-change-clickable:hover {
+  border-color: #667eea !important;
+  background: #e8f0fe !important;
+  transform: translateX(2px);
+}
+
+.rri-change-location {
+  font-size: 11px;
+  color: #667eea;
+  margin-top: 6px;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .rri-change-type {
   font-weight: 600;
   font-size: 12px;
