@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import './App.css';
 import { NestedExample } from './NestedExample';
+import { PerformanceStressTest } from './PerformanceStressTest';
 
 function Counter() {
   const [count, setCount] = useState(0);
@@ -73,9 +74,40 @@ function TodoList() {
 }
 
 function App() {
-  const [showCounter, setShowCounter] = useState(true);
-  const [showTodos, setShowTodos] = useState(true);
-  const [showNested, setShowNested] = useState(false);
+  // Load checkbox states from localStorage, with defaults
+  const [showCounter, setShowCounter] = useState(() => {
+    const saved = localStorage.getItem('rri-show-counter');
+    return saved !== null ? saved === 'true' : true;
+  });
+  const [showTodos, setShowTodos] = useState(() => {
+    const saved = localStorage.getItem('rri-show-todos');
+    return saved !== null ? saved === 'true' : true;
+  });
+  const [showNested, setShowNested] = useState(() => {
+    const saved = localStorage.getItem('rri-show-nested');
+    return saved === 'true';
+  });
+  const [showStressTest, setShowStressTest] = useState(() => {
+    const saved = localStorage.getItem('rri-show-stress-test');
+    return saved === 'true';
+  });
+
+  // Save checkbox states to localStorage whenever they change
+  useEffect(() => {
+    localStorage.setItem('rri-show-counter', String(showCounter));
+  }, [showCounter]);
+
+  useEffect(() => {
+    localStorage.setItem('rri-show-todos', String(showTodos));
+  }, [showTodos]);
+
+  useEffect(() => {
+    localStorage.setItem('rri-show-nested', String(showNested));
+  }, [showNested]);
+
+  useEffect(() => {
+    localStorage.setItem('rri-show-stress-test', String(showStressTest));
+  }, [showStressTest]);
 
   return (
     <div className="app">
@@ -88,16 +120,34 @@ function App() {
               type="checkbox"
               checked={showNested}
               onChange={(e) => {
-                setShowNested(e.target.checked);
-                if (e.target.checked) {
+                const checked = e.target.checked;
+                setShowNested(checked);
+                if (checked) {
                   setShowCounter(false);
                   setShowTodos(false);
+                  setShowStressTest(false);
                 }
               }}
             />
             Show Nested Example (Advanced)
           </label>
-          {!showNested && (
+          <label style={{ fontWeight: showStressTest ? 'bold' : 'normal' }}>
+            <input
+              type="checkbox"
+              checked={showStressTest}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setShowStressTest(checked);
+                if (checked) {
+                  setShowCounter(false);
+                  setShowTodos(false);
+                  setShowNested(false);
+                }
+              }}
+            />
+            Show Performance Stress Test 🚀
+          </label>
+          {!showNested && !showStressTest && (
             <>
               <label>
                 <input
@@ -121,7 +171,9 @@ function App() {
       </header>
 
       <main className="app-main">
-        {showNested ? (
+        {showStressTest ? (
+          <PerformanceStressTest />
+        ) : showNested ? (
           <NestedExample />
         ) : (
           <>
@@ -133,7 +185,13 @@ function App() {
 
       <footer className="app-footer">
         <p>
-          {showNested ? (
+          {showStressTest ? (
+            <>
+              🚀 Performance Stress Test - High-frequency renders demo<br/>
+              ⚡ Tests 20+ components updating simultaneously<br/>
+              🎯 Demonstrates UI batching and render tracking performance
+            </>
+          ) : showNested ? (
             <>
               🎯 Nested Components Demo - Shows render propagation<br/>
               🔄 Click control panel buttons to trigger specific renders<br/>
