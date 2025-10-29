@@ -50,9 +50,15 @@ declare module '@tanstack/react-router' {
 
 export default function App() {
   useEffect(() => {
+    // Ensure hash routing is properly initialized
+    // If no hash is present, redirect to #/
+    if (!window.location.hash) {
+      window.location.hash = '#/';
+    }
+
     // Initialize performance monitoring
     reportWebVitals();
-    
+
     // Preload critical assets
     preloadCriticalAssets();
   }, []);
