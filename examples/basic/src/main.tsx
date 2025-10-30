@@ -8,7 +8,8 @@ init({
   enabled: true,
   showToolbar: true,
   highlightRenders: true,
-  logToConsole: false,
+  logToConsole: true,
+  logLevel: 'debug',
 });
 // Note: The init() function from @react-render-insights/core 
 // is not included in this minimal version

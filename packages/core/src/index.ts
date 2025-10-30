@@ -206,6 +206,7 @@ class ReactRenderInsights {
         hookRegistry: new Map(),
         componentHookNames: new Map(),
         componentPropSources: new Map(),
+        componentSources: new Map(),
         trackHook: (hookResult: any) => {
           // Legacy method - not used by new Babel plugin
           return hookResult;
@@ -244,6 +245,15 @@ class ReactRenderInsights {
           });
 
           logger.debug(`Registered prop "${propName}" for ${componentName} at ${fileName}:${lineNumber}`);
+        },
+        registerComponent: (componentName: string, fileName: string, lineNumber: number) => {
+          // Store component definition source location
+          window.__REACT_RENDER_INSIGHTS__!.componentSources.set(componentName, {
+            fileName,
+            lineNumber,
+          });
+
+          logger.debug(`Registered component "${componentName}" at ${fileName}:${lineNumber}`);
         },
       };
     }
@@ -329,6 +339,7 @@ class ReactRenderInsights {
       if (typeof window !== 'undefined' && window.__REACT_RENDER_INSIGHTS__) {
         window.__REACT_RENDER_INSIGHTS__.componentHookNames.clear();
         window.__REACT_RENDER_INSIGHTS__.hookRegistry.clear();
+        window.__REACT_RENDER_INSIGHTS__.componentSources.clear();
       }
 
       logger.info('Cleared all tracking data');

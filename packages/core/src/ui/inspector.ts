@@ -215,6 +215,14 @@ export class HookInspector {
           const index = parseInt(componentIndex);
           this.currentInfo = this.renderCycle[index] || null;
           this.render();
+
+          // Auto-scroll to Component Details section
+          setTimeout(() => {
+            const detailsSection = document.getElementById('rri-component-details');
+            if (detailsSection) {
+              detailsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+          }, 10);
         }
       });
 
@@ -400,7 +408,7 @@ export class HookInspector {
 
   private renderComponentDetails(info: ComponentRenderInfo, hooks: any[]): string {
     return `
-      <div class="rri-section">
+      <div class="rri-section" id="rri-component-details">
         <div class="rri-section-title">
           Component Details: ${info.componentName}
           ${this.renderComponentSource(info)}
@@ -585,26 +593,54 @@ export class HookInspector {
   }
 
   /**
-   * Render component source location from React's _debugSource
+   * Render component source location from our Babel plugin registry
+   * Falls back to fiber._debugSource (JSX usage location) if not found
    * Shows a clickable link to open the component in IDE
    */
   private renderComponentSource(info: ComponentRenderInfo): string {
-    const source = info.fiber._debugSource;
-    if (!source || !source.fileName) return '';
+    const componentName = info.componentName;
 
-    const fileName = source.fileName;
-    const lineNumber = source.lineNumber || 1;
-    const shortFileName = fileName.split('/').pop() || fileName;
+    // Extract base component name (remove parent context like "(App)")
+    // "TodoList (App)" -> "TodoList"
+    const baseComponentName = componentName.split(' (')[0];
 
-    return `
-      <div class="rri-component-source rri-prop-clickable"
-           data-file="${fileName}"
-           data-line="${lineNumber}"
-           title="Click to open component definition in IDE"
-           style="display: inline-block; margin-left: 8px; font-size: 11px; color: #4a5568; background: #edf2f7; padding: 2px 8px; border-radius: 4px; cursor: pointer;">
-        📍 ${shortFileName}:${lineNumber}
-      </div>
-    `;
+    // Try to get component DEFINITION location from our registry
+    const componentSource = window.__REACT_RENDER_INSIGHTS__?.componentSources?.get(baseComponentName);
+
+    if (componentSource) {
+      const { fileName, lineNumber } = componentSource;
+      const shortFileName = fileName.split('/').pop() || fileName;
+
+      return `
+        <div class="rri-component-source rri-prop-clickable"
+             data-file="${fileName}"
+             data-line="${lineNumber}"
+             title="Click to open component definition in IDE"
+             style="display: inline-block; margin-left: 8px; font-size: 11px; color: #4a5568; background: #edf2f7; padding: 2px 8px; border-radius: 4px; cursor: pointer;">
+          📍 ${shortFileName}:${lineNumber}
+        </div>
+      `;
+    }
+
+    // Fallback to fiber._debugSource (JSX usage location)
+    const debugSource = info.fiber._debugSource;
+    if (debugSource && debugSource.fileName) {
+      const fileName = debugSource.fileName;
+      const lineNumber = debugSource.lineNumber || 1;
+      const shortFileName = fileName.split('/').pop() || fileName;
+
+      return `
+        <div class="rri-component-source rri-prop-clickable"
+             data-file="${fileName}"
+             data-line="${lineNumber}"
+             title="JSX usage location (component definition not tracked)"
+             style="display: inline-block; margin-left: 8px; font-size: 11px; color: #a0aec0; background: #f7fafc; padding: 2px 8px; border-radius: 4px; cursor: pointer;">
+          📍 ${shortFileName}:${lineNumber} <span style="color: #a0aec0; font-size: 10px;">(usage)</span>
+        </div>
+      `;
+    }
+
+    return '';
   }
 
   private renderCurrentProps(info: ComponentRenderInfo): string {
