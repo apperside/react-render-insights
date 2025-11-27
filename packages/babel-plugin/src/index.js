@@ -32,7 +32,6 @@ module.exports = function({ types: babelTypes }) {
             const loc = path.node.loc;
             const fileName = state.file.opts.filename || 'unknown';
             const lineNumber = loc ? loc.start.line : 0;
-            console.log(`[Babel Plugin] Detected FunctionDeclaration component: ${currentComponentName} at ${fileName}:${lineNumber}`);
             injectComponentRegistration(path, currentComponentName, fileName, lineNumber);
           }
         }
@@ -76,7 +75,6 @@ module.exports = function({ types: babelTypes }) {
             const loc = parent.node.loc || path.node.loc;
             const fileName = state.file.opts.filename || 'unknown';
             const lineNumber = loc ? loc.start.line : 0;
-            console.log(`[Babel Plugin] Detected ArrowFunction component: ${currentComponentName} at ${fileName}:${lineNumber}`);
             injectComponentRegistration(path, currentComponentName, fileName, lineNumber);
           }
         }
@@ -297,8 +295,6 @@ function isReactComponent(path) {
 
 // Inject component registration call at the top of the program
 function injectComponentRegistration(path, componentName, fileName, lineNumber) {
-  console.log(`[Babel Plugin] injectComponentRegistration called for ${componentName} at ${fileName}:${lineNumber}`);
-
   // Create: window.__REACT_RENDER_INSIGHTS__?.registerComponent?.(componentName, fileName, lineNumber)
   const trackingCall = t.expressionStatement(
     t.optionalCallExpression(
@@ -323,11 +319,8 @@ function injectComponentRegistration(path, componentName, fileName, lineNumber) 
   // Insert at the beginning of the program (executed once when module loads)
   const program = path.findParent(p => p.isProgram());
   if (program && !path.getData(`componentTracked_${componentName}`)) {
-    console.log(`[Babel Plugin] Injecting registration call for ${componentName}`);
     // Mark as tracked to avoid duplicates
     path.setData(`componentTracked_${componentName}`, true);
     program.unshiftContainer('body', trackingCall);
-  } else {
-    console.log(`[Babel Plugin] Skipping injection (already tracked or no program found) for ${componentName}`);
   }
 }

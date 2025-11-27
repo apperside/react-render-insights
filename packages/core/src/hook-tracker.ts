@@ -116,11 +116,21 @@ function inferHookType(hook: Hook): string {
 
   // useEffect / useLayoutEffect - has effect object with tag
   if (state && typeof state === 'object' && 'tag' in state && 'create' in state) {
-    // Try to distinguish useEffect from useLayoutEffect by tag
+    // Distinguish useEffect from useLayoutEffect by internal React effect tags
+    // These values are from react-reconciler/src/ReactHookEffectTags.js:
+    //   - HasEffect    = 0b0001 (1) - Effect has a callback
+    //   - Insertion    = 0b0010 (2) - useInsertionEffect
+    //   - Layout       = 0b0100 (4) - useLayoutEffect (synchronous)
+    //   - Passive      = 0b1000 (8) - useEffect (asynchronous/deferred)
+    // NOTE: These are internal React implementation details and may change between versions
     const tag = (state as any).tag;
-    // LayoutEffect has tag 4, PassiveEffect has tag 5
-    if (tag === 4) return 'useLayoutEffect';
-    if (tag === 5) return 'useEffect';
+    const LAYOUT_EFFECT_TAG = 4;
+    const PASSIVE_EFFECT_TAG = 8;
+
+    // Check for layout effect (tag includes Layout flag)
+    if ((tag & LAYOUT_EFFECT_TAG) !== 0) return 'useLayoutEffect';
+    // Check for passive effect (tag includes Passive flag)
+    if ((tag & PASSIVE_EFFECT_TAG) !== 0) return 'useEffect';
     return 'useEffect'; // Default to useEffect
   }
 
@@ -137,14 +147,14 @@ function inferHookType(hook: Hook): string {
     return 'useRef';
   }
 
-  // useContext
-  if (!hook.queue && state !== undefined) {
-    return 'useContext';
-  }
-
-  // useId - string starting with ':'
+  // useId - string starting with ':' (must check before useContext)
   if (typeof state === 'string' && state.startsWith(':')) {
     return 'useId';
+  }
+
+  // useContext - catch-all for hooks without queue that have a value
+  if (!hook.queue && state !== undefined) {
+    return 'useContext';
   }
 
   // useTransition - [isPending, startTransition]
@@ -164,6 +174,12 @@ function inferHookType(hook: Hook): string {
 /**
  * Get custom hook metadata from Babel plugin
  *
+ * The registry uses composite keys (fileName:componentName) to avoid collisions
+ * between components with the same name in different files. At lookup time, we:
+ * 1. Try to get the fileName from fiber._debugSource (available in dev builds)
+ * 2. Fall back to searching for keys that end with :componentName
+ * 3. Finally fall back to just componentName (legacy format)
+ *
  * @param fiber - Fiber node
  * @param index - Hook index
  * @returns Hook metadata (name, source location) or undefined
@@ -175,19 +191,52 @@ function getCustomHookData(
   if (typeof window === 'undefined') return undefined;
   if (!window.__REACT_RENDER_INSIGHTS__?.componentHookNames) return undefined;
 
-  // Get component name from fiber
+  const componentHookNames = window.__REACT_RENDER_INSIGHTS__.componentHookNames;
   const componentName = getComponentName(fiber);
 
-  // Look up hook data by component name + index
-  const componentHooks = window.__REACT_RENDER_INSIGHTS__.componentHookNames.get(componentName);
-  const hookData = componentHooks?.get(index);
-
-  if (typeof hookData === 'string') {
-    // Legacy format - just the name
-    return { name: hookData };
+  // Try to get fileName from fiber's debug source (available in development builds)
+  const debugSource = (fiber as any)._debugSource;
+  if (debugSource?.fileName) {
+    const compositeKey = `${debugSource.fileName}:${componentName}`;
+    const componentHooks = componentHookNames.get(compositeKey);
+    if (componentHooks) {
+      const hookData = componentHooks.get(index);
+      if (hookData) {
+        if (typeof hookData === 'string') {
+          return { name: hookData };
+        }
+        return hookData;
+      }
+    }
   }
 
-  return hookData;
+  // Fall back: search for keys ending with :componentName
+  // This handles cases where _debugSource isn't available
+  for (const [key, hooksMap] of componentHookNames.entries()) {
+    if (key.endsWith(`:${componentName}`)) {
+      const hookData = hooksMap.get(index);
+      if (hookData) {
+        if (typeof hookData === 'string') {
+          return { name: hookData };
+        }
+        return hookData;
+      }
+    }
+  }
+
+  // Legacy fallback: try direct componentName lookup (for backward compatibility)
+  const legacyHooks = componentHookNames.get(componentName);
+  if (legacyHooks) {
+    const hookData = legacyHooks.get(index);
+    if (hookData) {
+      if (typeof hookData === 'string') {
+        return { name: hookData };
+      }
+      return hookData;
+    }
+  }
+
+  return undefined;
 }
 
 /**

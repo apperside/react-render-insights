@@ -219,11 +219,15 @@ class ReactRenderInsights {
           fileName?: string,
           lineNumber?: number
         ) => {
-          // Store hook name by component name + hook index
-          if (!window.__REACT_RENDER_INSIGHTS__!.componentHookNames.has(componentName)) {
-            window.__REACT_RENDER_INSIGHTS__!.componentHookNames.set(componentName, new Map());
+          // Use composite key (fileName:componentName) to avoid collisions between
+          // components with the same name in different files
+          const registryKey = fileName ? `${fileName}:${componentName}` : componentName;
+
+          // Store hook name by registry key + hook index
+          if (!window.__REACT_RENDER_INSIGHTS__!.componentHookNames.has(registryKey)) {
+            window.__REACT_RENDER_INSIGHTS__!.componentHookNames.set(registryKey, new Map());
           }
-          window.__REACT_RENDER_INSIGHTS__!.componentHookNames.get(componentName)!.set(hookIndex, {
+          window.__REACT_RENDER_INSIGHTS__!.componentHookNames.get(registryKey)!.set(hookIndex, {
             name: hookName,
             fileName,
             lineNumber,

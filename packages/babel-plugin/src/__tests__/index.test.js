@@ -1,0 +1,342 @@
+const babel = require('@babel/core');
+const plugin = require('../index');
+
+/**
+ * Helper to transform code with the plugin
+ */
+function transform(code, filename = 'test.tsx') {
+  const result = babel.transformSync(code, {
+    plugins: [plugin],
+    filename,
+    parserOpts: {
+      plugins: ['jsx'],
+    },
+  });
+  return result.code;
+}
+
+/**
+ * Helper to check if transformed code contains a specific pattern
+ */
+function hasPattern(code, pattern) {
+  return code.includes(pattern);
+}
+
+describe('react-render-insights babel plugin', () => {
+  describe('hook detection', () => {
+    it('detects useState hook', () => {
+      const code = `
+        function Counter() {
+          const [count, setCount] = useState(0);
+          return <div>{count}</div>;
+        }
+      `;
+      const result = transform(code);
+      expect(hasPattern(result, 'registerHook')).toBe(true);
+      expect(hasPattern(result, '"count"')).toBe(true);
+      expect(hasPattern(result, '"useState"')).toBe(true);
+    });
+
+    it('detects useEffect hook (hooks without variable assignment are not tracked)', () => {
+      // useEffect without variable assignment - no name to extract
+      // The plugin only tracks hooks that are assigned to a variable
+      const code = `
+        function Component() {
+          useEffect(() => {
+            console.log('effect');
+          }, []);
+          return <div>Hello</div>;
+        }
+      `;
+      const result = transform(code);
+      // useEffect without assignment is not registered (no variable name to extract)
+      // The component is still registered
+      expect(hasPattern(result, 'registerComponent')).toBe(true);
+    });
+
+    it('detects useLayoutEffect hook', () => {
+      const code = `
+        function Component() {
+          useLayoutEffect(() => {
+            console.log('layout effect');
+          }, []);
+          return <div>Hello</div>;
+        }
+      `;
+      const result = transform(code);
+      // Layout effect without assignment - same behavior as useEffect
+      expect(hasPattern(result, 'registerComponent')).toBe(true);
+    });
+
+    it('detects useMemo hook', () => {
+      const code = `
+        function Component() {
+          const memoized = useMemo(() => expensiveCalc(), [dep]);
+          return <div>{memoized}</div>;
+        }
+      `;
+      const result = transform(code);
+      expect(hasPattern(result, '"memoized"')).toBe(true);
+      expect(hasPattern(result, '"useMemo"')).toBe(true);
+    });
+
+    it('detects useCallback hook', () => {
+      const code = `
+        function Component() {
+          const handleClick = useCallback(() => {}, []);
+          return <button onClick={handleClick}>Click</button>;
+        }
+      `;
+      const result = transform(code);
+      expect(hasPattern(result, '"handleClick"')).toBe(true);
+      expect(hasPattern(result, '"useCallback"')).toBe(true);
+    });
+
+    it('detects useRef hook', () => {
+      const code = `
+        function Component() {
+          const inputRef = useRef(null);
+          return <input ref={inputRef} />;
+        }
+      `;
+      const result = transform(code);
+      expect(hasPattern(result, '"inputRef"')).toBe(true);
+      expect(hasPattern(result, '"useRef"')).toBe(true);
+    });
+
+    it('detects useContext hook', () => {
+      const code = `
+        function Component() {
+          const { theme } = useContext(ThemeContext);
+          return <div className={theme}>Hello</div>;
+        }
+      `;
+      const result = transform(code);
+      expect(hasPattern(result, '"theme"')).toBe(true);
+      expect(hasPattern(result, '"useContext"')).toBe(true);
+    });
+
+    it('detects useReducer hook', () => {
+      const code = `
+        function Component() {
+          const [state, dispatch] = useReducer(reducer, initialState);
+          return <div>{state.count}</div>;
+        }
+      `;
+      const result = transform(code);
+      expect(hasPattern(result, '"state"')).toBe(true);
+      expect(hasPattern(result, '"useReducer"')).toBe(true);
+    });
+
+    it('detects React.useState syntax', () => {
+      const code = `
+        function Counter() {
+          const [count, setCount] = React.useState(0);
+          return <div>{count}</div>;
+        }
+      `;
+      const result = transform(code);
+      expect(hasPattern(result, 'registerHook')).toBe(true);
+      expect(hasPattern(result, '"count"')).toBe(true);
+    });
+  });
+
+  describe('variable name extraction', () => {
+    it('extracts name from array destructuring', () => {
+      const code = `
+        function Counter() {
+          const [count, setCount] = useState(0);
+          return <div>{count}</div>;
+        }
+      `;
+      const result = transform(code);
+      expect(hasPattern(result, '"count"')).toBe(true);
+    });
+
+    it('extracts name from simple assignment', () => {
+      const code = `
+        function Component() {
+          const memoValue = useMemo(() => compute(), []);
+          return <div>{memoValue}</div>;
+        }
+      `;
+      const result = transform(code);
+      expect(hasPattern(result, '"memoValue"')).toBe(true);
+    });
+
+    it('extracts name from object destructuring', () => {
+      const code = `
+        function Component() {
+          const { value } = useContext(MyContext);
+          return <div>{value}</div>;
+        }
+      `;
+      const result = transform(code);
+      expect(hasPattern(result, '"value"')).toBe(true);
+    });
+
+    it('handles multiple hooks in same component', () => {
+      const code = `
+        function Component() {
+          const [count, setCount] = useState(0);
+          const [name, setName] = useState('');
+          const memoized = useMemo(() => count * 2, [count]);
+          return <div>{count} {name} {memoized}</div>;
+        }
+      `;
+      const result = transform(code);
+      expect(hasPattern(result, '"count"')).toBe(true);
+      expect(hasPattern(result, '"name"')).toBe(true);
+      expect(hasPattern(result, '"memoized"')).toBe(true);
+    });
+  });
+
+  describe('component detection', () => {
+    it('detects function declaration components', () => {
+      const code = `
+        function MyComponent() {
+          const [value, setValue] = useState(0);
+          return <div>{value}</div>;
+        }
+      `;
+      const result = transform(code);
+      expect(hasPattern(result, 'registerComponent')).toBe(true);
+      expect(hasPattern(result, '"MyComponent"')).toBe(true);
+    });
+
+    it('detects arrow function components', () => {
+      const code = `
+        const MyComponent = () => {
+          const [value, setValue] = useState(0);
+          return <div>{value}</div>;
+        };
+      `;
+      const result = transform(code);
+      expect(hasPattern(result, 'registerComponent')).toBe(true);
+      expect(hasPattern(result, '"MyComponent"')).toBe(true);
+    });
+
+    it('detects function expression components', () => {
+      const code = `
+        const MyComponent = function() {
+          const [value, setValue] = useState(0);
+          return <div>{value}</div>;
+        };
+      `;
+      const result = transform(code);
+      expect(hasPattern(result, 'registerComponent')).toBe(true);
+      expect(hasPattern(result, '"MyComponent"')).toBe(true);
+    });
+
+    it('ignores lowercase functions (not components)', () => {
+      const code = `
+        function helper() {
+          return { count: 1 };
+        }
+      `;
+      const result = transform(code);
+      // Should not register as component (no JSX return)
+      expect(hasPattern(result, 'registerComponent')).toBe(false);
+    });
+  });
+
+  describe('source location tracking', () => {
+    it('includes filename in registration', () => {
+      const code = `
+        function Counter() {
+          const [count, setCount] = useState(0);
+          return <div>{count}</div>;
+        }
+      `;
+      const result = transform(code, '/src/components/Counter.tsx');
+      expect(hasPattern(result, '/src/components/Counter.tsx')).toBe(true);
+    });
+
+    it('includes line number in hook registration', () => {
+      const code = `function Counter() {
+  const [count, setCount] = useState(0);
+  return <div>{count}</div>;
+}`;
+      const result = transform(code);
+      // Line number should be numeric literal in the output
+      expect(result).toMatch(/registerHook.*\d+/);
+    });
+  });
+
+  describe('injection placement', () => {
+    it('injects registerHook after hook declaration', () => {
+      const code = `
+        function Counter() {
+          const [count, setCount] = useState(0);
+          return <div>{count}</div>;
+        }
+      `;
+      const result = transform(code);
+      const lines = result.split('\n');
+      const useStateLine = lines.findIndex((l) => l.includes('useState'));
+      const registerLine = lines.findIndex((l) => l.includes('registerHook'));
+      expect(registerLine).toBeGreaterThan(useStateLine);
+    });
+
+    it('injects registerComponent at program start', () => {
+      const code = `
+        function Counter() {
+          const [count, setCount] = useState(0);
+          return <div>{count}</div>;
+        }
+      `;
+      const result = transform(code);
+      const lines = result.split('\n');
+      const registerCompLine = lines.findIndex((l) => l.includes('registerComponent'));
+      const functionLine = lines.findIndex((l) => l.includes('function Counter'));
+      expect(registerCompLine).toBeLessThan(functionLine);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('handles hooks without variable assignment', () => {
+      const code = `
+        function Component() {
+          useEffect(() => {
+            console.log('mounted');
+          }, []);
+          return <div>Hello</div>;
+        }
+      `;
+      // Should not crash, but may not register name for unassigned hooks
+      const result = transform(code);
+      expect(result).toBeDefined();
+    });
+
+    it('handles components with no hooks', () => {
+      const code = `
+        function StaticComponent() {
+          return <div>Hello World</div>;
+        }
+      `;
+      const result = transform(code);
+      // Component should still be registered
+      expect(hasPattern(result, 'registerComponent')).toBe(true);
+      // But no hook registration
+      expect(hasPattern(result, 'registerHook')).toBe(false);
+    });
+
+    it('handles nested components', () => {
+      const code = `
+        function Parent() {
+          const [parentState, setParentState] = useState(0);
+
+          function Child() {
+            const [childState, setChildState] = useState(1);
+            return <span>{childState}</span>;
+          }
+
+          return <div><Child /></div>;
+        }
+      `;
+      const result = transform(code);
+      expect(hasPattern(result, '"parentState"')).toBe(true);
+      expect(hasPattern(result, '"childState"')).toBe(true);
+    });
+  });
+});
