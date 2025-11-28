@@ -72,6 +72,7 @@ export interface RenderChange {
   prevValue?: any;
   nextValue?: any;
   propName?: string;
+  contextName?: string;
   fileName?: string;
   lineNumber?: number;
   /** For hooks with dependencies (useMemo, useCallback, useEffect), tracks which deps changed */

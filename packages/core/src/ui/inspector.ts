@@ -563,10 +563,18 @@ export class HookInspector {
     try {
       const contexts = extractContextValues(info.fiber);
 
+      // Find context changes from the render changes
+      const contextChanges = info.changes.filter(c => c.type === 'context');
+
       const data: ContextData = {
         contexts: contexts.map(ctx => ({
           name: ctx.name,
           value: formatValue(ctx.value),
+        })),
+        changedContexts: contextChanges.map(c => ({
+          name: c.contextName || 'Unknown',
+          prevValue: formatValue(c.prevValue),
+          nextValue: formatValue(c.nextValue),
         })),
       };
 
@@ -600,7 +608,9 @@ export class HookInspector {
         const diff = this.formatCompactDiff(change.prevValue, change.nextValue);
         descriptions.push(`🔄 State${diff ? ` ${diff}` : ''}`);
       } else if (change.type === 'context') {
-        descriptions.push('🌐 Context changed');
+        const name = change.contextName || 'Context';
+        const diff = this.formatCompactDiff(change.prevValue, change.nextValue);
+        descriptions.push(`🌐 ${name}${diff ? ` ${diff}` : ''}`);
       } else if (change.type === 'parent') {
         descriptions.push('👆 Parent re-rendered');
       }

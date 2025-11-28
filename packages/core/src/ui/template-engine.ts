@@ -235,6 +235,11 @@ export interface ContextData {
     name: string;
     value: string;
   }>;
+  changedContexts?: Array<{
+    name: string;
+    prevValue: string;
+    nextValue: string;
+  }>;
 }
 
 export function renderContext(data: ContextData): string {

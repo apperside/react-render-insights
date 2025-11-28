@@ -5,6 +5,22 @@
       No context consumers detected in this component.
     </div>
   <% } else { %>
+    <% if (it.changedContexts && it.changedContexts.length > 0) { %>
+      <div class="rri-changed-section" style="margin-bottom: 12px;">
+        <div class="rri-mini-title" style="font-size: 10px; color: #718096; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">🔄 What Changed (<%= it.changedContexts.length %>)</div>
+        <% it.changedContexts.forEach(ctx => { %>
+          <div class="rri-context-item" style="background: #fffbeb; border-left: 3px solid #f59e0b;">
+            <div class="rri-context-name"><%= ctx.name %> <span style="background: #f59e0b; color: white; font-size: 9px; padding: 1px 4px; border-radius: 3px; margin-left: 4px;">CHANGED</span></div>
+            <div class="rri-value-change" style="font-size: 11px; margin-top: 4px;">
+              <span style="color: #dc2626; text-decoration: line-through;"><%= ctx.prevValue %></span>
+              <span style="color: #6b7280; margin: 0 4px;">→</span>
+              <span style="color: #059669;"><%= ctx.nextValue %></span>
+            </div>
+          </div>
+        <% }) %>
+      </div>
+    <% } %>
+    <div class="rri-mini-title" style="font-size: 10px; color: #718096; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">📋 Current State (<%= it.contexts.length %>)</div>
     <% it.contexts.forEach(ctx => { %>
       <div class="rri-context-item">
         <div class="rri-context-name"><%= ctx.name %></div>

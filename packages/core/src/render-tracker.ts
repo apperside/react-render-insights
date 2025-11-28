@@ -5,7 +5,7 @@
 
 import type { Fiber, ComponentRenderInfo, RenderChange, ExtractedHook } from './types';
 import { getComponentName, getComponentDisplayName, isComponent } from './fiber-utils';
-import { extractHooks, compareHooks } from './hook-tracker';
+import { extractHooks, compareHooks, extractContextValues } from './hook-tracker';
 import { compareValues } from './utils/comparison';
 import { LRUCache } from './utils/lru-cache';
 import { logger } from './utils/logger';
@@ -18,6 +18,7 @@ interface ComponentSnapshot {
   props: any;
   state: any;
   hooks: ExtractedHook[];
+  contexts: Array<{ name: string; value: any }>;
   timestamp: number;
 }
 
@@ -166,6 +167,7 @@ export class RenderTracker {
         props: fiber.memoizedProps,
         state: fiber.memoizedState,
         hooks: extractHooks(fiber),
+        contexts: extractContextValues(fiber),
         timestamp: Date.now(),
       };
       this.previousSnapshots.set(componentId, currentSnapshot);
@@ -297,6 +299,29 @@ export class RenderTracker {
       logger.warn(`Hook extraction failed for ${componentName}`, error);
     }
 
+    // Check context changes
+    try {
+      const prevContexts = extractContextValues(prev);
+      const nextContexts = extractContextValues(next);
+
+      logger.debug(`${componentName}: Comparing ${prevContexts.length} prev contexts with ${nextContexts.length} next contexts`);
+
+      nextContexts.forEach((ctx) => {
+        const prevCtx = prevContexts.find((p) => p.name === ctx.name);
+        if (!prevCtx || compareValues(prevCtx.value, ctx.value)) {
+          logger.debug(`${componentName}: Context "${ctx.name}" changed`);
+          changes.push({
+            type: 'context',
+            contextName: ctx.name,
+            prevValue: prevCtx?.value,
+            nextValue: ctx.value,
+          });
+        }
+      });
+    } catch (error) {
+      logger.warn(`Context extraction failed for ${componentName}`, error);
+    }
+
     // Check state changes (for class components)
     if (prev.memoizedState !== next.memoizedState) {
       // For function components, state changes are tracked via hooks
@@ -398,6 +423,26 @@ export class RenderTracker {
       });
     } catch (error) {
       logger.warn(`Hook extraction from snapshot failed for ${componentName}`, error);
+    }
+
+    // Compare contexts
+    try {
+      const nextContexts = extractContextValues(nextFiber);
+      const prevContexts = snapshot.contexts || [];
+
+      nextContexts.forEach((ctx) => {
+        const prevCtx = prevContexts.find((p) => p.name === ctx.name);
+        if (!prevCtx || compareValues(prevCtx.value, ctx.value)) {
+          changes.push({
+            type: 'context',
+            contextName: ctx.name,
+            prevValue: prevCtx?.value,
+            nextValue: ctx.value,
+          });
+        }
+      });
+    } catch (error) {
+      logger.warn(`Context extraction from snapshot failed for ${componentName}`, error);
     }
 
     // Compare state
