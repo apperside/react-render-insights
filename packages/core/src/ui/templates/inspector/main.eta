@@ -46,6 +46,8 @@
     <% if (!it.pickedMode && it.componentListHtml) { %>
       <div class="rri-divider"></div>
     <% } %>
-    <%~ it.componentDetailsHtml %>
+    <div class="rri-details-container">
+      <%~ it.componentDetailsHtml %>
+    </div>
   <% } %>
 </div>

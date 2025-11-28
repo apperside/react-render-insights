@@ -1312,3 +1312,38 @@
   color: white;
   box-shadow: 0 0 8px rgba(251, 146, 60, 0.5);
 }
+
+/* Virtual List Styles */
+.rri-virtual-list-container {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.rri-virtual-scroll {
+  height: 250px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fafbfc;
+}
+
+.rri-virtual-content {
+  position: relative;
+}
+
+.rri-virtual-item {
+  /* Each item rendered by virtual list */
+}
+
+.rri-virtual-spacer-top,
+.rri-virtual-spacer-bottom {
+  /* Spacers to maintain scroll height */
+  flex-shrink: 0;
+}
+
+/* Details container */
+.rri-details-container {
+  /* Container for component details, allows targeted updates */
+}

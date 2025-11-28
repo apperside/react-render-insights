@@ -2,10 +2,10 @@ import type { ComponentRenderInfo } from '../types';
 import { extractHooks, extractContextValues } from '../hook-tracker';
 import { DebugToolbar } from './toolbar';
 import { ComponentOverlay } from './overlay';
+import { VirtualList } from './virtual-list';
 import {
   renderInspectorEmpty,
   renderInspectorMain,
-  renderComponentList,
   renderComponentDetails,
   renderChanges,
   renderProps,
@@ -17,7 +17,6 @@ import {
   formatValue,
   formatShortValue,
   type InspectorMainData,
-  type ComponentListData,
   type ComponentDetailsData,
   type ChangesData,
   type PropsData,
@@ -25,6 +24,9 @@ import {
   type HookItemData,
   type ContextData,
 } from './template-engine';
+
+/** Height of each component item in pixels (used for virtual scroll calculations) */
+const COMPONENT_ITEM_HEIGHT = 52;
 
 export class HookInspector {
   private container: HTMLElement | null = null;
@@ -41,6 +43,12 @@ export class HookInspector {
   private pickedComponentInfo: ComponentRenderInfo | null = null; // Stored picked component
   private savedRenderCycle: ComponentRenderInfo[] = []; // Saved render cycle before picking
   private savedCurrentInfo: ComponentRenderInfo | null = null; // Saved selection before picking
+
+  // Virtual list for component list
+  private componentList: VirtualList<ComponentRenderInfo> | null = null;
+  private listContainerEl: HTMLElement | null = null;
+  private detailsContainerEl: HTMLElement | null = null;
+  private lastPickedMode: boolean | null = null;
 
   public setToolbar(toolbar: DebugToolbar): void {
     this.toolbar = toolbar;
@@ -76,8 +84,19 @@ export class HookInspector {
   public hide(): void {
     this.visible = false;
     this.pickedMode = false;
+    this.destroyVirtualList();
     this.container?.remove();
     this.container = null;
+    this.listContainerEl = null;
+    this.detailsContainerEl = null;
+    this.lastPickedMode = null;
+  }
+
+  private destroyVirtualList(): void {
+    if (this.componentList) {
+      this.componentList.destroy();
+      this.componentList = null;
+    }
   }
 
   /**
@@ -307,6 +326,52 @@ export class HookInspector {
   private render(): void {
     if (!this.container) return;
 
+    // Check if we need a full re-render (structure change)
+    const needsFullRender = this.needsFullRender();
+
+    if (needsFullRender) {
+      this.renderFull();
+      return;
+    }
+
+    // Incremental update - just update the list and details
+    this.updateComponentList();
+    this.updateDetails();
+  }
+
+  /**
+   * Check if we need to do a full re-render (e.g., mode change, empty state change)
+   */
+  private needsFullRender(): boolean {
+    // First render or mode changed
+    if (this.lastPickedMode === null || this.pickedMode !== this.lastPickedMode) {
+      return true;
+    }
+    // Structure doesn't exist yet
+    if (!this.listContainerEl && !this.pickedMode) {
+      return true;
+    }
+    // Went from having items to empty or vice versa
+    if (this.renderCycle.length === 0 && this.listContainerEl) {
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Full re-render - rebuilds the entire inspector structure
+   */
+  private renderFull(): void {
+    if (!this.container) return;
+
+    // Clean up existing virtual list
+    this.destroyVirtualList();
+    this.listContainerEl = null;
+    this.detailsContainerEl = null;
+
+    // Track mode for next render
+    this.lastPickedMode = this.pickedMode;
+
     // In picked mode, show the picked component
     if (this.pickedMode && this.pickedComponentInfo) {
       const hooks = extractHooks(this.pickedComponentInfo.fiber);
@@ -326,24 +391,25 @@ export class HookInspector {
       };
 
       this.container.innerHTML = renderInspectorMain(data);
+      this.detailsContainerEl = this.container.querySelector('.rri-details-container');
       return;
     }
 
-    // Normal render cycle mode
+    // Normal render cycle mode - empty state
     if (this.renderCycle.length === 0) {
       this.container.innerHTML = renderInspectorEmpty();
       return;
     }
 
+    // Normal render cycle mode with components
     const canGoPrevious = this.renderCycleHistory.length > 1 && this.currentCycleIndex > 0;
     const canGoNext = this.renderCycleHistory.length > 1 && this.currentCycleIndex < this.renderCycleHistory.length - 1;
     const isViewingHistory = this.renderCycleHistory.length > 1;
     const selectedInfo = this.currentInfo || this.renderCycle[0];
     const hooks = selectedInfo ? extractHooks(selectedInfo.fiber) : [];
-
-    const componentListHtml = this.buildComponentListHtml();
     const componentDetailsHtml = selectedInfo ? this.buildComponentDetailsHtml(selectedInfo, hooks) : '';
 
+    // Render structure with placeholder for virtual list
     const data: InspectorMainData = {
       canGoPrevious,
       canGoNext,
@@ -352,48 +418,125 @@ export class HookInspector {
       historyLength: this.renderCycleHistory.length,
       renderCycleCount: this.renderCycleCount,
       selectedInfo: !!selectedInfo,
-      componentListHtml,
+      componentListHtml: `<div class="rri-virtual-list-container" data-component-count="${this.renderCycle.length}"></div>`,
       componentDetailsHtml,
       pickedMode: false,
     };
 
     this.container.innerHTML = renderInspectorMain(data);
+
+    // Get references to containers
+    this.listContainerEl = this.container.querySelector('.rri-virtual-list-container');
+    this.detailsContainerEl = this.container.querySelector('.rri-details-container');
+
+    // Initialize virtual list
+    this.initVirtualList();
   }
 
-  private buildComponentListHtml(): string {
-    const components = this.renderCycle.map((comp, index) => {
-      const isSelected = this.currentInfo === comp;
-      const changeDesc = this.getChangeDescription(comp.changes, comp);
-      const changeCount = comp.changes.length;
-      const hasChanges = changeCount > 0;
+  /**
+   * Initialize the virtual list component
+   */
+  private initVirtualList(): void {
+    if (!this.listContainerEl) return;
 
-      // Build change details string
-      const changeDetails = comp.changes.map(c => {
-        if (c.type === 'hook' && c.hookName) return `🔄 ${c.hookName}`;
-        if (c.type === 'props' && c.propName) return `📦 ${c.propName}`;
-        if (c.type === 'state') return '🔄 State';
-        if (c.type === 'context') return '🌐 Context';
-        return `🔄 ${c.type}`;
-      }).join(', ');
-
-      return {
-        componentName: comp.componentName,
-        isSelected,
-        hasChanges,
-        changeCount,
-        changeDesc,
-        changeDetails,
-        changes: comp.changes,
-        didWork: comp.didWork,
-      };
+    this.componentList = new VirtualList<ComponentRenderInfo>({
+      container: this.listContainerEl,
+      itemHeight: COMPONENT_ITEM_HEIGHT,
+      bufferSize: 5,
+      headerHtml: `<div class="rri-section-title">${this.renderCycle.length} component${this.renderCycle.length !== 1 ? 's' : ''} rendered</div>`,
+      renderItem: (comp, index) => this.renderComponentItem(comp, index),
+      onItemClick: (comp, index, e) => this.handleComponentItemClick(comp, index, e),
+      onItemMouseEnter: (comp) => this.overlay?.hoverHighlight(comp),
+      onItemMouseLeave: () => this.overlay?.removeHoverHighlight(),
     });
 
-    const data: ComponentListData = {
-      count: this.renderCycle.length,
-      components,
-    };
+    this.componentList.setItems(this.renderCycle);
+  }
 
-    return renderComponentList(data);
+  /**
+   * Render a single component item for the virtual list
+   */
+  private renderComponentItem(comp: ComponentRenderInfo, index: number): string {
+    const isSelected = this.currentInfo === comp;
+    const changeDesc = this.getChangeDescription(comp.changes, comp);
+    const changeCount = comp.changes.length;
+    const hasChanges = changeCount > 0;
+
+    // Build change details string
+    const changeDetails = comp.changes.map(c => {
+      if (c.type === 'hook' && c.hookName) return `🔄 ${c.hookName}`;
+      if (c.type === 'props' && c.propName) return `📦 ${c.propName}`;
+      if (c.type === 'state') return '🔄 State';
+      if (c.type === 'context') return '🌐 Context';
+      return `🔄 ${c.type}`;
+    }).join(', ');
+
+    const selectedClass = isSelected ? 'rri-component-selected' : '';
+    const changesClass = hasChanges ? 'rri-component-has-changes' : 'rri-component-no-changes';
+
+    return `
+      <div class="rri-component-item ${selectedClass} ${changesClass}" data-action="select-component" data-index="${index}">
+        <div class="rri-component-name">
+          ${isSelected ? '▼' : '▶'} ${this.escapeHtml(comp.componentName)}
+          ${isSelected ? '<span class="rri-selected-badge">SELECTED</span>' : ''}
+          ${hasChanges ? `<span class="rri-change-count">${changeCount}</span>` : ''}
+        </div>
+        <div class="rri-component-change">
+          ${this.escapeHtml(changeDesc)}
+          ${comp.changes.length > 0 ? `<div style="font-size: 10px; color: #718096; margin-top: 2px;">${this.escapeHtml(changeDetails)}</div>` : ''}
+          ${comp.didWork === false && comp.changes.length === 0 ? '<div style="font-size: 10px; color: #718096; margin-top: 2px;">Re-rendered due to parent changes</div>' : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  /**
+   * Handle component item click from virtual list
+   */
+  private handleComponentItemClick(comp: ComponentRenderInfo, index: number, e: Event): void {
+    this.currentInfo = comp;
+    this.updateDetails();
+    // Re-render the list to update selection state
+    this.componentList?.refresh();
+    // Scroll to details
+    setTimeout(() => {
+      const detailsSection = document.getElementById('rri-component-details');
+      detailsSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 10);
+  }
+
+  /**
+   * Update component list (for incremental updates)
+   */
+  private updateComponentList(): void {
+    if (this.componentList) {
+      this.componentList.setItems(this.renderCycle);
+    }
+  }
+
+  /**
+   * Update details panel (for incremental updates)
+   */
+  private updateDetails(): void {
+    if (!this.detailsContainerEl) return;
+
+    const selectedInfo = this.currentInfo || (this.renderCycle.length > 0 ? this.renderCycle[0] : null);
+    if (!selectedInfo) {
+      this.detailsContainerEl.innerHTML = '';
+      return;
+    }
+
+    const hooks = extractHooks(selectedInfo.fiber);
+    this.detailsContainerEl.innerHTML = this.buildComponentDetailsHtml(selectedInfo, hooks);
+  }
+
+  /**
+   * Escape HTML to prevent XSS
+   */
+  private escapeHtml(str: string): string {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
   }
 
   private buildComponentDetailsHtml(info: ComponentRenderInfo, hooks: any[]): string {
