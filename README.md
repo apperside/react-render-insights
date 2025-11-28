@@ -46,6 +46,85 @@ init({
 });
 ```
 
+## 🔧 Build Tool Integration
+
+### Vite
+
+```js
+// vite.config.js
+import react from '@vitejs/plugin-react'
+
+export default {
+  plugins: [
+    react({
+      babel: {
+        plugins: ['@react-render-insights/babel-plugin']
+      }
+    })
+  ]
+}
+```
+
+### Create React App
+
+**With CRACO** (no eject):
+```bash
+npm install @craco/craco -D
+```
+
+```js
+// craco.config.js
+module.exports = {
+  babel: {
+    plugins: ['@react-render-insights/babel-plugin']
+  }
+}
+```
+
+Update `package.json` scripts to use `craco` instead of `react-scripts`.
+
+### Webpack
+
+```js
+// webpack.config.js
+module.exports = {
+  module: {
+    rules: [{
+      test: /\.(js|jsx|ts|tsx)$/,
+      use: {
+        loader: 'babel-loader',
+        options: {
+          plugins: ['@react-render-insights/babel-plugin']
+        }
+      }
+    }]
+  }
+}
+```
+
+### Next.js
+
+> ⚠️ **Warning**: Adding `.babelrc` disables Next.js SWC compiler, resulting in slower builds (~17x slower). Only use in development.
+
+```json
+// .babelrc (development only)
+{
+  "presets": ["next/babel"],
+  "plugins": ["@react-render-insights/babel-plugin"]
+}
+```
+
+For production, consider removing `.babelrc` or using conditional configuration.
+
+### Plain Babel
+
+```json
+// .babelrc or babel.config.json
+{
+  "plugins": ["@react-render-insights/babel-plugin"]
+}
+```
+
 ### Development
 
 #### Quick Start (One Command)
@@ -99,9 +178,9 @@ interface ReactDebugOptions {
 
 ## 📖 Documentation
 
+- **[Architecture Deep Dive](./ARCHITECTURE.md)** - How the library works under the hood (Babel plugin, Fiber internals, design decisions)
 - See the example app in `examples/basic` for usage examples
-- Read [IMPROVEMENTS.md](./IMPROVEMENTS.md) for technical details
-- Check out the [Deep Dive Documentation](./FIBER_DEEP_DIVE.md) for React Fiber insights
+- Read [IMPROVEMENTS.md](./IMPROVEMENTS.md) for code quality improvements
 
 ## 🛠️ Development
 

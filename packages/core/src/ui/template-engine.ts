@@ -65,6 +65,7 @@ export interface ToolbarData {
   [key: string]: unknown;
   isMinimized: boolean;
   highlightEnabled: boolean;
+  pickerEnabled: boolean;
   selectedIDE: string;
   ideOptions: Array<{ value: string; label: string }>;
   totalRenders: number;
@@ -93,6 +94,7 @@ export interface InspectorMainData {
   selectedInfo: boolean;
   componentListHtml: string;
   componentDetailsHtml: string;
+  pickedMode: boolean;
 }
 
 export function renderInspectorMain(data: InspectorMainData): string {
@@ -132,6 +134,7 @@ export interface ComponentDetailsData {
   propsHtml: string;
   hooksHtml: string;
   contextHtml: string;
+  pickedMode: boolean;
 }
 
 export function renderComponentDetails(data: ComponentDetailsData): string {

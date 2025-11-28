@@ -37,6 +37,10 @@ export class HookInspector {
   private renderCycleHistory: ComponentRenderInfo[][] = [];
   private currentCycleIndex = 0;
   private readonly MAX_HISTORY_SIZE = 10;
+  private pickedMode = false; // True when showing a single picked component
+  private pickedComponentInfo: ComponentRenderInfo | null = null; // Stored picked component
+  private savedRenderCycle: ComponentRenderInfo[] = []; // Saved render cycle before picking
+  private savedCurrentInfo: ComponentRenderInfo | null = null; // Saved selection before picking
 
   public setToolbar(toolbar: DebugToolbar): void {
     this.toolbar = toolbar;
@@ -71,8 +75,56 @@ export class HookInspector {
 
   public hide(): void {
     this.visible = false;
+    this.pickedMode = false;
     this.container?.remove();
     this.container = null;
+  }
+
+  /**
+   * Show a single picked component in the inspector
+   * Used by the DOM picker feature - preserves render history
+   */
+  public showPickedComponent(info: ComponentRenderInfo): void {
+    // Save current state before entering picked mode (only if not already in picked mode)
+    if (!this.pickedMode) {
+      this.savedRenderCycle = this.renderCycle;
+      this.savedCurrentInfo = this.currentInfo;
+    }
+
+    this.pickedMode = true;
+    this.pickedComponentInfo = info;
+    this.currentInfo = info;
+
+    // Show the inspector if not already visible
+    if (!this.visible) {
+      this.show();
+    } else {
+      this.render();
+    }
+
+    // Scroll to details section
+    setTimeout(() => {
+      const detailsSection = document.getElementById('rri-component-details');
+      detailsSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 10);
+  }
+
+  /**
+   * Exit picked mode and restore previous render cycle view
+   */
+  public exitPickedMode(): void {
+    if (!this.pickedMode) return;
+
+    this.pickedMode = false;
+    this.pickedComponentInfo = null;
+
+    // Restore previous state
+    this.renderCycle = this.savedRenderCycle;
+    this.currentInfo = this.savedCurrentInfo;
+
+    if (this.visible) {
+      this.render();
+    }
   }
 
   public update(info: ComponentRenderInfo | null): void {
@@ -83,6 +135,30 @@ export class HookInspector {
   }
 
   public updateRenderCycle(cycle: ComponentRenderInfo[], cycleCount: number): void {
+    // If in picked mode, update the saved state instead of the current view
+    if (this.pickedMode) {
+      if (cycle.length === 0) {
+        // Clear operation - also clear saved state
+        this.savedRenderCycle = [];
+        this.savedCurrentInfo = null;
+        this.renderCycleHistory = [];
+      } else {
+        // Update history and saved state
+        this.renderCycleHistory.push([...cycle]);
+        if (this.renderCycleHistory.length > this.MAX_HISTORY_SIZE) {
+          this.renderCycleHistory.shift();
+        }
+        this.savedRenderCycle = cycle;
+        this.currentCycleIndex = this.renderCycleHistory.length - 1;
+        // Auto-select first component in saved state if none selected
+        if (!this.savedCurrentInfo && cycle.length > 0) {
+          this.savedCurrentInfo = cycle[0];
+        }
+      }
+      this.renderCycleCount = cycleCount;
+      return; // Don't re-render - stay in picked mode
+    }
+
     // If cycle is empty (clear operation), reset history
     if (cycle.length === 0) {
       this.renderCycleHistory = [];
@@ -184,6 +260,9 @@ export class HookInspector {
       case 'latest-cycle':
         this.navigateToLatestCycle();
         break;
+      case 'exit-picked':
+        this.exitPickedMode();
+        break;
       case 'select-component': {
         const index = parseInt(actionElement.getAttribute('data-index') || '0', 10);
         this.currentInfo = this.renderCycle[index] || null;
@@ -228,6 +307,29 @@ export class HookInspector {
   private render(): void {
     if (!this.container) return;
 
+    // In picked mode, show the picked component
+    if (this.pickedMode && this.pickedComponentInfo) {
+      const hooks = extractHooks(this.pickedComponentInfo.fiber);
+      const componentDetailsHtml = this.buildComponentDetailsHtml(this.pickedComponentInfo, hooks);
+
+      const data: InspectorMainData = {
+        canGoPrevious: false,
+        canGoNext: false,
+        isViewingHistory: false,
+        currentCycleIndex: 0,
+        historyLength: 0,
+        renderCycleCount: 0,
+        selectedInfo: true,
+        componentListHtml: '',
+        componentDetailsHtml,
+        pickedMode: true,
+      };
+
+      this.container.innerHTML = renderInspectorMain(data);
+      return;
+    }
+
+    // Normal render cycle mode
     if (this.renderCycle.length === 0) {
       this.container.innerHTML = renderInspectorEmpty();
       return;
@@ -252,6 +354,7 @@ export class HookInspector {
       selectedInfo: !!selectedInfo,
       componentListHtml,
       componentDetailsHtml,
+      pickedMode: false,
     };
 
     this.container.innerHTML = renderInspectorMain(data);
@@ -295,9 +398,9 @@ export class HookInspector {
 
   private buildComponentDetailsHtml(info: ComponentRenderInfo, hooks: any[]): string {
     const sourceLocation = this.getSourceLocation(info);
-    const changesHtml = this.buildChangesHtml(info);
+    const changesHtml = this.pickedMode ? '' : this.buildChangesHtml(info);
     const propsHtml = this.buildPropsHtml(info);
-    const hooksHtml = this.buildHooksHtml(hooks, info.changes);
+    const hooksHtml = this.buildHooksHtml(hooks, this.pickedMode ? [] : info.changes);
     const contextHtml = this.buildContextHtml(info);
 
     const data: ComponentDetailsData = {
@@ -307,6 +410,7 @@ export class HookInspector {
       propsHtml,
       hooksHtml,
       contextHtml,
+      pickedMode: this.pickedMode,
     };
 
     return renderComponentDetails(data);

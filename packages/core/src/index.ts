@@ -8,6 +8,7 @@ import { RenderTracker } from './render-tracker';
 import { DebugToolbar } from './ui/toolbar';
 import { ComponentOverlay } from './ui/overlay';
 import { HookInspector } from './ui/inspector';
+import { DOMPicker } from './ui/picker';
 import { traverseFiberTree, getDOMNode } from './fiber-utils';
 import { registerHookName } from './hook-tracker';
 import { logger } from './utils/logger';
@@ -80,11 +81,13 @@ class ReactRenderInsights {
   private toolbar?: DebugToolbar;
   private overlay?: ComponentOverlay;
   private inspector?: HookInspector;
+  private picker?: DOMPicker;
   private highlightEnabled = true;
   private renderCount = 0;
   private currentRenderCycle: ComponentRenderInfo[] = [];
   private renderCycleCount = 0;
   private pendingUIUpdate: number | null = null;
+  private currentFiberRoot?: FiberRoot;
 
   constructor(options: ReactDebugOptions = {}) {
     try {
@@ -146,10 +149,30 @@ class ReactRenderInsights {
         this.overlay = new ComponentOverlay();
         this.inspector = new HookInspector();
 
+        // Create DOM picker
+        this.picker = new DOMPicker({
+          onPick: (info) => {
+            logger.info(`Picked component: ${info.componentName}`);
+            this.inspector?.showPickedComponent(info);
+          },
+          onDeactivate: () => {
+            // Sync toolbar state when picker is deactivated (e.g., via ESC)
+            this.toolbar?.setPickerEnabled(false);
+          },
+        });
+
         this.toolbar = new DebugToolbar({
           onToggleHighlight: (enabled) => {
             this.highlightEnabled = enabled;
             logger.info(`Highlights ${enabled ? 'enabled' : 'disabled'}`);
+          },
+          onTogglePicker: (enabled) => {
+            if (enabled) {
+              this.picker?.activate();
+            } else {
+              this.picker?.deactivate();
+            }
+            logger.info(`Picker ${enabled ? 'enabled' : 'disabled'}`);
           },
           onToggleInspector: () => {
             this.inspector?.toggle();
@@ -273,6 +296,10 @@ class ReactRenderInsights {
     try {
       const current = root.current;
 
+      // Store the current fiber root for the picker to use
+      this.currentFiberRoot = root;
+      this.picker?.setRoot(root);
+
       // Start new render cycle
       this.currentRenderCycle = [];
       this.renderCycleCount++;
@@ -384,6 +411,7 @@ class ReactRenderInsights {
       this.toolbar?.unmount();
       this.overlay?.clear();
       this.inspector?.hide();
+      this.picker?.destroy();
       this.renderTracker?.clear();
       logger.info('React Render Insights destroyed');
     } catch (error) {

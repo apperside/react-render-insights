@@ -1,38 +1,51 @@
 <div class="rri-inspector-header">
-  <div class="rri-cycle-navigation">
-    <button
-      class="rri-nav-btn <%= it.canGoPrevious ? '' : 'rri-nav-disabled' %>"
-      <%= it.canGoPrevious ? '' : 'disabled' %>
-      data-action="prev-cycle"
-    >
-      ⬅️
-    </button>
-    <h3>🔄 <%= it.isViewingHistory
-      ? `Cycle ${it.currentCycleIndex + 1}/${it.historyLength}`
-      : `Render Cycle #${it.renderCycleCount}` %></h3>
-    <button
-      class="rri-nav-btn <%= it.canGoNext ? '' : 'rri-nav-disabled' %>"
-      <%= it.canGoNext ? '' : 'disabled' %>
-      data-action="next-cycle"
-    >
-      ➡️
-    </button>
-    <% if (it.canGoNext) { %>
-      <button
-        class="rri-nav-btn rri-nav-latest"
-        title="Go to latest cycle"
-        data-action="latest-cycle"
-      >
-        ⏭️
+  <% if (it.pickedMode) { %>
+    <div class="rri-picked-header">
+      <button class="rri-nav-btn" data-action="exit-picked" title="Back to render cycles">
+        ⬅️
       </button>
-    <% } %>
-  </div>
+      <h3>🎯 Picked Component</h3>
+    </div>
+  <% } else { %>
+    <div class="rri-cycle-navigation">
+      <button
+        class="rri-nav-btn <%= it.canGoPrevious ? '' : 'rri-nav-disabled' %>"
+        <%= it.canGoPrevious ? '' : 'disabled' %>
+        data-action="prev-cycle"
+      >
+        ⬅️
+      </button>
+      <h3>🔄 <%= it.isViewingHistory
+        ? `Cycle ${it.currentCycleIndex + 1}/${it.historyLength}`
+        : `Render Cycle #${it.renderCycleCount}` %></h3>
+      <button
+        class="rri-nav-btn <%= it.canGoNext ? '' : 'rri-nav-disabled' %>"
+        <%= it.canGoNext ? '' : 'disabled' %>
+        data-action="next-cycle"
+      >
+        ➡️
+      </button>
+      <% if (it.canGoNext) { %>
+        <button
+          class="rri-nav-btn rri-nav-latest"
+          title="Go to latest cycle"
+          data-action="latest-cycle"
+        >
+          ⏭️
+        </button>
+      <% } %>
+    </div>
+  <% } %>
   <button class="rri-close-btn" data-action="close">×</button>
 </div>
 <div class="rri-inspector-content">
-  <%~ it.componentListHtml %>
+  <% if (!it.pickedMode) { %>
+    <%~ it.componentListHtml %>
+  <% } %>
   <% if (it.selectedInfo) { %>
-    <div class="rri-divider"></div>
+    <% if (!it.pickedMode && it.componentListHtml) { %>
+      <div class="rri-divider"></div>
+    <% } %>
     <%~ it.componentDetailsHtml %>
   <% } %>
 </div>

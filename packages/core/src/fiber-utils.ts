@@ -180,6 +180,46 @@ export function findFiberByDOMNode(root: Fiber, node: HTMLElement): Fiber | null
 }
 
 /**
+ * Find the nearest React component fiber that owns a DOM element
+ * Walks up the fiber tree from a host fiber to find the first component
+ *
+ * @param root - Root fiber to search from
+ * @param domNode - DOM element to find the owning component for
+ * @returns Component fiber or null if not found
+ *
+ * @example
+ * ```typescript
+ * // If clicking on a <button> inside <Counter>, returns the Counter fiber
+ * const componentFiber = findOwningComponentFiber(rootFiber, buttonElement);
+ * ```
+ */
+export function findOwningComponentFiber(root: Fiber, domNode: HTMLElement): Fiber | null {
+  // First, find the host fiber for this DOM node
+  const hostFiber = findFiberByDOMNode(root, domNode);
+  if (!hostFiber) {
+    logger.debug('findOwningComponentFiber: No host fiber found for DOM node');
+    return null;
+  }
+
+  // Walk up the fiber tree to find the nearest component
+  let current = hostFiber.return;
+  while (current) {
+    try {
+      if (isComponent(current)) {
+        logger.debug(`findOwningComponentFiber: Found component ${getComponentName(current)}`);
+        return current;
+      }
+    } catch {
+      // isComponent may throw for invalid fibers, continue walking up
+    }
+    current = current.return;
+  }
+
+  logger.debug('findOwningComponentFiber: No component found in fiber ancestors');
+  return null;
+}
+
+/**
  * Get the DOM node associated with a fiber
  * For components, traverses down to find the actual DOM element
  *

@@ -26,6 +26,9 @@
     <button class="rri-btn <%= it.highlightEnabled ? 'active' : '' %>" data-action="toggle-highlight">
       Highlights
     </button>
+    <button class="rri-btn <%= it.pickerEnabled ? 'active' : '' %>" data-action="toggle-picker" title="Pick element to inspect">
+      ⊕ Pick
+    </button>
     <button class="rri-btn" data-action="toggle-inspector">Inspector</button>
     <button class="rri-btn" data-action="clear">Clear</button>
   </div>

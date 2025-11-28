@@ -6,12 +6,14 @@ export class DebugToolbar {
   private offsetX = 0;
   private offsetY = 0;
   private highlightEnabled = true;
+  private pickerEnabled = false;
   private totalRenders = 0;
   private selectedIDE: string = localStorage.getItem('rri-selected-ide') || 'vscode';
   private isMinimized: boolean = localStorage.getItem('rri-toolbar-minimized') === 'true';
 
   private onToggleHighlight?: (enabled: boolean) => void;
   private onToggleInspector?: () => void;
+  private onTogglePicker?: (enabled: boolean) => void;
   private onClear?: () => void;
 
   private readonly ideOptions = [
@@ -27,11 +29,13 @@ export class DebugToolbar {
     handlers: {
       onToggleHighlight?: (enabled: boolean) => void;
       onToggleInspector?: () => void;
+      onTogglePicker?: (enabled: boolean) => void;
       onClear?: () => void;
     } = {}
   ) {
     this.onToggleHighlight = handlers.onToggleHighlight;
     this.onToggleInspector = handlers.onToggleInspector;
+    this.onTogglePicker = handlers.onTogglePicker;
     this.onClear = handlers.onClear;
   }
 
@@ -55,6 +59,7 @@ export class DebugToolbar {
     const data: ToolbarData = {
       isMinimized: this.isMinimized,
       highlightEnabled: this.highlightEnabled,
+      pickerEnabled: this.pickerEnabled,
       selectedIDE: this.selectedIDE,
       ideOptions: this.ideOptions,
       totalRenders: this.totalRenders,
@@ -92,6 +97,9 @@ export class DebugToolbar {
         break;
       case 'toggle-highlight':
         this.handleHighlightClick();
+        break;
+      case 'toggle-picker':
+        this.handlePickerClick();
         break;
       case 'toggle-inspector':
         this.handleInspectorClick();
@@ -136,6 +144,12 @@ export class DebugToolbar {
     this.render();
   };
 
+  private handlePickerClick = (): void => {
+    this.pickerEnabled = !this.pickerEnabled;
+    this.onTogglePicker?.(this.pickerEnabled);
+    this.render();
+  };
+
   private handleInspectorClick = (): void => {
     this.onToggleInspector?.();
   };
@@ -176,6 +190,11 @@ export class DebugToolbar {
 
   public getSelectedIDE(): string {
     return this.selectedIDE;
+  }
+
+  public setPickerEnabled(enabled: boolean): void {
+    this.pickerEnabled = enabled;
+    this.render();
   }
 
   public updateRenderCount(count: number): void {
