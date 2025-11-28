@@ -340,7 +340,6 @@ export class HookInspector {
     }
 
     // Show all types of changes with specific details
-    const changeTypes = new Set(changes.map(c => c.type));
     const descriptions: string[] = [];
 
     changes.forEach(change => {
@@ -440,7 +439,6 @@ export class HookInspector {
         ` : ''}
         ${currentInfo.changes.map(change => {
           let label = '';
-          let icon = '';
           let changeClass = '';
 
           if (change.type === 'hook' && change.hookName) {
@@ -558,8 +556,6 @@ export class HookInspector {
   }
 
   private renderDetailedDiff(prevValue: any, nextValue: any): string {
-    const maxDisplay = 5; // Limit displayed items for performance
-
     try {
       const prevStr = JSON.stringify(prevValue, null, 2);
       const nextStr = JSON.stringify(nextValue, null, 2);

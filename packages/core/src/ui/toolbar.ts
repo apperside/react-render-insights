@@ -6,6 +6,7 @@ export class DebugToolbar {
   private highlightEnabled = true;
   private totalRenders = 0;
   private selectedIDE: string = localStorage.getItem('rri-selected-ide') || 'vscode';
+  private isMinimized: boolean = localStorage.getItem('rri-toolbar-minimized') === 'true';
 
   private onToggleHighlight?: (enabled: boolean) => void;
   private onToggleInspector?: () => void;
@@ -28,42 +29,66 @@ export class DebugToolbar {
 
     this.container = document.createElement('div');
     this.container.id = 'rri-toolbar';
-    this.container.innerHTML = `
-      <div class="rri-toolbar-header">
-        <div class="rri-toolbar-title">
-          🔍 React Render Insights
-        </div>
-      </div>
-      <div class="rri-ide-selector">
-        <label>IDE:</label>
-        <select id="rri-ide-select" class="rri-select">
-          <option value="vscode" ${this.selectedIDE === 'vscode' ? 'selected' : ''}>VSCode</option>
-          <option value="cursor" ${this.selectedIDE === 'cursor' ? 'selected' : ''}>Cursor</option>
-          <option value="webstorm" ${this.selectedIDE === 'webstorm' ? 'selected' : ''}>WebStorm</option>
-          <option value="sublime" ${this.selectedIDE === 'sublime' ? 'selected' : ''}>Sublime</option>
-          <option value="phpstorm" ${this.selectedIDE === 'phpstorm' ? 'selected' : ''}>PhpStorm</option>
-          <option value="idea" ${this.selectedIDE === 'idea' ? 'selected' : ''}>IntelliJ</option>
-        </select>
-      </div>
-      <div class="rri-toolbar-controls">
-        <button class="rri-btn active" id="rri-toggle-highlight">
-          👁️ Highlights
-        </button>
-        <button class="rri-btn" id="rri-toggle-inspector">
-          🔬 Inspector
-        </button>
-        <button class="rri-btn" id="rri-clear">
-          🗑️ Clear
-        </button>
-      </div>
-      <div class="rri-stats">
-        Renders: <span id="rri-render-count">0</span>
-      </div>
-    `;
+    if (this.isMinimized) {
+      this.container.classList.add('rri-toolbar-minimized');
+    }
+    this.container.innerHTML = this.getToolbarHTML();
 
     document.body.appendChild(this.container);
 
     this.attachEventListeners();
+  }
+
+  private getToolbarHTML(): string {
+    return `
+      <div class="rri-toolbar-header">
+        <div class="rri-toolbar-title">
+          <span class="rri-toolbar-indicator"></span>
+          React Render Insights
+        </div>
+        <button class="rri-minimize-btn" id="rri-toggle-minimize" title="${this.isMinimized ? 'Expand' : 'Minimize'}">
+          ${this.isMinimized ? '▲' : '▼'}
+        </button>
+      </div>
+      <div class="rri-toolbar-body">
+        <div class="rri-ide-selector">
+          <label>IDE:</label>
+          <select id="rri-ide-select" class="rri-select">
+            <option value="vscode" ${this.selectedIDE === 'vscode' ? 'selected' : ''}>VSCode</option>
+            <option value="cursor" ${this.selectedIDE === 'cursor' ? 'selected' : ''}>Cursor</option>
+            <option value="webstorm" ${this.selectedIDE === 'webstorm' ? 'selected' : ''}>WebStorm</option>
+            <option value="sublime" ${this.selectedIDE === 'sublime' ? 'selected' : ''}>Sublime</option>
+            <option value="phpstorm" ${this.selectedIDE === 'phpstorm' ? 'selected' : ''}>PhpStorm</option>
+            <option value="idea" ${this.selectedIDE === 'idea' ? 'selected' : ''}>IntelliJ</option>
+          </select>
+        </div>
+        <div class="rri-toolbar-controls">
+          <button class="rri-btn ${this.highlightEnabled ? 'active' : ''}" id="rri-toggle-highlight">
+            Highlights
+          </button>
+          <button class="rri-btn" id="rri-toggle-inspector">
+            Inspector
+          </button>
+          <button class="rri-btn" id="rri-clear">
+            Clear
+          </button>
+        </div>
+        <div class="rri-stats">
+          Renders: <span id="rri-render-count">${this.totalRenders}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  private toggleMinimize(): void {
+    this.isMinimized = !this.isMinimized;
+    localStorage.setItem('rri-toolbar-minimized', String(this.isMinimized));
+
+    if (this.container) {
+      this.container.classList.toggle('rri-toolbar-minimized', this.isMinimized);
+      this.container.innerHTML = this.getToolbarHTML();
+      this.attachEventListeners();
+    }
   }
 
   private attachEventListeners(): void {
@@ -73,6 +98,13 @@ export class DebugToolbar {
     this.container.addEventListener('mousedown', this.handleMouseDown);
     document.addEventListener('mousemove', this.handleMouseMove);
     document.addEventListener('mouseup', this.handleMouseUp);
+
+    // Minimize button
+    const minimizeBtn = document.getElementById('rri-toggle-minimize');
+    minimizeBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.toggleMinimize();
+    });
 
     // Buttons
     const highlightBtn = document.getElementById('rri-toggle-highlight');

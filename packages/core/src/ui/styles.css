@@ -16,11 +16,29 @@
   user-select: none;
   backdrop-filter: blur(10px);
   border: 1px solid rgba(255, 255, 255, 0.2);
+  transition: all 0.2s ease;
 }
 
 #rri-toolbar.dragging {
   opacity: 0.8;
   cursor: grabbing;
+}
+
+/* Minimized state */
+#rri-toolbar.rri-toolbar-minimized {
+  padding: 8px 12px;
+}
+
+#rri-toolbar.rri-toolbar-minimized .rri-toolbar-body {
+  display: none;
+}
+
+#rri-toolbar.rri-toolbar-minimized .rri-toolbar-header {
+  margin-bottom: 0;
+}
+
+.rri-toolbar-body {
+  transition: all 0.2s ease;
 }
 
 .rri-toolbar-header {
@@ -37,6 +55,34 @@
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.rri-toolbar-indicator {
+  width: 8px;
+  height: 8px;
+  background: #4ade80;
+  border-radius: 50%;
+  box-shadow: 0 0 6px rgba(74, 222, 128, 0.6);
+}
+
+.rri-minimize-btn {
+  background: rgba(255, 255, 255, 0.2);
+  border: none;
+  color: white;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.rri-minimize-btn:hover {
+  background: rgba(255, 255, 255, 0.3);
 }
 
 .rri-toolbar-controls {
@@ -915,4 +961,239 @@
   background: #fff5f5;
   border-radius: 4px;
   margin-top: 6px;
+}
+
+/* Mobile & Tablet Responsive Styles */
+@media screen and (max-width: 768px) {
+  /* Toolbar - responsive positioning */
+  #rri-toolbar {
+    left: 10px !important;
+    right: 10px !important;
+    bottom: 10px !important;
+    width: auto !important;
+    max-width: calc(100vw - 20px) !important;
+    box-sizing: border-box !important;
+    padding: 10px 12px;
+    border-radius: 10px;
+  }
+
+  #rri-toolbar .rri-toolbar-header {
+    min-width: 0;
+  }
+
+  #rri-toolbar .rri-toolbar-title {
+    font-size: 12px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #rri-toolbar .rri-toolbar-controls {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  #rri-toolbar .rri-btn {
+    padding: 5px 10px;
+    font-size: 11px;
+  }
+
+  #rri-toolbar .rri-ide-selector {
+    font-size: 11px;
+  }
+
+  #rri-toolbar .rri-select {
+    font-size: 11px;
+    padding: 4px 8px;
+  }
+
+  #rri-toolbar .rri-stats {
+    font-size: 10px;
+  }
+
+  /* Inspector panel - full width on mobile */
+  #rri-inspector {
+    left: 10px !important;
+    right: 10px !important;
+    top: 10px !important;
+    width: auto !important;
+    max-width: calc(100vw - 20px) !important;
+    max-height: calc(100vh - 100px);
+    box-sizing: border-box !important;
+    border-radius: 10px;
+  }
+
+  .rri-inspector-header {
+    padding: 12px;
+    box-sizing: border-box;
+    min-width: 0;
+  }
+
+  .rri-inspector-header h3 {
+    font-size: 14px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .rri-cycle-navigation {
+    gap: 4px;
+    margin-right: 8px;
+    min-width: 0;
+    flex-shrink: 1;
+  }
+
+  .rri-cycle-navigation h3 {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .rri-nav-btn {
+    padding: 4px 6px;
+    min-width: 28px;
+    font-size: 12px;
+  }
+
+  .rri-inspector-content {
+    padding: 12px;
+    box-sizing: border-box;
+    overflow-x: hidden;
+  }
+
+  .rri-section {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .rri-section-title {
+    font-size: 12px;
+    word-break: break-word;
+  }
+
+  .rri-subsection {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .rri-subsection-title {
+    font-size: 11px;
+    word-break: break-word;
+  }
+
+  .rri-component-item {
+    padding: 10px;
+    min-width: 0;
+  }
+
+  .rri-component-name {
+    font-size: 12px;
+    flex-wrap: wrap;
+    word-break: break-word;
+  }
+
+  .rri-component-change {
+    font-size: 10px;
+    word-break: break-word;
+  }
+
+  .rri-hook-item,
+  .rri-prop-item,
+  .rri-change-item {
+    padding: 10px;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .rri-hook-header {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .rri-hook-name {
+    font-size: 12px;
+    word-break: break-word;
+  }
+
+  .rri-hook-type {
+    font-size: 10px;
+  }
+
+  .rri-hook-value,
+  .rri-prop-value,
+  .rri-context-value {
+    font-size: 10px;
+    padding: 8px;
+    overflow-x: auto;
+    word-break: break-all;
+  }
+
+  .rri-diff-value {
+    font-size: 10px;
+    word-break: break-all;
+  }
+
+  .rri-diff-inline {
+    font-size: 10px;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .rri-change-type {
+    font-size: 11px;
+  }
+
+  .rri-hook-location,
+  .rri-prop-location,
+  .rri-change-location {
+    font-size: 10px;
+    word-break: break-all;
+  }
+
+  .rri-selected-badge,
+  .rri-hook-changed-badge,
+  .rri-prop-changed-badge {
+    font-size: 9px;
+    padding: 2px 5px;
+  }
+
+  .rri-component-source {
+    font-size: 10px !important;
+    padding: 2px 6px !important;
+    margin-left: 4px !important;
+    display: block !important;
+    margin-top: 4px !important;
+  }
+
+  .rri-empty-state {
+    padding: 30px 15px;
+  }
+
+  .rri-empty-state-icon {
+    font-size: 40px;
+  }
+
+  .rri-empty-state p {
+    font-size: 13px;
+  }
+}
+
+/* Extra small screens */
+@media screen and (max-width: 380px) {
+  #rri-toolbar .rri-toolbar-title {
+    font-size: 11px;
+  }
+
+  #rri-toolbar .rri-btn {
+    padding: 4px 8px;
+    font-size: 10px;
+  }
+
+  .rri-inspector-header h3 {
+    font-size: 12px;
+  }
+
+  .rri-cycle-navigation h3 {
+    font-size: 11px;
+  }
 }
