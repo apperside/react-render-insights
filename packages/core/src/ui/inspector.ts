@@ -72,19 +72,13 @@ export class HookInspector {
       return;
     }
 
-    // Add current cycle to history if it's different from the last one
-    if (this.renderCycleHistory.length === 0 ||
-        this.renderCycleHistory[this.renderCycleHistory.length - 1].length !== cycle.length ||
-        this.renderCycleHistory[this.renderCycleHistory.length - 1].some((prevComp, index) =>
-          !cycle[index] || prevComp.componentName !== cycle[index].componentName
-        )) {
-
-      this.renderCycleHistory.push([...cycle]);
-      if (this.renderCycleHistory.length > this.MAX_HISTORY_SIZE) {
-        this.renderCycleHistory.shift(); // Remove oldest
-      }
-      this.currentCycleIndex = this.renderCycleHistory.length - 1;
+    // ALWAYS add each render cycle to history (no deduplication)
+    // Users want to see each individual render, even if same components
+    this.renderCycleHistory.push([...cycle]);
+    if (this.renderCycleHistory.length > this.MAX_HISTORY_SIZE) {
+      this.renderCycleHistory.shift(); // Remove oldest
     }
+    this.currentCycleIndex = this.renderCycleHistory.length - 1;
 
     this.renderCycle = cycle;
     this.renderCycleCount = cycleCount;
