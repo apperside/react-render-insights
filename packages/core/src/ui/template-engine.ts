@@ -208,6 +208,8 @@ export interface HookItemData {
   isChanged: boolean;
   isChangedSection: boolean;
   hasSource: boolean;
+  /** True for useEffect/useLayoutEffect - these hooks don't have meaningful before/after values */
+  isEffectHook: boolean;
   fileName?: string;
   lineNumber?: number;
   shortFileName?: string;

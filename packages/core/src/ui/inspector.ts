@@ -515,6 +515,7 @@ export class HookInspector {
       const isChanged = changedHookIndices.has(hook.index);
       const change = changes.find(c => c.type === 'hook' && c.hookIndex === hook.index);
       const hasSource = !!hook.fileName;
+      const isEffectHook = hook.type === 'useEffect' || hook.type === 'useLayoutEffect';
 
       const changedDependencies = change?.changedDependencies?.map((dep: { index: number; prevValue: any; nextValue: any }) => ({
         index: dep.index,
@@ -529,6 +530,7 @@ export class HookInspector {
         isChanged,
         isChangedSection,
         hasSource,
+        isEffectHook,
         fileName: hook.fileName,
         lineNumber: hook.lineNumber || 1,
         shortFileName: hook.fileName?.split('/').pop(),

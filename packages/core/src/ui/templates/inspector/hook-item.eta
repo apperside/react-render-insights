@@ -12,7 +12,7 @@
     <div class="rri-hook-type"><%= it.type %></div>
     <% if (it.isChanged) { %><div class="rri-hook-changed-badge"><%= it.isChangedSection ? 'CHANGED' : '✨ CHANGED' %></div><% } %>
   </div>
-  <% if (it.isChanged && it.change) { %>
+  <% if (it.isChanged && it.change && !it.isEffectHook) { %>
     <div class="rri-hook-diff">
       <div class="rri-diff-before">
         <span class="rri-diff-label">Before:</span>
@@ -23,7 +23,7 @@
         <div class="rri-diff-value"><%= it.change.nextValue %></div>
       </div>
     </div>
-  <% } else { %>
+  <% } else if (!it.isEffectHook) { %>
     <div class="rri-hook-value">
       <%= it.formattedValue %>
     </div>
