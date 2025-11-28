@@ -279,12 +279,14 @@ export function registerHookName(fiber: Fiber, index: number, name: string): voi
       hookRegistry: new Map(),
       componentHookNames: new Map(),
       componentPropSources: new Map(),
+      componentSources: new Map(),
       registerHook: () => {},
       registerProp: () => {},
+      registerComponent: () => {},
     };
   }
 
-  const registry = window.__REACT_RENDER_INSIGHTS__.hookRegistry;
+  const registry = window.__REACT_RENDER_INSIGHTS__!.hookRegistry;
 
   if (!registry.has(fiber)) {
     registry.set(fiber, new Map());

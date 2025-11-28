@@ -1,4 +1,14 @@
 // Type definitions for React internals
+
+/** Context dependency linked list node */
+export interface ContextDependency {
+  context: {
+    displayName?: string;
+    _currentValue: unknown;
+  };
+  next: ContextDependency | null;
+}
+
 export interface Fiber {
   tag: number;
   type: any;
@@ -19,6 +29,9 @@ export interface Fiber {
     fileName: string;
     lineNumber: number;
   };
+  dependencies?: {
+    firstContext: ContextDependency | null;
+  } | null;
 }
 
 export interface Hook {

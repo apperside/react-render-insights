@@ -43,7 +43,7 @@ const templates: Record<string, string> = {
 /**
  * Render a template with data
  */
-export function renderTemplate(name: string, data: Record<string, unknown>): string {
+export function renderTemplate<T extends Record<string, unknown>>(name: string, data: T): string {
   const template = templates[name];
   if (!template) {
     console.error(`[RRI] Template not found: ${name}`);
@@ -62,6 +62,7 @@ export function renderTemplate(name: string, data: Record<string, unknown>): str
 // ============================================================================
 
 export interface ToolbarData {
+  [key: string]: unknown;
   isMinimized: boolean;
   highlightEnabled: boolean;
   selectedIDE: string;
@@ -82,6 +83,7 @@ export function renderInspectorEmpty(): string {
 }
 
 export interface InspectorMainData {
+  [key: string]: unknown;
   canGoPrevious: boolean;
   canGoNext: boolean;
   isViewingHistory: boolean;
@@ -98,6 +100,7 @@ export function renderInspectorMain(data: InspectorMainData): string {
 }
 
 export interface ComponentListData {
+  [key: string]: unknown;
   count: number;
   components: Array<{
     componentName: string;
@@ -116,6 +119,7 @@ export function renderComponentList(data: ComponentListData): string {
 }
 
 export interface ComponentDetailsData {
+  [key: string]: unknown;
   componentName: string;
   sourceLocation: {
     fileName: string;
@@ -135,6 +139,7 @@ export function renderComponentDetails(data: ComponentDetailsData): string {
 }
 
 export interface ChangesData {
+  [key: string]: unknown;
   changes: Array<{
     type: string;
     label: string;
@@ -161,6 +166,7 @@ export function renderChanges(data: ChangesData): string {
 }
 
 export interface PropsData {
+  [key: string]: unknown;
   props: Array<{
     name: string;
     formattedValue: string;
@@ -181,6 +187,7 @@ export function renderProps(data: PropsData): string {
 }
 
 export interface HooksData {
+  [key: string]: unknown;
   hooks: Array<{
     html: string;
   }>;
@@ -194,6 +201,7 @@ export function renderHooks(data: HooksData): string {
 }
 
 export interface HookItemData {
+  [key: string]: unknown;
   index: number;
   name: string;
   type: string;
@@ -222,6 +230,7 @@ export function renderHookItem(data: HookItemData): string {
 }
 
 export interface ContextData {
+  [key: string]: unknown;
   contexts: Array<{
     name: string;
     value: string;
@@ -233,6 +242,7 @@ export function renderContext(data: ContextData): string {
 }
 
 export interface DiffData {
+  [key: string]: unknown;
   type: 'inline' | 'array' | 'object';
   prevValue?: string;
   nextValue?: string;
@@ -249,6 +259,7 @@ export function renderDiff(data: DiffData): string {
 }
 
 export interface DiffDetailData {
+  [key: string]: unknown;
   isSmall: boolean;
   prevStr: string;
   nextStr: string;

@@ -11,5 +11,6 @@
     "isolatedModules": true,
     "declaration": true,
     "declarationMap": true
-  }
+  },
+  "exclude": ["examples/**/*", "node_modules/**/*", "**/dist/**/*"]
 }
