@@ -180,14 +180,17 @@ function inferHookType(hook: Hook): string {
  * 2. Fall back to searching for keys that end with :componentName
  * 3. Finally fall back to just componentName (legacy format)
  *
+ * Note: name can be null for hooks without variable assignments (like useEffect())
+ * but we still return fileName and lineNumber for navigation purposes.
+ *
  * @param fiber - Fiber node
  * @param index - Hook index
- * @returns Hook metadata (name, source location) or undefined
+ * @returns Hook metadata (name can be null, source location) or undefined
  */
 function getCustomHookData(
   fiber: Fiber,
   index: number
-): { name: string; fileName?: string; lineNumber?: number } | undefined {
+): { name: string | null; fileName?: string; lineNumber?: number } | undefined {
   if (typeof window === 'undefined') return undefined;
   if (!window.__REACT_RENDER_INSIGHTS__?.componentHookNames) return undefined;
 

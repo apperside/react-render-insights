@@ -475,6 +475,21 @@ export class HookInspector {
                  ${hasSource ? `data-file="${change.fileName}" data-line="${change.lineNumber}"` : ''}>
               <div class="rri-change-type">${label}</div>
               ${change.prevValue !== undefined ? this.renderDiff(change.prevValue, change.nextValue) : ''}
+              ${change.changedDependencies && change.changedDependencies.length > 0 ? `
+                <div class="rri-changed-deps" style="margin-top: 8px; padding: 8px; background: #fef3c7; border-radius: 4px; border: 1px solid #f59e0b;">
+                  <div style="font-size: 11px; font-weight: 600; color: #92400e; margin-bottom: 4px;">
+                    ⚠️ Changed Dependencies (${change.changedDependencies.length}/${change.nextDependencies?.length || 0}):
+                  </div>
+                  ${change.changedDependencies.map((dep: { index: number; prevValue: any; nextValue: any }) => `
+                    <div style="margin-top: 4px; padding: 4px; background: #fffbeb; border-radius: 2px;">
+                      <span style="font-weight: 500; color: #78350f;">deps[${dep.index}]:</span>
+                      <span class="rri-diff-old" style="text-decoration: line-through; color: #dc2626;">${this.formatShortValue(dep.prevValue)}</span>
+                      <span style="color: #78350f;"> → </span>
+                      <span class="rri-diff-new" style="color: #059669;">${this.formatShortValue(dep.nextValue)}</span>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
               ${hasSource ? `
                 <div class="rri-change-location" title="Click to open in IDE">
                   📍 ${change.fileName!.split('/').pop()}:${change.lineNumber}
@@ -587,8 +602,9 @@ export class HookInspector {
           </div>
         </details>
       `;
-    } catch {
-      return `<div class="rri-diff-error">Unable to display diff</div>`;
+    } catch(err) {
+      console.error('Error rendering detailed diff:', err);
+      return `<div class="rri-diff-error">Unable to display diffffff</div>`;
     }
   }
 
@@ -793,7 +809,21 @@ export class HookInspector {
                     📍 ${hook.fileName.split('/').pop()}:${hook.lineNumber || 1}
                   </div>
                 ` : ''}
-                ${hook.dependencies ? `
+                ${change?.changedDependencies && change.changedDependencies.length > 0 ? `
+                  <div class="rri-changed-deps" style="margin-top: 8px; padding: 8px; background: #fef3c7; border-radius: 4px; border: 1px solid #f59e0b;">
+                    <div style="font-size: 11px; font-weight: 600; color: #92400e; margin-bottom: 4px;">
+                      ⚠️ Changed Dependencies (${change.changedDependencies.length}/${change.nextDependencies?.length || 0}):
+                    </div>
+                    ${change.changedDependencies.map((dep: { index: number; prevValue: any; nextValue: any }) => `
+                      <div style="margin-top: 4px; padding: 4px; background: #fffbeb; border-radius: 2px;">
+                        <span style="font-weight: 500; color: #78350f;">deps[${dep.index}]:</span>
+                        <span class="rri-diff-old" style="text-decoration: line-through; color: #dc2626;">${this.formatShortValue(dep.prevValue)}</span>
+                        <span style="color: #78350f;"> → </span>
+                        <span class="rri-diff-new" style="color: #059669;">${this.formatShortValue(dep.nextValue)}</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : hook.dependencies ? `
                   <div style="margin-top: 6px; font-size: 11px; color: #718096;">
                     <strong>Dependencies:</strong> ${JSON.stringify(hook.dependencies)}
                   </div>
@@ -842,7 +872,21 @@ export class HookInspector {
                   📍 ${hook.fileName.split('/').pop()}:${hook.lineNumber || 1}
                 </div>
               ` : ''}
-              ${hook.dependencies ? `
+              ${isChanged && change?.changedDependencies && change.changedDependencies.length > 0 ? `
+                <div class="rri-changed-deps" style="margin-top: 8px; padding: 8px; background: #fef3c7; border-radius: 4px; border: 1px solid #f59e0b;">
+                  <div style="font-size: 11px; font-weight: 600; color: #92400e; margin-bottom: 4px;">
+                    ⚠️ Changed Dependencies (${change.changedDependencies.length}/${change.nextDependencies?.length || 0}):
+                  </div>
+                  ${change.changedDependencies.map((dep: { index: number; prevValue: any; nextValue: any }) => `
+                    <div style="margin-top: 4px; padding: 4px; background: #fffbeb; border-radius: 2px;">
+                      <span style="font-weight: 500; color: #78350f;">deps[${dep.index}]:</span>
+                      <span class="rri-diff-old" style="text-decoration: line-through; color: #dc2626;">${this.formatShortValue(dep.prevValue)}</span>
+                      <span style="color: #78350f;"> → </span>
+                      <span class="rri-diff-new" style="color: #059669;">${this.formatShortValue(dep.nextValue)}</span>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : hook.dependencies ? `
                 <div style="margin-top: 6px; font-size: 11px; color: #718096;">
                   <strong>Dependencies:</strong> ${JSON.stringify(hook.dependencies)}
                 </div>

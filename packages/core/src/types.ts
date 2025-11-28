@@ -37,16 +37,23 @@ export interface FiberRoot {
 export interface ExtractedHook {
   index: number;
   type: string;
-  name?: string;
+  /** Hook variable name (null for hooks without assignment like useEffect()) */
+  name?: string | null;
   value: any;
   dependencies?: any[];
   fileName?: string;
   lineNumber?: number;
 }
 
+export interface DependencyChange {
+  index: number;
+  prevValue: any;
+  nextValue: any;
+}
+
 export interface RenderChange {
   type: 'props' | 'state' | 'hook' | 'context' | 'parent';
-  hookName?: string;
+  hookName?: string | null;
   hookType?: string;
   hookIndex?: number;
   prevValue?: any;
@@ -54,6 +61,10 @@ export interface RenderChange {
   propName?: string;
   fileName?: string;
   lineNumber?: number;
+  /** For hooks with dependencies (useMemo, useCallback, useEffect), tracks which deps changed */
+  prevDependencies?: any[];
+  nextDependencies?: any[];
+  changedDependencies?: DependencyChange[];
 }
 
 export interface ComponentRenderInfo {
@@ -91,10 +102,10 @@ declare global {
     __REACT_RENDER_INSIGHTS__?: {
       trackHook: (hookResult: any, name: string, type: string, index: number, fiber?: any) => any;
       hookRegistry: Map<any, Map<number, string>>;
-      componentHookNames: Map<string, Map<number, string | { name: string; fileName?: string; lineNumber?: number }>>;
+      componentHookNames: Map<string, Map<number, string | { name: string | null; fileName?: string; lineNumber?: number }>>;
       componentPropSources: Map<string, Map<string, { fileName: string; lineNumber: number }>>;
       componentSources: Map<string, { fileName: string; lineNumber: number }>;
-      registerHook: (hookName: string, hookType: string, hookIndex: number, componentName: string, fileName?: string, lineNumber?: number) => void;
+      registerHook: (hookName: string | null, hookType: string, hookIndex: number, componentName: string, fileName?: string, lineNumber?: number) => void;
       registerProp: (componentName: string, propName: string, fileName: string, lineNumber: number) => void;
       registerComponent: (componentName: string, fileName: string, lineNumber: number) => void;
     };

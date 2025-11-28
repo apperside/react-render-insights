@@ -253,7 +253,7 @@ export class RenderTracker {
 
       changedHooks.forEach((hook) => {
         const prevHook = prevHooks[hook.index];
-        changes.push({
+        const change: RenderChange = {
           type: 'hook',
           hookName: hook.name,
           hookType: hook.type,
@@ -262,7 +262,36 @@ export class RenderTracker {
           nextValue: hook.value,
           fileName: hook.fileName,
           lineNumber: hook.lineNumber,
-        });
+        };
+
+        // Track which specific dependencies changed for hooks with dependencies
+        if (prevHook?.dependencies && hook.dependencies) {
+          change.prevDependencies = prevHook.dependencies;
+          change.nextDependencies = hook.dependencies;
+
+          const changedDeps: Array<{ index: number; prevValue: any; nextValue: any }> = [];
+          const maxLen = Math.max(prevHook.dependencies.length, hook.dependencies.length);
+
+          for (let i = 0; i < maxLen; i++) {
+            const prevDep = prevHook.dependencies[i];
+            const nextDep = hook.dependencies[i];
+
+            if (compareValues(prevDep, nextDep)) {
+              changedDeps.push({
+                index: i,
+                prevValue: prevDep,
+                nextValue: nextDep,
+              });
+            }
+          }
+
+          if (changedDeps.length > 0) {
+            change.changedDependencies = changedDeps;
+            logger.debug(`${componentName}: Hook ${hook.index} (${hook.type}) has ${changedDeps.length} changed dependencies`);
+          }
+        }
+
+        changes.push(change);
       });
     } catch (error) {
       logger.warn(`Hook extraction failed for ${componentName}`, error);
@@ -328,14 +357,44 @@ export class RenderTracker {
 
       changedHooks.forEach((hook) => {
         const prevHook = snapshot.hooks[hook.index];
-        changes.push({
+        const change: RenderChange = {
           type: 'hook',
           hookName: hook.name,
           hookType: hook.type,
           hookIndex: hook.index,
           prevValue: prevHook?.value,
           nextValue: hook.value,
-        });
+          fileName: hook.fileName,
+          lineNumber: hook.lineNumber,
+        };
+
+        // Track which specific dependencies changed for hooks with dependencies
+        if (prevHook?.dependencies && hook.dependencies) {
+          change.prevDependencies = prevHook.dependencies;
+          change.nextDependencies = hook.dependencies;
+
+          const changedDeps: Array<{ index: number; prevValue: any; nextValue: any }> = [];
+          const maxLen = Math.max(prevHook.dependencies.length, hook.dependencies.length);
+
+          for (let i = 0; i < maxLen; i++) {
+            const prevDep = prevHook.dependencies[i];
+            const nextDep = hook.dependencies[i];
+
+            if (compareValues(prevDep, nextDep)) {
+              changedDeps.push({
+                index: i,
+                prevValue: prevDep,
+                nextValue: nextDep,
+              });
+            }
+          }
+
+          if (changedDeps.length > 0) {
+            change.changedDependencies = changedDeps;
+          }
+        }
+
+        changes.push(change);
       });
     } catch (error) {
       logger.warn(`Hook extraction from snapshot failed for ${componentName}`, error);

@@ -92,7 +92,10 @@ module.exports = function({ types: babelTypes }) {
         const hookName = node.callee.name || node.callee.property?.name;
         const variableName = extractVariableName(path);
 
-        if (!variableName || !currentComponentName) {
+        // Only skip if we're not inside a component
+        // We still want to register hooks without variable names (like useEffect())
+        // to capture their line numbers for navigation
+        if (!currentComponentName) {
           return;
         }
 
@@ -107,6 +110,7 @@ module.exports = function({ types: babelTypes }) {
 
         if (parentStatement) {
           // Create: window.__REACT_RENDER_INSIGHTS__?.registerHook?.(hookName, hookType, hookIndex, componentName, fileName, lineNumber)
+          // variableName can be null for hooks without assignment (like useEffect())
           const trackingCall = t.expressionStatement(
             t.optionalCallExpression(
               t.optionalMemberExpression(
@@ -119,7 +123,7 @@ module.exports = function({ types: babelTypes }) {
                 true  // optional chaining
               ),
               [
-                t.stringLiteral(variableName),
+                variableName ? t.stringLiteral(variableName) : t.nullLiteral(),
                 t.stringLiteral(hookName),
                 t.numericLiteral(hookIndex),
                 t.stringLiteral(currentComponentName),

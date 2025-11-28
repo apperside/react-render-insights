@@ -212,7 +212,7 @@ class ReactRenderInsights {
           return hookResult;
         },
         registerHook: (
-          hookName: string,
+          hookName: string | null,
           hookType: string,
           hookIndex: number,
           componentName: string,
@@ -223,7 +223,9 @@ class ReactRenderInsights {
           // components with the same name in different files
           const registryKey = fileName ? `${fileName}:${componentName}` : componentName;
 
-          // Store hook name by registry key + hook index
+          // Store hook data by registry key + hook index
+          // hookName can be null for hooks without variable assignments (like useEffect())
+          // but we still want to store fileName and lineNumber for navigation
           if (!window.__REACT_RENDER_INSIGHTS__!.componentHookNames.has(registryKey)) {
             window.__REACT_RENDER_INSIGHTS__!.componentHookNames.set(registryKey, new Map());
           }
@@ -234,7 +236,7 @@ class ReactRenderInsights {
           });
 
           logger.debug(
-            `Registered hook "${hookName}" (${hookType}) at index ${hookIndex} in ${componentName}`,
+            `Registered hook "${hookName || `(${hookType})`}" (${hookType}) at index ${hookIndex} in ${componentName}`,
             fileName ? `at ${fileName}:${lineNumber}` : ''
           );
         },
