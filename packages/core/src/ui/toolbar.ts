@@ -1,3 +1,5 @@
+import { renderToolbar, type ToolbarData } from './template-engine';
+
 export class DebugToolbar {
   private container: HTMLElement | null = null;
   private isDragging = false;
@@ -11,6 +13,15 @@ export class DebugToolbar {
   private onToggleHighlight?: (enabled: boolean) => void;
   private onToggleInspector?: () => void;
   private onClear?: () => void;
+
+  private readonly ideOptions = [
+    { value: 'vscode', label: 'VSCode' },
+    { value: 'cursor', label: 'Cursor' },
+    { value: 'webstorm', label: 'WebStorm' },
+    { value: 'sublime', label: 'Sublime' },
+    { value: 'phpstorm', label: 'PhpStorm' },
+    { value: 'idea', label: 'IntelliJ' },
+  ];
 
   constructor(
     handlers: {
@@ -32,110 +43,106 @@ export class DebugToolbar {
     if (this.isMinimized) {
       this.container.classList.add('rri-toolbar-minimized');
     }
-    this.container.innerHTML = this.getToolbarHTML();
 
     document.body.appendChild(this.container);
-
+    this.render();
     this.attachEventListeners();
   }
 
-  private getToolbarHTML(): string {
-    return `
-      <div class="rri-toolbar-header">
-        <div class="rri-toolbar-title">
-          <span class="rri-toolbar-indicator"></span>
-          React Render Insights
-        </div>
-        <button class="rri-minimize-btn" id="rri-toggle-minimize" title="${this.isMinimized ? 'Expand' : 'Minimize'}">
-          ${this.isMinimized ? '▲' : '▼'}
-        </button>
-      </div>
-      <div class="rri-toolbar-body">
-        <div class="rri-ide-selector">
-          <label>IDE:</label>
-          <select id="rri-ide-select" class="rri-select">
-            <option value="vscode" ${this.selectedIDE === 'vscode' ? 'selected' : ''}>VSCode</option>
-            <option value="cursor" ${this.selectedIDE === 'cursor' ? 'selected' : ''}>Cursor</option>
-            <option value="webstorm" ${this.selectedIDE === 'webstorm' ? 'selected' : ''}>WebStorm</option>
-            <option value="sublime" ${this.selectedIDE === 'sublime' ? 'selected' : ''}>Sublime</option>
-            <option value="phpstorm" ${this.selectedIDE === 'phpstorm' ? 'selected' : ''}>PhpStorm</option>
-            <option value="idea" ${this.selectedIDE === 'idea' ? 'selected' : ''}>IntelliJ</option>
-          </select>
-        </div>
-        <div class="rri-toolbar-controls">
-          <button class="rri-btn ${this.highlightEnabled ? 'active' : ''}" id="rri-toggle-highlight">
-            Highlights
-          </button>
-          <button class="rri-btn" id="rri-toggle-inspector">
-            Inspector
-          </button>
-          <button class="rri-btn" id="rri-clear">
-            Clear
-          </button>
-        </div>
-        <div class="rri-stats">
-          Renders: <span id="rri-render-count">${this.totalRenders}</span>
-        </div>
-      </div>
-    `;
-  }
+  private render(): void {
+    if (!this.container) return;
 
-  private toggleMinimize(): void {
-    this.isMinimized = !this.isMinimized;
-    localStorage.setItem('rri-toolbar-minimized', String(this.isMinimized));
+    const data: ToolbarData = {
+      isMinimized: this.isMinimized,
+      highlightEnabled: this.highlightEnabled,
+      selectedIDE: this.selectedIDE,
+      ideOptions: this.ideOptions,
+      totalRenders: this.totalRenders,
+    };
 
-    if (this.container) {
-      this.container.classList.toggle('rri-toolbar-minimized', this.isMinimized);
-      this.container.innerHTML = this.getToolbarHTML();
-      this.attachEventListeners();
-    }
+    this.container.innerHTML = renderToolbar(data);
   }
 
   private attachEventListeners(): void {
     if (!this.container) return;
 
-    // Dragging
+    // Event delegation for click events
+    this.container.addEventListener('click', this.handleClick);
+
+    // Event delegation for change events (select)
+    this.container.addEventListener('change', this.handleChange);
+
+    // Drag listeners
     this.container.addEventListener('mousedown', this.handleMouseDown);
     document.addEventListener('mousemove', this.handleMouseMove);
     document.addEventListener('mouseup', this.handleMouseUp);
-
-    // Minimize button
-    const minimizeBtn = document.getElementById('rri-toggle-minimize');
-    minimizeBtn?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.toggleMinimize();
-    });
-
-    // Buttons
-    const highlightBtn = document.getElementById('rri-toggle-highlight');
-    highlightBtn?.addEventListener('click', () => {
-      this.highlightEnabled = !this.highlightEnabled;
-      highlightBtn.classList.toggle('active', this.highlightEnabled);
-      this.onToggleHighlight?.(this.highlightEnabled);
-    });
-
-    const inspectorBtn = document.getElementById('rri-toggle-inspector');
-    inspectorBtn?.addEventListener('click', () => {
-      this.onToggleInspector?.();
-    });
-
-    const clearBtn = document.getElementById('rri-clear');
-    clearBtn?.addEventListener('click', () => {
-      this.onClear?.();
-    });
-
-    // IDE selector
-    const ideSelect = document.getElementById('rri-ide-select') as HTMLSelectElement;
-    ideSelect?.addEventListener('change', (e) => {
-      this.selectedIDE = (e.target as HTMLSelectElement).value;
-      localStorage.setItem('rri-selected-ide', this.selectedIDE);
-      console.log(`[React Render Insights] IDE changed to: ${this.selectedIDE}`);
-    });
   }
 
-  public getSelectedIDE(): string {
-    return this.selectedIDE;
+  private handleClick = (e: Event): void => {
+    const target = e.target as HTMLElement;
+    const actionElement = target.closest('[data-action]');
+    if (!actionElement) return;
+
+    const action = actionElement.getAttribute('data-action');
+
+    switch (action) {
+      case 'minimize':
+        e.stopPropagation();
+        this.handleMinimizeClick();
+        break;
+      case 'toggle-highlight':
+        this.handleHighlightClick();
+        break;
+      case 'toggle-inspector':
+        this.handleInspectorClick();
+        break;
+      case 'clear':
+        this.handleClearClick();
+        break;
+    }
+  };
+
+  private handleChange = (e: Event): void => {
+    const target = e.target as HTMLElement;
+    const actionElement = target.closest('[data-action]');
+    if (!actionElement) return;
+
+    const action = actionElement.getAttribute('data-action');
+
+    if (action === 'ide-change') {
+      this.handleIDEChange(e);
+    }
+  };
+
+  private handleMinimizeClick(): void {
+    this.isMinimized = !this.isMinimized;
+    localStorage.setItem('rri-toolbar-minimized', String(this.isMinimized));
+
+    if (this.container) {
+      this.container.classList.toggle('rri-toolbar-minimized', this.isMinimized);
+      this.render();
+    }
   }
+
+  private handleIDEChange = (e: Event): void => {
+    this.selectedIDE = (e.target as HTMLSelectElement).value;
+    localStorage.setItem('rri-selected-ide', this.selectedIDE);
+    console.log(`[React Render Insights] IDE changed to: ${this.selectedIDE}`);
+  };
+
+  private handleHighlightClick = (): void => {
+    this.highlightEnabled = !this.highlightEnabled;
+    this.onToggleHighlight?.(this.highlightEnabled);
+    this.render();
+  };
+
+  private handleInspectorClick = (): void => {
+    this.onToggleInspector?.();
+  };
+
+  private handleClearClick = (): void => {
+    this.onClear?.();
+  };
 
   private handleMouseDown = (e: MouseEvent): void => {
     const target = e.target as HTMLElement;
@@ -167,12 +174,13 @@ export class DebugToolbar {
     this.container?.classList.remove('dragging');
   };
 
+  public getSelectedIDE(): string {
+    return this.selectedIDE;
+  }
+
   public updateRenderCount(count: number): void {
     this.totalRenders = count;
-    const countEl = document.getElementById('rri-render-count');
-    if (countEl) {
-      countEl.textContent = count.toString();
-    }
+    this.render();
   }
 
   public incrementRenderCount(): void {
@@ -181,6 +189,9 @@ export class DebugToolbar {
 
   public unmount(): void {
     if (this.container) {
+      this.container.removeEventListener('click', this.handleClick);
+      this.container.removeEventListener('change', this.handleChange);
+      this.container.removeEventListener('mousedown', this.handleMouseDown);
       this.container.remove();
       this.container = null;
     }

@@ -1,0 +1,293 @@
+/**
+ * Eta template engine wrapper for React Render Insights UI
+ * Templates are imported at build-time via Vite's ?raw suffix
+ */
+import { Eta } from 'eta';
+
+// Import templates at build-time (esbuild loads .eta as text via tsup.config.ts)
+import toolbarTemplate from './templates/toolbar.eta';
+import inspectorEmptyTemplate from './templates/inspector/empty.eta';
+import inspectorMainTemplate from './templates/inspector/main.eta';
+import componentListTemplate from './templates/inspector/component-list.eta';
+import componentDetailsTemplate from './templates/inspector/component-details.eta';
+import changesTemplate from './templates/inspector/changes.eta';
+import propsTemplate from './templates/inspector/props.eta';
+import hooksTemplate from './templates/inspector/hooks.eta';
+import hookItemTemplate from './templates/inspector/hook-item.eta';
+import contextTemplate from './templates/inspector/context.eta';
+import diffTemplate from './templates/inspector/diff.eta';
+import diffDetailTemplate from './templates/inspector/diff-detail.eta';
+
+// Initialize Eta
+const eta = new Eta({
+  autoEscape: true,
+  autoTrim: false,
+});
+
+// Template registry for named templates
+const templates: Record<string, string> = {
+  'toolbar': toolbarTemplate,
+  'inspector/empty': inspectorEmptyTemplate,
+  'inspector/main': inspectorMainTemplate,
+  'inspector/component-list': componentListTemplate,
+  'inspector/component-details': componentDetailsTemplate,
+  'inspector/changes': changesTemplate,
+  'inspector/props': propsTemplate,
+  'inspector/hooks': hooksTemplate,
+  'inspector/hook-item': hookItemTemplate,
+  'inspector/context': contextTemplate,
+  'inspector/diff': diffTemplate,
+  'inspector/diff-detail': diffDetailTemplate,
+};
+
+/**
+ * Render a template with data
+ */
+export function renderTemplate(name: string, data: Record<string, unknown>): string {
+  const template = templates[name];
+  if (!template) {
+    console.error(`[RRI] Template not found: ${name}`);
+    return '';
+  }
+  try {
+    return eta.renderString(template, data);
+  } catch (error) {
+    console.error(`[RRI] Error rendering template ${name}:`, error);
+    return '';
+  }
+}
+
+// ============================================================================
+// Toolbar Types and Render Functions
+// ============================================================================
+
+export interface ToolbarData {
+  isMinimized: boolean;
+  highlightEnabled: boolean;
+  selectedIDE: string;
+  ideOptions: Array<{ value: string; label: string }>;
+  totalRenders: number;
+}
+
+export function renderToolbar(data: ToolbarData): string {
+  return renderTemplate('toolbar', data);
+}
+
+// ============================================================================
+// Inspector Types and Render Functions
+// ============================================================================
+
+export function renderInspectorEmpty(): string {
+  return renderTemplate('inspector/empty', {});
+}
+
+export interface InspectorMainData {
+  canGoPrevious: boolean;
+  canGoNext: boolean;
+  isViewingHistory: boolean;
+  currentCycleIndex: number;
+  historyLength: number;
+  renderCycleCount: number;
+  selectedInfo: boolean;
+  componentListHtml: string;
+  componentDetailsHtml: string;
+}
+
+export function renderInspectorMain(data: InspectorMainData): string {
+  return renderTemplate('inspector/main', data);
+}
+
+export interface ComponentListData {
+  count: number;
+  components: Array<{
+    componentName: string;
+    isSelected: boolean;
+    hasChanges: boolean;
+    changeCount: number;
+    changeDesc: string;
+    changeDetails: string;
+    changes: unknown[];
+    didWork: boolean | undefined;
+  }>;
+}
+
+export function renderComponentList(data: ComponentListData): string {
+  return renderTemplate('inspector/component-list', data);
+}
+
+export interface ComponentDetailsData {
+  componentName: string;
+  sourceLocation: {
+    fileName: string;
+    lineNumber: number;
+    shortFileName: string;
+    title: string;
+    isDefinition: boolean;
+  } | null;
+  changesHtml: string;
+  propsHtml: string;
+  hooksHtml: string;
+  contextHtml: string;
+}
+
+export function renderComponentDetails(data: ComponentDetailsData): string {
+  return renderTemplate('inspector/component-details', data);
+}
+
+export interface ChangesData {
+  changes: Array<{
+    type: string;
+    label: string;
+    changeClass: string;
+    hasSource: boolean;
+    fileName?: string;
+    lineNumber?: number;
+    shortFileName?: string;
+    hasDiff: boolean;
+    diffHtml?: string;
+    changedDependencies?: Array<{
+      index: number;
+      prevValue: string;
+      nextValue: string;
+    }>;
+    nextDependenciesLength?: number;
+  }>;
+  didWork: boolean | undefined;
+  reRenderReason: string | undefined;
+}
+
+export function renderChanges(data: ChangesData): string {
+  return renderTemplate('inspector/changes', data);
+}
+
+export interface PropsData {
+  props: Array<{
+    name: string;
+    formattedValue: string;
+    isChanged: boolean;
+    hasSource: boolean;
+    fileName?: string;
+    lineNumber?: number;
+    shortFileName?: string;
+    change?: {
+      prevValue: string;
+      nextValue: string;
+    };
+  }>;
+}
+
+export function renderProps(data: PropsData): string {
+  return renderTemplate('inspector/props', data);
+}
+
+export interface HooksData {
+  hooks: Array<{
+    html: string;
+  }>;
+  changedHooks: Array<{
+    html: string;
+  }>;
+}
+
+export function renderHooks(data: HooksData): string {
+  return renderTemplate('inspector/hooks', data);
+}
+
+export interface HookItemData {
+  index: number;
+  name: string;
+  type: string;
+  isChanged: boolean;
+  isChangedSection: boolean;
+  hasSource: boolean;
+  fileName?: string;
+  lineNumber?: number;
+  shortFileName?: string;
+  formattedValue: string;
+  change?: {
+    prevValue: string;
+    nextValue: string;
+  };
+  changedDependencies?: Array<{
+    index: number;
+    prevValue: string;
+    nextValue: string;
+  }>;
+  nextDependenciesLength?: number;
+  dependencies?: string;
+}
+
+export function renderHookItem(data: HookItemData): string {
+  return renderTemplate('inspector/hook-item', data);
+}
+
+export interface ContextData {
+  contexts: Array<{
+    name: string;
+    value: string;
+  }>;
+}
+
+export function renderContext(data: ContextData): string {
+  return renderTemplate('inspector/context', data);
+}
+
+export interface DiffData {
+  type: 'inline' | 'array' | 'object';
+  prevValue?: string;
+  nextValue?: string;
+  prevLength?: number;
+  nextLength?: number;
+  lengthChanged?: boolean;
+  added?: number;
+  changedCount?: number;
+  detailHtml?: string;
+}
+
+export function renderDiff(data: DiffData): string {
+  return renderTemplate('inspector/diff', data);
+}
+
+export interface DiffDetailData {
+  isSmall: boolean;
+  prevStr: string;
+  nextStr: string;
+}
+
+export function renderDiffDetail(data: DiffDetailData): string {
+  return renderTemplate('inspector/diff-detail', data);
+}
+
+// ============================================================================
+// Utility Functions (moved from templates.ts)
+// ============================================================================
+
+/**
+ * Format a value for display in the inspector
+ */
+export function formatValue(value: unknown): string {
+  if (value === undefined) return 'undefined';
+  if (value === null) return 'null';
+  if (typeof value === 'function') return '[Function]';
+
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return String(value);
+  }
+}
+
+/**
+ * Format a short value for compact display
+ */
+export function formatShortValue(value: unknown): string {
+  if (value === undefined) return 'undefined';
+  if (value === null) return 'null';
+  if (typeof value === 'string') return value.length > 20 ? `"${value.slice(0, 20)}..."` : `"${value}"`;
+  if (typeof value === 'boolean') return String(value);
+  if (typeof value === 'number') return String(value);
+  if (typeof value === 'function') return '[Function]';
+  if (Array.isArray(value)) return `[${value.length} items]`;
+  if (typeof value === 'object') return '{...}';
+  return String(value);
+}

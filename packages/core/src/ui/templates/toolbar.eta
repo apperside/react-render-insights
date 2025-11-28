@@ -1,0 +1,35 @@
+<div class="rri-toolbar-header">
+  <div class="rri-toolbar-title">
+    <span class="rri-toolbar-indicator"></span>
+    React Render Insights
+  </div>
+  <button
+    class="rri-minimize-btn"
+    data-action="minimize"
+    title="<%= it.isMinimized ? 'Expand' : 'Minimize' %>"
+  >
+    <%= it.isMinimized ? '▲' : '▼' %>
+  </button>
+</div>
+<div class="rri-toolbar-body">
+  <div class="rri-ide-selector">
+    <label>IDE:</label>
+    <select class="rri-select" data-action="ide-change">
+      <% it.ideOptions.forEach(opt => { %>
+        <option value="<%= opt.value %>" <%= it.selectedIDE === opt.value ? 'selected' : '' %>>
+          <%= opt.label %>
+        </option>
+      <% }) %>
+    </select>
+  </div>
+  <div class="rri-toolbar-controls">
+    <button class="rri-btn <%= it.highlightEnabled ? 'active' : '' %>" data-action="toggle-highlight">
+      Highlights
+    </button>
+    <button class="rri-btn" data-action="toggle-inspector">Inspector</button>
+    <button class="rri-btn" data-action="clear">Clear</button>
+  </div>
+  <div class="rri-stats">
+    Renders: <span><%= it.totalRenders %></span>
+  </div>
+</div>

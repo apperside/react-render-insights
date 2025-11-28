@@ -1,0 +1,31 @@
+<div class="rri-section">
+  <div class="rri-section-title">
+    <%= it.count %> component<%= it.count !== 1 ? 's' : '' %> rendered
+  </div>
+  <% it.components.forEach((comp, index) => { %>
+    <div
+      class="rri-component-item <%= comp.isSelected ? 'rri-component-selected' : '' %> <%= comp.hasChanges ? 'rri-component-has-changes' : 'rri-component-no-changes' %>"
+      data-action="select-component"
+      data-index="<%= index %>"
+    >
+      <div class="rri-component-name">
+        <%= comp.isSelected ? '▼' : '▶' %> <%= comp.componentName %>
+        <% if (comp.isSelected) { %><span class="rri-selected-badge">SELECTED</span><% } %>
+        <% if (comp.hasChanges) { %><span class="rri-change-count"><%= comp.changeCount %></span><% } %>
+      </div>
+      <div class="rri-component-change">
+        <%= comp.changeDesc %>
+        <% if (comp.changes.length > 0) { %>
+          <div style="font-size: 10px; color: #718096; margin-top: 2px;">
+            <%= comp.changeDetails %>
+          </div>
+        <% } %>
+        <% if (comp.didWork === false && comp.changes.length === 0) { %>
+          <div style="font-size: 10px; color: #718096; margin-top: 2px;">
+            Re-rendered due to parent changes
+          </div>
+        <% } %>
+      </div>
+    </div>
+  <% }) %>
+</div>

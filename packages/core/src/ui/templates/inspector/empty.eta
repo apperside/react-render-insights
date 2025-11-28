@@ -1,0 +1,13 @@
+<div class="rri-inspector-header">
+  <h3>React Render Insights</h3>
+  <button class="rri-close-btn" data-action="close">×</button>
+</div>
+<div class="rri-inspector-content">
+  <div class="rri-empty-state">
+    <div class="rri-empty-state-icon">🔬</div>
+    <p>No renders detected</p>
+    <p style="font-size: 12px; margin-top: 8px;">
+      Interact with your app to see render details
+    </p>
+  </div>
+</div>

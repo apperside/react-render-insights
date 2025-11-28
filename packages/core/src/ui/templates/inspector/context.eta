@@ -1,0 +1,17 @@
+<div class="rri-subsection">
+  <div class="rri-subsection-title">🌐 Context<% if (it.contexts.length > 0) { %> (<%= it.contexts.length %>)<% } %></div>
+  <% if (it.contexts.length === 0) { %>
+    <div style="text-align: center; padding: 12px; color: #a0aec0; font-size: 11px; background: #f7fafc; border-radius: 4px; border: 1px solid #e2e8f0;">
+      No context consumers detected in this component.
+    </div>
+  <% } else { %>
+    <% it.contexts.forEach(ctx => { %>
+      <div class="rri-context-item">
+        <div class="rri-context-name"><%= ctx.name %></div>
+        <div class="rri-context-value">
+          <%= ctx.value %>
+        </div>
+      </div>
+    <% }) %>
+  <% } %>
+</div>

@@ -1,0 +1,55 @@
+<div
+  class="rri-hook-item <%= it.isChanged ? 'rri-hook-changed' : '' %> <%= it.hasSource ? 'rri-hook-clickable' : '' %>"
+  <% if (it.hasSource) { %>
+    data-action="open-source"
+    data-file="<%= it.fileName %>"
+    data-line="<%= it.lineNumber %>"
+  <% } %>
+>
+  <div class="rri-hook-header">
+    <div class="rri-hook-index"><%= it.index %></div>
+    <div class="rri-hook-name"><%= it.name %></div>
+    <div class="rri-hook-type"><%= it.type %></div>
+    <% if (it.isChanged) { %><div class="rri-hook-changed-badge"><%= it.isChangedSection ? 'CHANGED' : '✨ CHANGED' %></div><% } %>
+  </div>
+  <% if (it.isChanged && it.change) { %>
+    <div class="rri-hook-diff">
+      <div class="rri-diff-before">
+        <span class="rri-diff-label">Before:</span>
+        <div class="rri-diff-value"><%= it.change.prevValue %></div>
+      </div>
+      <div class="rri-diff-after">
+        <span class="rri-diff-label">After:</span>
+        <div class="rri-diff-value"><%= it.change.nextValue %></div>
+      </div>
+    </div>
+  <% } else { %>
+    <div class="rri-hook-value">
+      <%= it.formattedValue %>
+    </div>
+  <% } %>
+  <% if (it.hasSource) { %>
+    <div class="rri-hook-location" title="Click to open in IDE">
+      📍 <%= it.shortFileName %>:<%= it.lineNumber %>
+    </div>
+  <% } %>
+  <% if (it.isChanged && it.changedDependencies && it.changedDependencies.length > 0) { %>
+    <div class="rri-changed-deps" style="margin-top: 8px; padding: 8px; background: #fef3c7; border-radius: 4px; border: 1px solid #f59e0b;">
+      <div style="font-size: 11px; font-weight: 600; color: #92400e; margin-bottom: 4px;">
+        ⚠️ Changed Dependencies (<%= it.changedDependencies.length %>/<%= it.nextDependenciesLength %>):
+      </div>
+      <% it.changedDependencies.forEach(dep => { %>
+        <div style="margin-top: 4px; padding: 4px; background: #fffbeb; border-radius: 2px;">
+          <span style="font-weight: 500; color: #78350f;">deps[<%= dep.index %>]:</span>
+          <span class="rri-diff-old" style="text-decoration: line-through; color: #dc2626;"><%= dep.prevValue %></span>
+          <span style="color: #78350f;"> → </span>
+          <span class="rri-diff-new" style="color: #059669;"><%= dep.nextValue %></span>
+        </div>
+      <% }) %>
+    </div>
+  <% } else if (it.dependencies) { %>
+    <div style="margin-top: 6px; font-size: 11px; color: #718096;">
+      <strong>Dependencies:</strong> <%= it.dependencies %>
+    </div>
+  <% } %>
+</div>

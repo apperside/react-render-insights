@@ -1,0 +1,23 @@
+<div class="rri-section">
+  <div class="rri-section-title">🔗 Hooks (<%= it.hooks.length %>)</div>
+  <% if (it.hooks.length === 0) { %>
+    <div style="text-align: center; padding: 20px; color: #a0aec0; font-size: 12px;">
+      No hooks detected
+    </div>
+  <% } else { %>
+    <% if (it.changedHooks.length > 0) { %>
+      <div class="rri-subsection">
+        <div class="rri-subsection-title">🔄 What Changed (<%= it.changedHooks.length %>)</div>
+        <% it.changedHooks.forEach(hook => { %>
+          <%~ hook.html %>
+        <% }) %>
+      </div>
+    <% } %>
+    <div class="rri-subsection">
+      <div class="rri-subsection-title">📋 Current State (<%= it.hooks.length %>)</div>
+      <% it.hooks.forEach(hook => { %>
+        <%~ hook.html %>
+      <% }) %>
+    </div>
+  <% } %>
+</div>

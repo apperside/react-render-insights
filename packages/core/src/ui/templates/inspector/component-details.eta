@@ -1,0 +1,21 @@
+<div class="rri-section" id="rri-component-details">
+  <div class="rri-section-title">
+    Component Details: <%= it.componentName %>
+    <% if (it.sourceLocation) { %>
+      <div
+        class="rri-component-source rri-prop-clickable"
+        title="<%= it.sourceLocation.title %>"
+        style="display: inline-block; margin-left: 8px; font-size: 11px; color: <%= it.sourceLocation.isDefinition ? '#4a5568' : '#a0aec0' %>; background: <%= it.sourceLocation.isDefinition ? '#edf2f7' : '#f7fafc' %>; padding: 2px 8px; border-radius: 4px; cursor: pointer;"
+        data-action="open-source"
+        data-file="<%= it.sourceLocation.fileName %>"
+        data-line="<%= it.sourceLocation.lineNumber %>"
+      >
+        📍 <%= it.sourceLocation.shortFileName %>:<%= it.sourceLocation.lineNumber %><% if (!it.sourceLocation.isDefinition) { %> <span style="color: #a0aec0; font-size: 10px;">(usage)</span><% } %>
+      </div>
+    <% } %>
+  </div>
+  <%~ it.changesHtml %>
+  <%~ it.propsHtml %>
+  <%~ it.hooksHtml %>
+  <%~ it.contextHtml %>
+</div>

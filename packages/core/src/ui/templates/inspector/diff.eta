@@ -1,0 +1,22 @@
+<% if (it.type === 'inline') { %>
+  <div class="rri-diff-inline">
+    <span class="rri-diff-old"><%= it.prevValue %></span>
+    <span class="rri-diff-arrow">→</span>
+    <span class="rri-diff-new"><%= it.nextValue %></span>
+  </div>
+<% } else if (it.type === 'array') { %>
+  <div class="rri-diff-container">
+    <div class="rri-diff-summary">
+      Array: <%= it.prevLength %> → <%= it.nextLength %> items
+      <% if (it.lengthChanged) { %><span class="rri-diff-badge"><%= it.added > 0 ? '+' + it.added : it.added %></span><% } %>
+    </div>
+    <%~ it.detailHtml %>
+  </div>
+<% } else if (it.type === 'object') { %>
+  <div class="rri-diff-container">
+    <div class="rri-diff-summary">
+      Object: <%= it.changedCount %> propert<%= it.changedCount === 1 ? 'y' : 'ies' %> changed
+    </div>
+    <%~ it.detailHtml %>
+  </div>
+<% } %>

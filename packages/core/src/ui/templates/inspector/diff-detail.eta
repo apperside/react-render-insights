@@ -1,0 +1,26 @@
+<% if (it.isSmall) { %>
+  <div class="rri-diff-detail">
+    <div class="rri-diff-side">
+      <div class="rri-diff-label">Previous</div>
+      <pre class="rri-diff-code rri-diff-old-bg"><%= it.prevStr %></pre>
+    </div>
+    <div class="rri-diff-side">
+      <div class="rri-diff-label">Current</div>
+      <pre class="rri-diff-code rri-diff-new-bg"><%= it.nextStr %></pre>
+    </div>
+  </div>
+<% } else { %>
+  <details class="rri-diff-collapsible">
+    <summary>View full diff</summary>
+    <div class="rri-diff-detail">
+      <div class="rri-diff-side">
+        <div class="rri-diff-label">Previous</div>
+        <pre class="rri-diff-code rri-diff-old-bg"><%= it.prevStr %></pre>
+      </div>
+      <div class="rri-diff-side">
+        <div class="rri-diff-label">Current</div>
+        <pre class="rri-diff-code rri-diff-new-bg"><%= it.nextStr %></pre>
+      </div>
+    </div>
+  </details>
+<% } %>

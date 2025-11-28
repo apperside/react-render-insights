@@ -1,0 +1,41 @@
+<% if (it.props.length > 0) { %>
+<div class="rri-subsection">
+  <div class="rri-subsection-title">📦 Props (<%= it.props.length %>)</div>
+  <% it.props.forEach(prop => { %>
+    <div
+      class="rri-prop-item <%= prop.isChanged ? 'rri-prop-changed' : '' %> <%= prop.hasSource ? 'rri-prop-clickable' : '' %>"
+      <% if (prop.hasSource) { %>
+        data-action="open-source"
+        data-file="<%= prop.fileName %>"
+        data-line="<%= prop.lineNumber %>"
+      <% } %>
+    >
+      <div class="rri-prop-header">
+        <div class="rri-prop-name"><%= prop.name %></div>
+        <% if (prop.isChanged) { %><div class="rri-prop-changed-badge">CHANGED</div><% } %>
+      </div>
+      <% if (prop.isChanged && prop.change) { %>
+        <div class="rri-prop-diff">
+          <div class="rri-diff-before">
+            <span class="rri-diff-label">Before:</span>
+            <div class="rri-diff-value"><%= prop.change.prevValue %></div>
+          </div>
+          <div class="rri-diff-after">
+            <span class="rri-diff-label">After:</span>
+            <div class="rri-diff-value"><%= prop.change.nextValue %></div>
+          </div>
+        </div>
+      <% } else { %>
+        <div class="rri-prop-value">
+          <%= prop.formattedValue %>
+        </div>
+      <% } %>
+      <% if (prop.hasSource) { %>
+        <div class="rri-prop-location" title="Click to open in IDE">
+          📍 <%= prop.shortFileName %>:<%= prop.lineNumber %>
+        </div>
+      <% } %>
+    </div>
+  <% }) %>
+</div>
+<% } %>
