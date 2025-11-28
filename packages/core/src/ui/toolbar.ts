@@ -7,6 +7,7 @@ export class DebugToolbar {
   private offsetY = 0;
   private highlightEnabled = true;
   private pickerEnabled = false;
+  private isTrackingPaused = false;
   private totalRenders = 0;
   private selectedIDE: string = localStorage.getItem('rri-selected-ide') || 'vscode';
   private isMinimized: boolean = localStorage.getItem('rri-toolbar-minimized') === 'true';
@@ -15,6 +16,7 @@ export class DebugToolbar {
   private onToggleInspector?: () => void;
   private onTogglePicker?: (enabled: boolean) => void;
   private onClear?: () => void;
+  private onTogglePause?: (isPaused: boolean) => void;
 
   private readonly ideOptions = [
     { value: 'vscode', label: 'VSCode' },
@@ -31,12 +33,14 @@ export class DebugToolbar {
       onToggleInspector?: () => void;
       onTogglePicker?: (enabled: boolean) => void;
       onClear?: () => void;
+      onTogglePause?: (isPaused: boolean) => void;
     } = {}
   ) {
     this.onToggleHighlight = handlers.onToggleHighlight;
     this.onToggleInspector = handlers.onToggleInspector;
     this.onTogglePicker = handlers.onTogglePicker;
     this.onClear = handlers.onClear;
+    this.onTogglePause = handlers.onTogglePause;
   }
 
   public mount(): void {
@@ -60,6 +64,7 @@ export class DebugToolbar {
       isMinimized: this.isMinimized,
       highlightEnabled: this.highlightEnabled,
       pickerEnabled: this.pickerEnabled,
+      isTrackingPaused: this.isTrackingPaused,
       selectedIDE: this.selectedIDE,
       ideOptions: this.ideOptions,
       totalRenders: this.totalRenders,
@@ -106,6 +111,9 @@ export class DebugToolbar {
         break;
       case 'clear':
         this.handleClearClick();
+        break;
+      case 'toggle-pause':
+        this.handlePauseClick();
         break;
     }
   };
@@ -156,6 +164,12 @@ export class DebugToolbar {
 
   private handleClearClick = (): void => {
     this.onClear?.();
+  };
+
+  private handlePauseClick = (): void => {
+    this.isTrackingPaused = !this.isTrackingPaused;
+    this.onTogglePause?.(this.isTrackingPaused);
+    this.render();
   };
 
   private handleMouseDown = (e: MouseEvent): void => {

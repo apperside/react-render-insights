@@ -83,6 +83,7 @@ class ReactRenderInsights {
   private inspector?: HookInspector;
   private picker?: DOMPicker;
   private highlightEnabled = true;
+  private isTrackingPaused = false;
   private renderCount = 0;
   private currentRenderCycle: ComponentRenderInfo[] = [];
   private renderCycleCount = 0;
@@ -179,6 +180,10 @@ class ReactRenderInsights {
           },
           onClear: () => {
             this.clearAll();
+          },
+          onTogglePause: (isPaused) => {
+            this.isTrackingPaused = isPaused;
+            logger.info(`Tracking ${isPaused ? 'paused' : 'resumed'}`);
           },
         });
 
@@ -294,6 +299,12 @@ class ReactRenderInsights {
    */
   private handleCommit(root: FiberRoot): void {
     try {
+      // Skip processing if tracking is paused
+      if (this.isTrackingPaused) {
+        logger.debug('Tracking paused, skipping render cycle');
+        return;
+      }
+
       const current = root.current;
 
       // Store the current fiber root for the picker to use

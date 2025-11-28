@@ -66,6 +66,7 @@ export interface ToolbarData {
   isMinimized: boolean;
   highlightEnabled: boolean;
   pickerEnabled: boolean;
+  isTrackingPaused: boolean;
   selectedIDE: string;
   ideOptions: Array<{ value: string; label: string }>;
   totalRenders: number;

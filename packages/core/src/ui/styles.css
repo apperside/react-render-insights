@@ -1296,3 +1296,19 @@
   color: white;
   box-shadow: 0 0 8px rgba(255, 215, 0, 0.5);
 }
+
+/* Highlight button active state - green glow matching the indicator */
+.rri-btn[data-action="toggle-highlight"].active {
+  background: rgba(74, 222, 128, 0.4);
+  border-color: #4ade80;
+  color: white;
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.5);
+}
+
+/* Pause button active (paused) state - orange/amber glow */
+.rri-btn[data-action="toggle-pause"].active {
+  background: rgba(251, 146, 60, 0.4);
+  border-color: #fb923c;
+  color: white;
+  box-shadow: 0 0 8px rgba(251, 146, 60, 0.5);
+}

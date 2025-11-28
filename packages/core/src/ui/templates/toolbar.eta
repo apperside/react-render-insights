@@ -23,7 +23,10 @@
     </select>
   </div>
   <div class="rri-toolbar-controls">
-    <button class="rri-btn <%= it.highlightEnabled ? 'active' : '' %>" data-action="toggle-highlight">
+    <button class="rri-btn <%= it.isTrackingPaused ? 'active' : '' %>" data-action="toggle-pause" title="<%= it.isTrackingPaused ? 'Resume tracking' : 'Pause tracking' %>">
+      <%= it.isTrackingPaused ? '▶ Resume' : '⏸ Pause' %>
+    </button>
+    <button class="rri-btn <%= it.highlightEnabled ? 'active' : '' %>" data-action="toggle-highlight" title="<%= it.highlightEnabled ? 'Disable highlights' : 'Enable highlights' %>">
       Highlights
     </button>
     <button class="rri-btn <%= it.pickerEnabled ? 'active' : '' %>" data-action="toggle-picker" title="Pick element to inspect">
