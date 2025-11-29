@@ -96,6 +96,8 @@ export interface InspectorMainData {
   componentListHtml: string;
   componentDetailsHtml: string;
   pickedMode: boolean;
+  showBailedOut: boolean;
+  bailedOutCount: number;
 }
 
 export function renderInspectorMain(data: InspectorMainData): string {

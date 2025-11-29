@@ -1347,3 +1347,63 @@
 .rri-details-container {
   /* Container for component details, allows targeted updates */
 }
+
+/* Bailed Out Toggle */
+.rri-bailout-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.9);
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  transition: all 0.2s;
+  margin-left: auto;
+  margin-right: 8px;
+}
+
+.rri-bailout-toggle:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.rri-bailout-toggle input[type="checkbox"] {
+  cursor: pointer;
+  accent-color: #ffd700;
+}
+
+.rri-bailout-toggle span {
+  white-space: nowrap;
+}
+
+/* Bailed Out Component Styles */
+.rri-component-bailed-out {
+  opacity: 0.6;
+  background: #f5f5f5 !important;
+  border-left: 3px solid #a0aec0 !important;
+}
+
+.rri-component-bailed-out:hover {
+  opacity: 0.8;
+}
+
+.rri-component-bailed-out .rri-component-name {
+  color: #718096;
+}
+
+.rri-component-bailed-out .rri-component-change {
+  color: #a0aec0;
+  font-style: italic;
+}
+
+.rri-bailed-out-badge {
+  background: #a0aec0;
+  color: white;
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}

@@ -8,6 +8,7 @@ import { isValidFiber, isHookLike } from './utils/type-guards';
 import { compareValues } from './utils/comparison';
 import { HookExtractionError } from './errors';
 import { logger } from './utils/logger';
+import { getPrivateStorage } from './private-storage';
 
 /**
  * Extract all hooks from a fiber node
@@ -191,10 +192,11 @@ function getCustomHookData(
   fiber: Fiber,
   index: number
 ): { name: string | null; fileName?: string; lineNumber?: number } | undefined {
-  if (typeof window === 'undefined') return undefined;
-  if (!window.__REACT_RENDER_INSIGHTS__?.componentHookNames) return undefined;
+  const storage = getPrivateStorage();
+  const componentHookNames = storage.componentHookNames;
 
-  const componentHookNames = window.__REACT_RENDER_INSIGHTS__.componentHookNames;
+  if (componentHookNames.size === 0) return undefined;
+
   const componentName = getComponentName(fiber);
 
   // Try to get fileName from fiber's debug source (available in development builds)
@@ -271,22 +273,8 @@ function getComponentName(fiber: Fiber): string {
  * @deprecated Use Babel plugin's registerHook instead
  */
 export function registerHookName(fiber: Fiber, index: number, name: string): void {
-  if (typeof window === 'undefined') return;
-
-  if (!window.__REACT_RENDER_INSIGHTS__) {
-    window.__REACT_RENDER_INSIGHTS__ = {
-      trackHook: () => {},
-      hookRegistry: new Map(),
-      componentHookNames: new Map(),
-      componentPropSources: new Map(),
-      componentSources: new Map(),
-      registerHook: () => {},
-      registerProp: () => {},
-      registerComponent: () => {},
-    };
-  }
-
-  const registry = window.__REACT_RENDER_INSIGHTS__!.hookRegistry;
+  const storage = getPrivateStorage();
+  const registry = storage.hookRegistry;
 
   if (!registry.has(fiber)) {
     registry.set(fiber, new Map());

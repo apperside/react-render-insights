@@ -88,7 +88,9 @@ export interface ComponentRenderInfo {
   renderCount: number;
   timestamp: number;
   didWork?: boolean;
-  reRenderReason?: 'self' | 'parent';
+  reRenderReason?: 'self' | 'parent' | 'bailout';
+  /** Indicates this component was visited but bailed out (used for UI display) */
+  isBailedOut?: boolean;
 }
 
 export interface ReactDebugOptions {
@@ -110,18 +112,21 @@ export interface ReactDevToolsGlobalHook {
   inject: (renderer: any) => number;
 }
 
+/**
+ * Public API exposed on window via Symbol.for('react-render-insights')
+ * Only registration functions are exposed - Maps are kept private
+ */
+export interface ReactRenderInsightsAPI {
+  registerHook: (hookName: string | null, hookType: string, hookIndex: number, componentName: string, fileName?: string, lineNumber?: number) => void;
+  registerProp: (componentName: string, propName: string, fileName: string, lineNumber: number) => void;
+  registerComponent: (componentName: string, fileName: string, lineNumber: number) => void;
+}
+
 declare global {
   interface Window {
     __REACT_DEVTOOLS_GLOBAL_HOOK__?: ReactDevToolsGlobalHook;
-    __REACT_RENDER_INSIGHTS__?: {
-      trackHook: (hookResult: any, name: string, type: string, index: number, fiber?: any) => any;
-      hookRegistry: Map<any, Map<number, string>>;
-      componentHookNames: Map<string, Map<number, string | { name: string | null; fileName?: string; lineNumber?: number }>>;
-      componentPropSources: Map<string, Map<string, { fileName: string; lineNumber: number }>>;
-      componentSources: Map<string, { fileName: string; lineNumber: number }>;
-      registerHook: (hookName: string | null, hookType: string, hookIndex: number, componentName: string, fileName?: string, lineNumber?: number) => void;
-      registerProp: (componentName: string, propName: string, fileName: string, lineNumber: number) => void;
-      registerComponent: (componentName: string, fileName: string, lineNumber: number) => void;
-    };
+    // Symbol key for react-render-insights API
+    // Access via: window[Symbol.for('react-render-insights')]
+    [key: symbol]: ReactRenderInsightsAPI | undefined;
   }
 }

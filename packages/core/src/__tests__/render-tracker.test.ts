@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { RenderTracker } from '../render-tracker';
+import { getPrivateStorage } from '../private-storage';
 import type { Fiber, ComponentRenderInfo } from '../types';
 
 // Mock the logger
@@ -16,6 +17,7 @@ vi.mock('../utils/logger', () => ({
 vi.mock('../hook-tracker', () => ({
   extractHooks: vi.fn(() => []),
   compareHooks: vi.fn(() => []),
+  extractContextValues: vi.fn(() => []),
 }));
 
 /**
@@ -47,18 +49,20 @@ describe('RenderTracker', () => {
 
   beforeEach(() => {
     tracker = new RenderTracker(100);
-    // Set up global window for registry
-    (global as any).window = {
-      __REACT_RENDER_INSIGHTS__: {
-        componentHookNames: new Map(),
-        hookRegistry: new Map(),
-      },
-    };
+    // Clear private storage before each test
+    const storage = getPrivateStorage();
+    storage.componentHookNames.clear();
+    storage.hookRegistry.clear();
+    storage.componentPropSources.clear();
+    storage.componentSources.clear();
   });
 
   afterEach(() => {
     tracker.clear();
-    delete (global as any).window;
+    // Clean up private storage
+    const storage = getPrivateStorage();
+    storage.componentHookNames.clear();
+    storage.hookRegistry.clear();
     vi.clearAllMocks();
   });
 
@@ -117,8 +121,10 @@ describe('RenderTracker', () => {
       tracker.trackRender(fiber1);
 
       // Second render with changed props
+      // Note: flags must have PerformedWork (0b1) to indicate React actually executed render
       const fiber2 = createMockFiber({
         memoizedProps: { count: 2, name: 'test' },
+        flags: 0b1, // PerformedWork flag
         alternate: createMockFiber({
           memoizedProps: { count: 1, name: 'test' },
         }),

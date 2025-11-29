@@ -119,9 +119,24 @@ export class VirtualList<T> {
       return { start: 0, end: 0 };
     }
 
-    const start = Math.max(0, Math.floor(this.scrollTop / this.itemHeight) - this.bufferSize);
     const visibleCount = Math.ceil(this.containerHeight / this.itemHeight);
-    const end = Math.min(this.items.length, start + visibleCount + this.bufferSize * 2);
+    const totalBuffer = this.bufferSize * 2;
+    const totalItemsToRender = visibleCount + totalBuffer;
+
+    // Calculate the first visible item index (without buffer)
+    const firstVisibleIndex = Math.floor(this.scrollTop / this.itemHeight);
+
+    // Calculate start with buffer above
+    let start = Math.max(0, firstVisibleIndex - this.bufferSize);
+
+    // Calculate end based on start
+    let end = Math.min(this.items.length, start + totalItemsToRender);
+
+    // If at the end, recalculate start from end to ensure stable range
+    // This prevents the range from oscillating when clamped at the end
+    if (end === this.items.length) {
+      start = Math.max(0, end - totalItemsToRender);
+    }
 
     return { start, end };
   }

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { extractHooks, compareHooks } from '../hook-tracker';
+import { getPrivateStorage } from '../private-storage';
 import type { Fiber, Hook, ExtractedHook } from '../types';
 
 // Mock the logger to prevent console output during tests
@@ -65,17 +66,19 @@ function createHookChain(hooks: Partial<Hook>[]): Hook | null {
 
 describe('extractHooks', () => {
   beforeEach(() => {
-    // Set up global window object for registry
-    (global as any).window = {
-      __REACT_RENDER_INSIGHTS__: {
-        componentHookNames: new Map(),
-        hookRegistry: new Map(),
-      },
-    };
+    // Clear private storage before each test
+    const storage = getPrivateStorage();
+    storage.componentHookNames.clear();
+    storage.hookRegistry.clear();
+    storage.componentPropSources.clear();
+    storage.componentSources.clear();
   });
 
   afterEach(() => {
-    delete (global as any).window;
+    // Clean up after tests
+    const storage = getPrivateStorage();
+    storage.componentHookNames.clear();
+    storage.hookRegistry.clear();
   });
 
   describe('basic hook extraction', () => {
@@ -213,8 +216,9 @@ describe('extractHooks', () => {
   describe('custom hook names from registry', () => {
     it('retrieves hook name from registry with composite key', () => {
       // Register hook name using composite key
+      const storage = getPrivateStorage();
       const registryKey = '/src/Counter.tsx:Counter';
-      (global as any).window.__REACT_RENDER_INSIGHTS__.componentHookNames.set(
+      storage.componentHookNames.set(
         registryKey,
         new Map([[0, { name: 'count', fileName: '/src/Counter.tsx', lineNumber: 5 }]])
       );
@@ -236,8 +240,9 @@ describe('extractHooks', () => {
 
     it('falls back to suffix match when _debugSource not available', () => {
       // Register hook name using composite key
+      const storage = getPrivateStorage();
       const registryKey = '/src/Counter.tsx:Counter';
-      (global as any).window.__REACT_RENDER_INSIGHTS__.componentHookNames.set(
+      storage.componentHookNames.set(
         registryKey,
         new Map([[0, { name: 'count', fileName: '/src/Counter.tsx', lineNumber: 5 }]])
       );
@@ -256,7 +261,8 @@ describe('extractHooks', () => {
 
     it('falls back to legacy componentName lookup', () => {
       // Register hook name using just component name (legacy format)
-      (global as any).window.__REACT_RENDER_INSIGHTS__.componentHookNames.set(
+      const storage = getPrivateStorage();
+      storage.componentHookNames.set(
         'Counter',
         new Map([[0, { name: 'legacyCount' }]])
       );
@@ -275,7 +281,8 @@ describe('extractHooks', () => {
 
     it('handles string format in registry (legacy)', () => {
       // Register hook name as string (legacy format)
-      (global as any).window.__REACT_RENDER_INSIGHTS__.componentHookNames.set(
+      const storage = getPrivateStorage();
+      storage.componentHookNames.set(
         'Counter',
         new Map([[0, 'stringName']])
       );

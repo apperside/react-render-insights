@@ -35,6 +35,16 @@
         </button>
       <% } %>
     </div>
+    <% if (it.bailedOutCount > 0) { %>
+      <label class="rri-bailout-toggle" title="Show components that bailed out (memoized/optimized)">
+        <input
+          type="checkbox"
+          data-action="toggle-bailout"
+          <%= it.showBailedOut ? 'checked' : '' %>
+        />
+        <span>Show bailed out (<%= it.bailedOutCount %>)</span>
+      </label>
+    <% } %>
   <% } %>
   <button class="rri-close-btn" data-action="close">×</button>
 </div>

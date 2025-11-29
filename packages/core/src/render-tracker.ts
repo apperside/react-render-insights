@@ -9,6 +9,7 @@ import { extractHooks, compareHooks, extractContextValues } from './hook-tracker
 import { compareValues } from './utils/comparison';
 import { LRUCache } from './utils/lru-cache';
 import { logger } from './utils/logger';
+import { FiberFlags, hasFlag } from './constants/fiber';
 
 /**
  * Snapshot of component data at a point in time
@@ -172,11 +173,33 @@ export class RenderTracker {
       };
       this.previousSnapshots.set(componentId, currentSnapshot);
 
-      // Determine if component actually did work
-      // A component "did work" if it has actual changes (not just parent re-render)
-      const hasRealChanges = changes.length > 0 && !changes.every((c) => c.type === 'parent');
+      // Determine if component actually did work using React's PerformedWork flag
+      // This is the authoritative indicator that React's reconciler actually executed the render function
+      const performedWork = hasFlag(fiber.flags || 0, FiberFlags.PerformedWork);
 
-      logger.debug(`${componentName}: didWork=${hasRealChanges}, changeCount=${changes.length}`);
+      // Also check legacy effectTag for React 16-17 compatibility
+      const legacyPerformedWork = fiber.effectTag
+        ? (fiber.effectTag & FiberFlags.PerformedWork) !== 0
+        : false;
+
+      // For mounting components (no alternate), they always perform work
+      const isMount = !alternate;
+
+      // Component did work if: mounting OR has PerformedWork flag
+      const didWork = isMount || performedWork || legacyPerformedWork;
+
+      logger.debug(`${componentName}: didWork=${didWork} (mount=${isMount}, performed=${performedWork}, legacy=${legacyPerformedWork}), changeCount=${changes.length}`);
+
+      // Determine render reason based on didWork and changes
+      const hasRealChanges = changes.length > 0 && !changes.every((c) => c.type === 'parent');
+      let reRenderReason: 'self' | 'parent' | 'bailout';
+      if (!didWork) {
+        reRenderReason = 'bailout';
+      } else if (hasRealChanges) {
+        reRenderReason = 'self';
+      } else {
+        reRenderReason = 'parent';
+      }
 
       const info: ComponentRenderInfo = {
         fiber,
@@ -184,8 +207,8 @@ export class RenderTracker {
         changes,
         renderCount: currentCount + 1,
         timestamp: Date.now(),
-        didWork: hasRealChanges,
-        reRenderReason: hasRealChanges ? 'self' : 'parent',
+        didWork,
+        reRenderReason,
       };
 
       // Notify listeners

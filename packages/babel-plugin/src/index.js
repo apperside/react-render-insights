@@ -109,14 +109,20 @@ module.exports = function({ types: babelTypes }) {
         const parentStatement = path.getStatementParent();
 
         if (parentStatement) {
-          // Create: window.__REACT_RENDER_INSIGHTS__?.registerHook?.(hookName, hookType, hookIndex, componentName, fileName, lineNumber)
+          // Create: window[Symbol.for('react-render-insights')]?.registerHook?.(...)
+          // Uses Symbol.for for security - harder to discover than string key
           // variableName can be null for hooks without assignment (like useEffect())
           const trackingCall = t.expressionStatement(
             t.optionalCallExpression(
               t.optionalMemberExpression(
                 t.memberExpression(
                   t.identifier('window'),
-                  t.identifier('__REACT_RENDER_INSIGHTS__')
+                  // Computed access: window[Symbol.for('react-render-insights')]
+                  t.callExpression(
+                    t.memberExpression(t.identifier('Symbol'), t.identifier('for')),
+                    [t.stringLiteral('react-render-insights')]
+                  ),
+                  true // computed: window[...]
                 ),
                 t.identifier('registerHook'),
                 false,
@@ -164,13 +170,17 @@ module.exports = function({ types: babelTypes }) {
             const lineNumber = loc ? loc.start.line : 0;
 
             // Inject tracking call for this prop
-            // window.__REACT_RENDER_INSIGHTS__?.registerProp?.(componentName, propName, fileName, lineNumber)
+            // window[Symbol.for('react-render-insights')]?.registerProp?.(...)
             const trackingCall = t.expressionStatement(
               t.optionalCallExpression(
                 t.optionalMemberExpression(
                   t.memberExpression(
                     t.identifier('window'),
-                    t.identifier('__REACT_RENDER_INSIGHTS__')
+                    t.callExpression(
+                      t.memberExpression(t.identifier('Symbol'), t.identifier('for')),
+                      [t.stringLiteral('react-render-insights')]
+                    ),
+                    true // computed
                   ),
                   t.identifier('registerProp'),
                   false,
@@ -299,13 +309,17 @@ function isReactComponent(path) {
 
 // Inject component registration call at the top of the program
 function injectComponentRegistration(path, componentName, fileName, lineNumber) {
-  // Create: window.__REACT_RENDER_INSIGHTS__?.registerComponent?.(componentName, fileName, lineNumber)
+  // Create: window[Symbol.for('react-render-insights')]?.registerComponent?.(...)
   const trackingCall = t.expressionStatement(
     t.optionalCallExpression(
       t.optionalMemberExpression(
         t.memberExpression(
           t.identifier('window'),
-          t.identifier('__REACT_RENDER_INSIGHTS__')
+          t.callExpression(
+            t.memberExpression(t.identifier('Symbol'), t.identifier('for')),
+            [t.stringLiteral('react-render-insights')]
+          ),
+          true // computed
         ),
         t.identifier('registerComponent'),
         false,

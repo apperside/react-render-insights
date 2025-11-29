@@ -14,8 +14,12 @@ import { registerHookName } from './hook-tracker';
 import { logger } from './utils/logger';
 import { isValidConfig } from './utils/type-guards';
 import { ConfigurationError } from './errors';
+import { INSIGHTS_SYMBOL, getPrivateStorage, clearPrivateStorage } from './private-storage';
 import type { ReactDebugOptions, FiberRoot, Fiber, ComponentRenderInfo } from './types';
 import './ui/styles.css';
+
+// Re-export for external use
+export { INSIGHTS_SYMBOL, getPrivateStorage } from './private-storage';
 
 /**
  * Validate and normalize configuration options
@@ -86,6 +90,7 @@ class ReactRenderInsights {
   private isTrackingPaused = false;
   private renderCount = 0;
   private currentRenderCycle: ComponentRenderInfo[] = [];
+  private bailedOutComponents: ComponentRenderInfo[] = [];
   private renderCycleCount = 0;
   private pendingUIUpdate: number | null = null;
   private currentFiberRoot?: FiberRoot;
@@ -221,6 +226,11 @@ class ReactRenderInsights {
 
   /**
    * Set up the global runtime for Babel plugin integration
+   *
+   * Security improvements:
+   * 1. Uses Symbol.for() key instead of string - harder to discover
+   * 2. Only exposes registration functions, not the data Maps
+   * 3. API object is frozen to prevent tampering
    */
   private setupBabelRuntime(): void {
     if (typeof window === 'undefined') {
@@ -228,17 +238,15 @@ class ReactRenderInsights {
       return;
     }
 
-    // This will be called by our babel plugin to register hook names
-    if (!window.__REACT_RENDER_INSIGHTS__) {
-      window.__REACT_RENDER_INSIGHTS__ = {
-        hookRegistry: new Map(),
-        componentHookNames: new Map(),
-        componentPropSources: new Map(),
-        componentSources: new Map(),
-        trackHook: (hookResult: any) => {
-          // Legacy method - not used by new Babel plugin
-          return hookResult;
-        },
+    // Get reference to private storage
+    const storage = getPrivateStorage();
+
+    // Only set up if not already initialized
+    // Uses Symbol key for obscurity - not easily discoverable via Object.keys(window)
+    if (!(window as any)[INSIGHTS_SYMBOL]) {
+      // Expose only registration functions, not the data Maps
+      // This prevents external scripts from reading/modifying component metadata
+      (window as any)[INSIGHTS_SYMBOL] = Object.freeze({
         registerHook: (
           hookName: string | null,
           hookType: string,
@@ -251,13 +259,11 @@ class ReactRenderInsights {
           // components with the same name in different files
           const registryKey = fileName ? `${fileName}:${componentName}` : componentName;
 
-          // Store hook data by registry key + hook index
-          // hookName can be null for hooks without variable assignments (like useEffect())
-          // but we still want to store fileName and lineNumber for navigation
-          if (!window.__REACT_RENDER_INSIGHTS__!.componentHookNames.has(registryKey)) {
-            window.__REACT_RENDER_INSIGHTS__!.componentHookNames.set(registryKey, new Map());
+          // Store hook data in private storage (not accessible from window)
+          if (!storage.componentHookNames.has(registryKey)) {
+            storage.componentHookNames.set(registryKey, new Map());
           }
-          window.__REACT_RENDER_INSIGHTS__!.componentHookNames.get(registryKey)!.set(hookIndex, {
+          storage.componentHookNames.get(registryKey)!.set(hookIndex, {
             name: hookName,
             fileName,
             lineNumber,
@@ -269,11 +275,11 @@ class ReactRenderInsights {
           );
         },
         registerProp: (componentName: string, propName: string, fileName: string, lineNumber: number) => {
-          // Store prop source by component name + prop name
-          if (!window.__REACT_RENDER_INSIGHTS__!.componentPropSources.has(componentName)) {
-            window.__REACT_RENDER_INSIGHTS__!.componentPropSources.set(componentName, new Map());
+          // Store prop source in private storage
+          if (!storage.componentPropSources.has(componentName)) {
+            storage.componentPropSources.set(componentName, new Map());
           }
-          window.__REACT_RENDER_INSIGHTS__!.componentPropSources.get(componentName)!.set(propName, {
+          storage.componentPropSources.get(componentName)!.set(propName, {
             fileName,
             lineNumber,
           });
@@ -281,15 +287,15 @@ class ReactRenderInsights {
           logger.debug(`Registered prop "${propName}" for ${componentName} at ${fileName}:${lineNumber}`);
         },
         registerComponent: (componentName: string, fileName: string, lineNumber: number) => {
-          // Store component definition source location
-          window.__REACT_RENDER_INSIGHTS__!.componentSources.set(componentName, {
+          // Store component definition source in private storage
+          storage.componentSources.set(componentName, {
             fileName,
             lineNumber,
           });
 
           logger.debug(`Registered component "${componentName}" at ${fileName}:${lineNumber}`);
         },
-      };
+      });
     }
   }
 
@@ -313,6 +319,7 @@ class ReactRenderInsights {
 
       // Start new render cycle
       this.currentRenderCycle = [];
+      this.bailedOutComponents = [];
       this.renderCycleCount++;
       this.renderCount++;
 
@@ -321,20 +328,31 @@ class ReactRenderInsights {
 
       // Use a Set to track seen DOM nodes to avoid StrictMode duplicates
       const seenDOMNodes = new Set<HTMLElement>();
+      const seenBailedOutDOMNodes = new Set<HTMLElement>();
 
       traverseFiberTree(current, (fiber) => {
         try {
           const componentInfo = this.renderTracker?.trackRender(fiber);
-          // Only include components that actually did work (rendered)
-          if (componentInfo && componentInfo.didWork) {
-            // Check if this component has a unique DOM node to avoid StrictMode duplicates
-            const domNode = getDOMNode(fiber);
-            if (domNode && !seenDOMNodes.has(domNode)) {
-              seenDOMNodes.add(domNode);
-              this.currentRenderCycle.push(componentInfo);
-            } else if (!domNode) {
-              // No DOM node - include anyway (might be a wrapper component)
-              this.currentRenderCycle.push(componentInfo);
+          if (componentInfo) {
+            if (componentInfo.didWork) {
+              // Component actually rendered
+              const domNode = getDOMNode(fiber);
+              if (domNode && !seenDOMNodes.has(domNode)) {
+                seenDOMNodes.add(domNode);
+                this.currentRenderCycle.push(componentInfo);
+              } else if (!domNode) {
+                // No DOM node - include anyway (might be a wrapper component)
+                this.currentRenderCycle.push(componentInfo);
+              }
+            } else {
+              // Component bailed out - track separately
+              const domNode = getDOMNode(fiber);
+              if (domNode && !seenBailedOutDOMNodes.has(domNode)) {
+                seenBailedOutDOMNodes.add(domNode);
+                this.bailedOutComponents.push({ ...componentInfo, isBailedOut: true });
+              } else if (!domNode) {
+                this.bailedOutComponents.push({ ...componentInfo, isBailedOut: true });
+              }
             }
           }
         } catch (error) {
@@ -350,9 +368,9 @@ class ReactRenderInsights {
       }
 
       this.pendingUIUpdate = requestAnimationFrame(() => {
-        if (this.currentRenderCycle.length > 0) {
-          this.inspector?.updateRenderCycle(this.currentRenderCycle, this.renderCycleCount);
-          logger.debug(`Render cycle #${this.renderCycleCount}: ${this.currentRenderCycle.length} components rendered`);
+        if (this.currentRenderCycle.length > 0 || this.bailedOutComponents.length > 0) {
+          this.inspector?.updateRenderCycle(this.currentRenderCycle, this.renderCycleCount, this.bailedOutComponents);
+          logger.debug(`Render cycle #${this.renderCycleCount}: ${this.currentRenderCycle.length} components rendered, ${this.bailedOutComponents.length} bailed out`);
         }
         this.pendingUIUpdate = null;
       });
@@ -370,6 +388,7 @@ class ReactRenderInsights {
       this.renderCount = 0;
       this.renderCycleCount = 0;
       this.currentRenderCycle = [];
+      this.bailedOutComponents = [];
       this.renderTracker?.clear();
       this.overlay?.clear();
 
@@ -379,12 +398,8 @@ class ReactRenderInsights {
       // Reset toolbar render count (do this last to ensure it shows 0)
       this.toolbar?.updateRenderCount(0);
 
-      // Clear hook registry data
-      if (typeof window !== 'undefined' && window.__REACT_RENDER_INSIGHTS__) {
-        window.__REACT_RENDER_INSIGHTS__.componentHookNames.clear();
-        window.__REACT_RENDER_INSIGHTS__.hookRegistry.clear();
-        window.__REACT_RENDER_INSIGHTS__.componentSources.clear();
-      }
+      // Clear hook registry data from private storage
+      clearPrivateStorage();
 
       logger.info('Cleared all tracking data');
     } catch (error) {

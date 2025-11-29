@@ -1,5 +1,6 @@
 import type { ComponentRenderInfo } from '../types';
 import { extractHooks, extractContextValues } from '../hook-tracker';
+import { getPrivateStorage } from '../private-storage';
 import { DebugToolbar } from './toolbar';
 import { ComponentOverlay } from './overlay';
 import { VirtualList } from './virtual-list';
@@ -43,6 +44,9 @@ export class HookInspector {
   private pickedComponentInfo: ComponentRenderInfo | null = null; // Stored picked component
   private savedRenderCycle: ComponentRenderInfo[] = []; // Saved render cycle before picking
   private savedCurrentInfo: ComponentRenderInfo | null = null; // Saved selection before picking
+  private showBailedOut = false; // Toggle for showing bailed-out components
+  private bailedOutComponents: ComponentRenderInfo[] = []; // Components that bailed out
+  private bailedOutHistory: ComponentRenderInfo[][] = []; // History of bailed-out components per cycle
 
   // Virtual list for component list
   private componentList: VirtualList<ComponentRenderInfo> | null = null;
@@ -153,19 +157,26 @@ export class HookInspector {
     }
   }
 
-  public updateRenderCycle(cycle: ComponentRenderInfo[], cycleCount: number): void {
+  public updateRenderCycle(
+    cycle: ComponentRenderInfo[],
+    cycleCount: number,
+    bailedOut: ComponentRenderInfo[] = []
+  ): void {
     // If in picked mode, update the saved state instead of the current view
     if (this.pickedMode) {
-      if (cycle.length === 0) {
+      if (cycle.length === 0 && bailedOut.length === 0) {
         // Clear operation - also clear saved state
         this.savedRenderCycle = [];
         this.savedCurrentInfo = null;
         this.renderCycleHistory = [];
+        this.bailedOutHistory = [];
       } else {
         // Update history and saved state
         this.renderCycleHistory.push([...cycle]);
+        this.bailedOutHistory.push([...bailedOut]);
         if (this.renderCycleHistory.length > this.MAX_HISTORY_SIZE) {
           this.renderCycleHistory.shift();
+          this.bailedOutHistory.shift();
         }
         this.savedRenderCycle = cycle;
         this.currentCycleIndex = this.renderCycleHistory.length - 1;
@@ -175,14 +186,17 @@ export class HookInspector {
         }
       }
       this.renderCycleCount = cycleCount;
+      this.bailedOutComponents = bailedOut;
       return; // Don't re-render - stay in picked mode
     }
 
     // If cycle is empty (clear operation), reset history
-    if (cycle.length === 0) {
+    if (cycle.length === 0 && bailedOut.length === 0) {
       this.renderCycleHistory = [];
+      this.bailedOutHistory = [];
       this.currentCycleIndex = 0;
       this.renderCycle = [];
+      this.bailedOutComponents = [];
       this.renderCycleCount = 0;
       this.currentInfo = null;
       if (this.visible) {
@@ -194,12 +208,15 @@ export class HookInspector {
     // ALWAYS add each render cycle to history (no deduplication)
     // Users want to see each individual render, even if same components
     this.renderCycleHistory.push([...cycle]);
+    this.bailedOutHistory.push([...bailedOut]);
     if (this.renderCycleHistory.length > this.MAX_HISTORY_SIZE) {
       this.renderCycleHistory.shift(); // Remove oldest
+      this.bailedOutHistory.shift();
     }
     this.currentCycleIndex = this.renderCycleHistory.length - 1;
 
     this.renderCycle = cycle;
+    this.bailedOutComponents = bailedOut;
     this.renderCycleCount = cycleCount;
 
     // Auto-select first component if none selected
@@ -219,6 +236,7 @@ export class HookInspector {
     if (this.renderCycleHistory.length > 1 && this.currentCycleIndex > 0) {
       this.currentCycleIndex--;
       this.renderCycle = this.renderCycleHistory[this.currentCycleIndex];
+      this.bailedOutComponents = this.bailedOutHistory[this.currentCycleIndex] || [];
       this.renderCycleCount = this.currentCycleIndex + 1;
       if (this.visible) {
         this.render();
@@ -230,6 +248,7 @@ export class HookInspector {
     if (this.renderCycleHistory.length > 1 && this.currentCycleIndex < this.renderCycleHistory.length - 1) {
       this.currentCycleIndex++;
       this.renderCycle = this.renderCycleHistory[this.currentCycleIndex];
+      this.bailedOutComponents = this.bailedOutHistory[this.currentCycleIndex] || [];
       this.renderCycleCount = this.currentCycleIndex + 1;
       if (this.visible) {
         this.render();
@@ -241,11 +260,17 @@ export class HookInspector {
     if (this.renderCycleHistory.length > 1 && this.currentCycleIndex < this.renderCycleHistory.length - 1) {
       this.currentCycleIndex = this.renderCycleHistory.length - 1;
       this.renderCycle = this.renderCycleHistory[this.currentCycleIndex];
+      this.bailedOutComponents = this.bailedOutHistory[this.currentCycleIndex] || [];
       this.renderCycleCount = this.currentCycleIndex + 1;
       if (this.visible) {
         this.render();
       }
     }
+  }
+
+  private toggleBailedOut(): void {
+    this.showBailedOut = !this.showBailedOut;
+    this.render();
   }
 
   private attachEventListeners(): void {
@@ -281,6 +306,9 @@ export class HookInspector {
         break;
       case 'exit-picked':
         this.exitPickedMode();
+        break;
+      case 'toggle-bailout':
+        this.toggleBailedOut();
         break;
       case 'select-component': {
         const index = parseInt(actionElement.getAttribute('data-index') || '0', 10);
@@ -388,6 +416,8 @@ export class HookInspector {
         componentListHtml: '',
         componentDetailsHtml,
         pickedMode: true,
+        showBailedOut: this.showBailedOut,
+        bailedOutCount: 0,
       };
 
       this.container.innerHTML = renderInspectorMain(data);
@@ -405,7 +435,8 @@ export class HookInspector {
     const canGoPrevious = this.renderCycleHistory.length > 1 && this.currentCycleIndex > 0;
     const canGoNext = this.renderCycleHistory.length > 1 && this.currentCycleIndex < this.renderCycleHistory.length - 1;
     const isViewingHistory = this.renderCycleHistory.length > 1;
-    const selectedInfo = this.currentInfo || this.renderCycle[0];
+    const displayComponents = this.getDisplayComponents();
+    const selectedInfo = this.currentInfo || displayComponents[0];
     const hooks = selectedInfo ? extractHooks(selectedInfo.fiber) : [];
     const componentDetailsHtml = selectedInfo ? this.buildComponentDetailsHtml(selectedInfo, hooks) : '';
 
@@ -418,9 +449,11 @@ export class HookInspector {
       historyLength: this.renderCycleHistory.length,
       renderCycleCount: this.renderCycleCount,
       selectedInfo: !!selectedInfo,
-      componentListHtml: `<div class="rri-virtual-list-container" data-component-count="${this.renderCycle.length}"></div>`,
+      componentListHtml: `<div class="rri-virtual-list-container" data-component-count="${displayComponents.length}"></div>`,
       componentDetailsHtml,
       pickedMode: false,
+      showBailedOut: this.showBailedOut,
+      bailedOutCount: this.bailedOutComponents.length,
     };
 
     this.container.innerHTML = renderInspectorMain(data);
@@ -434,23 +467,42 @@ export class HookInspector {
   }
 
   /**
+   * Get the list of components to display (rendered + optionally bailed out)
+   */
+  private getDisplayComponents(): ComponentRenderInfo[] {
+    if (this.showBailedOut) {
+      return [...this.renderCycle, ...this.bailedOutComponents];
+    }
+    return this.renderCycle;
+  }
+
+  /**
    * Initialize the virtual list component
    */
   private initVirtualList(): void {
     if (!this.listContainerEl) return;
 
+    const displayComponents = this.getDisplayComponents();
+    const renderedCount = this.renderCycle.length;
+    const bailedOutCount = this.bailedOutComponents.length;
+
+    let headerText = `${renderedCount} component${renderedCount !== 1 ? 's' : ''} rendered`;
+    if (this.showBailedOut && bailedOutCount > 0) {
+      headerText += ` + ${bailedOutCount} bailed out`;
+    }
+
     this.componentList = new VirtualList<ComponentRenderInfo>({
       container: this.listContainerEl,
       itemHeight: COMPONENT_ITEM_HEIGHT,
       bufferSize: 5,
-      headerHtml: `<div class="rri-section-title">${this.renderCycle.length} component${this.renderCycle.length !== 1 ? 's' : ''} rendered</div>`,
+      headerHtml: `<div class="rri-section-title">${headerText}</div>`,
       renderItem: (comp, index) => this.renderComponentItem(comp, index),
       onItemClick: (comp, index, e) => this.handleComponentItemClick(comp, index, e),
       onItemMouseEnter: (comp) => this.overlay?.hoverHighlight(comp),
       onItemMouseLeave: () => this.overlay?.removeHoverHighlight(),
     });
 
-    this.componentList.setItems(this.renderCycle);
+    this.componentList.setItems(displayComponents);
   }
 
   /**
@@ -458,6 +510,7 @@ export class HookInspector {
    */
   private renderComponentItem(comp: ComponentRenderInfo, index: number): string {
     const isSelected = this.currentInfo === comp;
+    const isBailedOut = comp.isBailedOut === true;
     const changeDesc = this.getChangeDescription(comp.changes, comp);
     const changeCount = comp.changes.length;
     const hasChanges = changeCount > 0;
@@ -473,18 +526,20 @@ export class HookInspector {
 
     const selectedClass = isSelected ? 'rri-component-selected' : '';
     const changesClass = hasChanges ? 'rri-component-has-changes' : 'rri-component-no-changes';
+    const bailedOutClass = isBailedOut ? 'rri-component-bailed-out' : '';
 
     return `
-      <div class="rri-component-item ${selectedClass} ${changesClass}" data-action="select-component" data-index="${index}">
+      <div class="rri-component-item ${selectedClass} ${changesClass} ${bailedOutClass}" data-action="select-component" data-index="${index}">
         <div class="rri-component-name">
-          ${isSelected ? '▼' : '▶'} ${this.escapeHtml(comp.componentName)}
+          ${isBailedOut ? '⏭️' : (isSelected ? '▼' : '▶')} ${this.escapeHtml(comp.componentName)}
           ${isSelected ? '<span class="rri-selected-badge">SELECTED</span>' : ''}
-          ${hasChanges ? `<span class="rri-change-count">${changeCount}</span>` : ''}
+          ${isBailedOut ? '<span class="rri-bailed-out-badge">BAILED OUT</span>' : ''}
+          ${hasChanges && !isBailedOut ? `<span class="rri-change-count">${changeCount}</span>` : ''}
         </div>
         <div class="rri-component-change">
-          ${this.escapeHtml(changeDesc)}
-          ${comp.changes.length > 0 ? `<div style="font-size: 10px; color: #718096; margin-top: 2px;">${this.escapeHtml(changeDetails)}</div>` : ''}
-          ${comp.didWork === false && comp.changes.length === 0 ? '<div style="font-size: 10px; color: #718096; margin-top: 2px;">Re-rendered due to parent changes</div>' : ''}
+          ${isBailedOut ? 'Skipped (memoized/bailed out)' : this.escapeHtml(changeDesc)}
+          ${comp.changes.length > 0 && !isBailedOut ? `<div style="font-size: 10px; color: #718096; margin-top: 2px;">${this.escapeHtml(changeDetails)}</div>` : ''}
+          ${comp.didWork === false && comp.changes.length === 0 && !isBailedOut ? '<div style="font-size: 10px; color: #718096; margin-top: 2px;">Re-rendered due to parent changes</div>' : ''}
         </div>
       </div>
     `;
@@ -510,7 +565,7 @@ export class HookInspector {
    */
   private updateComponentList(): void {
     if (this.componentList) {
-      this.componentList.setItems(this.renderCycle);
+      this.componentList.setItems(this.getDisplayComponents());
     }
   }
 
@@ -520,7 +575,8 @@ export class HookInspector {
   private updateDetails(): void {
     if (!this.detailsContainerEl) return;
 
-    const selectedInfo = this.currentInfo || (this.renderCycle.length > 0 ? this.renderCycle[0] : null);
+    const displayComponents = this.getDisplayComponents();
+    const selectedInfo = this.currentInfo || (displayComponents.length > 0 ? displayComponents[0] : null);
     if (!selectedInfo) {
       this.detailsContainerEl.innerHTML = '';
       return;
@@ -562,7 +618,8 @@ export class HookInspector {
   private getSourceLocation(info: ComponentRenderInfo): ComponentDetailsData['sourceLocation'] {
     const componentName = info.componentName;
     const baseComponentName = componentName.split(' (')[0];
-    const componentSource = window.__REACT_RENDER_INSIGHTS__?.componentSources?.get(baseComponentName);
+    const storage = getPrivateStorage();
+    const componentSource = storage.componentSources.get(baseComponentName);
 
     if (componentSource) {
       return {
@@ -724,7 +781,8 @@ export class HookInspector {
 
     if (propEntries.length === 0) return '';
 
-    const propSources = window.__REACT_RENDER_INSIGHTS__?.componentPropSources?.get(info.componentName);
+    const storage = getPrivateStorage();
+    const propSources = storage.componentPropSources.get(info.componentName);
 
     const props = propEntries.map(([key, value]) => {
       const isChanged = changedProps.has(key);
