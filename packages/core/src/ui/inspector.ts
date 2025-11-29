@@ -237,7 +237,8 @@ export class HookInspector {
       this.currentCycleIndex--;
       this.renderCycle = this.renderCycleHistory[this.currentCycleIndex];
       this.bailedOutComponents = this.bailedOutHistory[this.currentCycleIndex] || [];
-      this.renderCycleCount = this.currentCycleIndex + 1;
+      // Don't overwrite renderCycleCount - it should keep the actual total count
+      // The template uses currentCycleIndex for history navigation display
       if (this.visible) {
         this.render();
       }
@@ -249,7 +250,7 @@ export class HookInspector {
       this.currentCycleIndex++;
       this.renderCycle = this.renderCycleHistory[this.currentCycleIndex];
       this.bailedOutComponents = this.bailedOutHistory[this.currentCycleIndex] || [];
-      this.renderCycleCount = this.currentCycleIndex + 1;
+      // Don't overwrite renderCycleCount - keep actual total count
       if (this.visible) {
         this.render();
       }
@@ -261,7 +262,7 @@ export class HookInspector {
       this.currentCycleIndex = this.renderCycleHistory.length - 1;
       this.renderCycle = this.renderCycleHistory[this.currentCycleIndex];
       this.bailedOutComponents = this.bailedOutHistory[this.currentCycleIndex] || [];
-      this.renderCycleCount = this.currentCycleIndex + 1;
+      // Don't overwrite renderCycleCount - keep actual total count
       if (this.visible) {
         this.render();
       }
@@ -362,7 +363,8 @@ export class HookInspector {
       return;
     }
 
-    // Incremental update - just update the list and details
+    // Incremental update - update header, list, and details
+    this.updateHeader();
     this.updateComponentList();
     this.updateDetails();
   }
@@ -558,6 +560,65 @@ export class HookInspector {
       const detailsSection = document.getElementById('rri-component-details');
       detailsSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 10);
+  }
+
+  /**
+   * Update header (for incremental updates)
+   * Updates cycle count, navigation buttons, and bailout toggle
+   */
+  private updateHeader(): void {
+    if (!this.container || this.pickedMode) return;
+
+    const canGoPrevious = this.renderCycleHistory.length > 1 && this.currentCycleIndex > 0;
+    const canGoNext = this.renderCycleHistory.length > 1 && this.currentCycleIndex < this.renderCycleHistory.length - 1;
+    const isViewingHistory = this.renderCycleHistory.length > 1;
+
+    // Update cycle title
+    const cycleTitle = this.container.querySelector('.rri-cycle-navigation h3');
+    if (cycleTitle) {
+      const titleText = isViewingHistory
+        ? `Cycle ${this.currentCycleIndex + 1}/${this.renderCycleHistory.length}`
+        : `Render Cycle #${this.renderCycleCount}`;
+      cycleTitle.textContent = `🔄 ${titleText}`;
+    }
+
+    // Update prev button
+    const prevBtn = this.container.querySelector('[data-action="prev-cycle"]') as HTMLButtonElement;
+    if (prevBtn) {
+      prevBtn.disabled = !canGoPrevious;
+      prevBtn.classList.toggle('rri-nav-disabled', !canGoPrevious);
+    }
+
+    // Update next button
+    const nextBtn = this.container.querySelector('[data-action="next-cycle"]') as HTMLButtonElement;
+    if (nextBtn) {
+      nextBtn.disabled = !canGoNext;
+      nextBtn.classList.toggle('rri-nav-disabled', !canGoNext);
+    }
+
+    // Update "go to latest" button visibility
+    const latestBtn = this.container.querySelector('[data-action="latest-cycle"]') as HTMLButtonElement;
+    if (canGoNext && !latestBtn) {
+      // Need to add the button
+      const navContainer = this.container.querySelector('.rri-cycle-navigation');
+      if (navContainer) {
+        const btn = document.createElement('button');
+        btn.className = 'rri-nav-btn rri-nav-latest';
+        btn.title = 'Go to latest cycle';
+        btn.setAttribute('data-action', 'latest-cycle');
+        btn.textContent = '⏭️';
+        navContainer.appendChild(btn);
+      }
+    } else if (!canGoNext && latestBtn) {
+      // Need to remove the button
+      latestBtn.remove();
+    }
+
+    // Update bailout toggle count
+    const bailoutSpan = this.container.querySelector('.rri-bailout-toggle span');
+    if (bailoutSpan && this.bailedOutComponents.length > 0) {
+      bailoutSpan.textContent = `Show bailed out (${this.bailedOutComponents.length})`;
+    }
   }
 
   /**
@@ -760,7 +821,152 @@ export class HookInspector {
     });
   }
 
-  private buildDetailedDiffHtml(prevValue: any, nextValue: any): string {
+  /**
+   * Get a safe type description for a value
+   */
+  private getValueType(value: any): string {
+    if (value === null) return 'null';
+    if (value === undefined) return 'undefined';
+    if (Array.isArray(value)) {
+      if (value.length === 0) return '[]';
+      const firstType = this.getValueType(value[0]);
+      return `${firstType}[]`;
+    }
+    if (value instanceof Date) return 'Date';
+    if (typeof value === 'function') return `Function`;
+    if (typeof value === 'object') {
+      const constructor = value.constructor?.name;
+      if (constructor && constructor !== 'Object') return constructor;
+      return 'Object';
+    }
+    return typeof value;
+  }
+
+  /**
+   * Get a schema representation of an object (keys + types)
+   */
+  private getObjectSchema(obj: any, depth = 0, maxDepth = 2): string {
+    if (obj === null) return 'null';
+    if (obj === undefined) return 'undefined';
+    if (typeof obj !== 'object') return this.getValueType(obj);
+    if (Array.isArray(obj)) {
+      if (obj.length === 0) return '[]';
+      return `${this.getValueType(obj[0])}[${obj.length}]`;
+    }
+    if (obj instanceof Date) return 'Date';
+
+    if (depth >= maxDepth) return '{...}';
+
+    const keys = Object.keys(obj);
+    if (keys.length === 0) return '{}';
+
+    const entries = keys.slice(0, 6).map(key => {
+      const valueType = typeof obj[key] === 'object' && obj[key] !== null
+        ? this.getObjectSchema(obj[key], depth + 1, maxDepth)
+        : this.getValueType(obj[key]);
+      return `${key}: ${valueType}`;
+    });
+
+    if (keys.length > 6) {
+      entries.push(`... +${keys.length - 6} more`);
+    }
+
+    return `{ ${entries.join(', ')} }`;
+  }
+
+  /**
+   * Safely stringify a value, handling circular refs and non-serializable values
+   */
+  private safeStringify(value: any, seen = new WeakSet()): string {
+    if (value === null) return 'null';
+    if (value === undefined) return 'undefined';
+    if (typeof value === 'function') return `[Function: ${value.name || 'anonymous'}]`;
+    if (typeof value === 'symbol') return value.toString();
+    if (value instanceof Date) return value.toISOString();
+    if (typeof value !== 'object') return JSON.stringify(value);
+
+    // Handle circular references
+    if (seen.has(value)) return '[Circular]';
+    seen.add(value);
+
+    if (Array.isArray(value)) {
+      const items = value.slice(0, 10).map(item => this.safeStringify(item, seen));
+      if (value.length > 10) items.push(`... +${value.length - 10} more`);
+      return `[${items.join(', ')}]`;
+    }
+
+    // Handle objects
+    const entries = Object.entries(value).slice(0, 10).map(([k, v]) => {
+      return `${JSON.stringify(k)}: ${this.safeStringify(v, seen)}`;
+    });
+    if (Object.keys(value).length > 10) {
+      entries.push(`... +${Object.keys(value).length - 10} more`);
+    }
+    return `{${entries.join(', ')}}`;
+  }
+
+  /**
+   * Build an expandable tree view for inspecting complex objects
+   */
+  private buildInspectionTree(value: any, depth = 0, seen = new WeakSet()): string {
+    const indent = '  '.repeat(depth);
+
+    if (value === null) return `<span class="rri-tree-null">null</span>`;
+    if (value === undefined) return `<span class="rri-tree-undefined">undefined</span>`;
+    if (typeof value === 'function') {
+      return `<span class="rri-tree-function">[Function: ${this.escapeHtml(value.name || 'anonymous')}]</span>`;
+    }
+    if (typeof value === 'symbol') {
+      return `<span class="rri-tree-symbol">${this.escapeHtml(value.toString())}</span>`;
+    }
+    if (value instanceof Date) {
+      return `<span class="rri-tree-date">${this.escapeHtml(value.toISOString())}</span>`;
+    }
+    if (typeof value === 'string') {
+      return `<span class="rri-tree-string">"${this.escapeHtml(value)}"</span>`;
+    }
+    if (typeof value === 'number') {
+      return `<span class="rri-tree-number">${value}</span>`;
+    }
+    if (typeof value === 'boolean') {
+      return `<span class="rri-tree-boolean">${value}</span>`;
+    }
+
+    if (typeof value !== 'object') {
+      return `<span class="rri-tree-primitive">${this.escapeHtml(String(value))}</span>`;
+    }
+
+    // Handle circular references
+    if (seen.has(value)) {
+      return `<span class="rri-tree-circular">[Circular]</span>`;
+    }
+    seen.add(value);
+
+    if (Array.isArray(value)) {
+      if (value.length === 0) return `<span class="rri-tree-empty">[]</span>`;
+      if (depth >= 3) return `<span class="rri-tree-collapsed">[Array(${value.length})]</span>`;
+
+      const items = value.slice(0, 20).map((item, i) =>
+        `<div class="rri-tree-item">${indent}  <span class="rri-tree-key">${i}:</span> ${this.buildInspectionTree(item, depth + 1, seen)}</div>`
+      ).join('');
+      const more = value.length > 20 ? `<div class="rri-tree-more">${indent}  ... +${value.length - 20} more items</div>` : '';
+      return `<span class="rri-tree-bracket">[</span>\n${items}${more}${indent}<span class="rri-tree-bracket">]</span>`;
+    }
+
+    // Object
+    const keys = Object.keys(value);
+    if (keys.length === 0) return `<span class="rri-tree-empty">{}</span>`;
+    if (depth >= 3) return `<span class="rri-tree-collapsed">{...${keys.length} keys}</span>`;
+
+    const entries = keys.slice(0, 20).map(key => {
+      const escapedKey = this.escapeHtml(key);
+      return `<div class="rri-tree-item">${indent}  <span class="rri-tree-key">${escapedKey}:</span> ${this.buildInspectionTree(value[key], depth + 1, seen)}</div>`;
+    }).join('');
+    const more = keys.length > 20 ? `<div class="rri-tree-more">${indent}  ... +${keys.length - 20} more keys</div>` : '';
+    return `<span class="rri-tree-bracket">{</span>\n${entries}${more}${indent}<span class="rri-tree-bracket">}</span>`;
+  }
+
+  private buildDetailedDiffHtml(prevValue: any, nextValue: any, hookIndex?: number): string {
     try {
       const prevStr = JSON.stringify(prevValue, null, 2);
       const nextStr = JSON.stringify(nextValue, null, 2);
@@ -768,7 +974,39 @@ export class HookInspector {
 
       return renderDiffDetail({ isSmall, prevStr, nextStr });
     } catch {
-      return '<div class="rri-diff-error">Unable to display diff</div>';
+      // JSON.stringify failed - show schema fallback with inspect option
+      const prevSchema = this.getObjectSchema(prevValue);
+      const nextSchema = this.getObjectSchema(nextValue);
+
+      const inspectAttr = hookIndex !== undefined ? `data-hook-index="${hookIndex}"` : '';
+
+      return `
+        <div class="rri-diff-fallback">
+          <div class="rri-schema-diff">
+            <div class="rri-schema-row">
+              <span class="rri-schema-label">Before:</span>
+              <code class="rri-schema-value">${this.escapeHtml(prevSchema)}</code>
+            </div>
+            <div class="rri-schema-row">
+              <span class="rri-schema-label">After:</span>
+              <code class="rri-schema-value">${this.escapeHtml(nextSchema)}</code>
+            </div>
+          </div>
+          <details class="rri-inspect-details">
+            <summary class="rri-inspect-btn" ${inspectAttr}>🔍 Inspect values</summary>
+            <div class="rri-inspection-panel">
+              <div class="rri-inspection-section">
+                <div class="rri-inspection-label">Before:</div>
+                <div class="rri-inspection-tree">${this.buildInspectionTree(prevValue)}</div>
+              </div>
+              <div class="rri-inspection-section">
+                <div class="rri-inspection-label">After:</div>
+                <div class="rri-inspection-tree">${this.buildInspectionTree(nextValue)}</div>
+              </div>
+            </div>
+          </details>
+        </div>
+      `;
     }
   }
 

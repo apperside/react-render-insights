@@ -1407,3 +1407,157 @@
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
+
+/* Schema Fallback Diff Styles */
+.rri-diff-fallback {
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-radius: 6px;
+  padding: 10px;
+  margin-top: 6px;
+}
+
+.rri-schema-diff {
+  font-family: 'Monaco', 'Menlo', monospace;
+  font-size: 11px;
+}
+
+.rri-schema-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.rri-schema-row:last-child {
+  margin-bottom: 0;
+}
+
+.rri-schema-label {
+  color: #92400e;
+  font-weight: 500;
+  min-width: 50px;
+}
+
+.rri-schema-value {
+  color: #78350f;
+  background: rgba(255, 255, 255, 0.5);
+  padding: 2px 6px;
+  border-radius: 4px;
+  word-break: break-all;
+}
+
+/* Inspect Details (Expandable) */
+.rri-inspect-details {
+  margin-top: 10px;
+  border-top: 1px dashed #fcd34d;
+  padding-top: 8px;
+}
+
+.rri-inspect-btn {
+  cursor: pointer;
+  color: #b45309;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 0;
+  user-select: none;
+}
+
+.rri-inspect-btn:hover {
+  color: #92400e;
+}
+
+.rri-inspection-panel {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rri-inspection-section {
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  padding: 8px;
+}
+
+.rri-inspection-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #6b7280;
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.rri-inspection-tree {
+  font-family: 'Monaco', 'Menlo', monospace;
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+/* Tree Value Type Colors */
+.rri-tree-null,
+.rri-tree-undefined {
+  color: #6b7280;
+  font-style: italic;
+}
+
+.rri-tree-function {
+  color: #7c3aed;
+}
+
+.rri-tree-symbol {
+  color: #be185d;
+}
+
+.rri-tree-date {
+  color: #0369a1;
+}
+
+.rri-tree-string {
+  color: #059669;
+}
+
+.rri-tree-number {
+  color: #d97706;
+}
+
+.rri-tree-boolean {
+  color: #dc2626;
+}
+
+.rri-tree-circular {
+  color: #ef4444;
+  font-weight: 600;
+}
+
+.rri-tree-empty {
+  color: #9ca3af;
+}
+
+.rri-tree-collapsed {
+  color: #6b7280;
+  font-style: italic;
+}
+
+.rri-tree-key {
+  color: #1e40af;
+}
+
+.rri-tree-bracket {
+  color: #4b5563;
+}
+
+.rri-tree-item {
+  padding-left: 12px;
+}
+
+.rri-tree-more {
+  color: #9ca3af;
+  font-style: italic;
+  padding-left: 12px;
+}
