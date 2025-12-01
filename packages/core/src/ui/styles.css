@@ -1327,6 +1327,36 @@
   border: 1px solid #e2e8f0;
   border-radius: 8px;
   background: #fafbfc;
+  position: relative;
+}
+
+/* Scroll indicators - subtle shadows to show more content above/below */
+.rri-virtual-scroll.rri-scroll-has-more-above::before {
+  content: '';
+  position: sticky;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 20px;
+  margin-bottom: -20px;
+  background: linear-gradient(to bottom, rgba(99, 102, 241, 0.15) 0%, transparent 100%);
+  pointer-events: none;
+  z-index: 1;
+  display: block;
+}
+
+.rri-virtual-scroll.rri-scroll-has-more-below::after {
+  content: '';
+  position: sticky;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 20px;
+  margin-top: -20px;
+  background: linear-gradient(to top, rgba(99, 102, 241, 0.15) 0%, transparent 100%);
+  pointer-events: none;
+  z-index: 1;
+  display: block;
 }
 
 .rri-virtual-content {

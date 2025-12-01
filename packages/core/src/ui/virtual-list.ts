@@ -42,7 +42,7 @@ export class VirtualList<T> {
 
   constructor(private readonly config: VirtualListConfig<T>) {
     this.itemHeight = config.itemHeight;
-    this.bufferSize = config.bufferSize ?? 5;
+    this.bufferSize = config.bufferSize ?? 8; // Larger buffer for smoother scrolling
     this.renderItem = config.renderItem;
     this.headerHtml = config.headerHtml ?? '';
     this.init();
@@ -94,6 +94,8 @@ export class VirtualList<T> {
     this.items = items;
     this.lastRenderedRange = null; // Force re-render
     this.render();
+    // Update indicators after render
+    requestAnimationFrame(() => this.updateScrollIndicators());
   }
 
   /**
@@ -113,6 +115,7 @@ export class VirtualList<T> {
 
   /**
    * Calculate which items should be visible based on scroll position
+   * Uses fixed symmetric buffer for stable, predictable rendering
    */
   private getVisibleRange(): { start: number; end: number } {
     if (this.items.length === 0) {
@@ -120,23 +123,11 @@ export class VirtualList<T> {
     }
 
     const visibleCount = Math.ceil(this.containerHeight / this.itemHeight);
-    const totalBuffer = this.bufferSize * 2;
-    const totalItemsToRender = visibleCount + totalBuffer;
-
-    // Calculate the first visible item index (without buffer)
     const firstVisibleIndex = Math.floor(this.scrollTop / this.itemHeight);
 
-    // Calculate start with buffer above
-    let start = Math.max(0, firstVisibleIndex - this.bufferSize);
-
-    // Calculate end based on start
-    let end = Math.min(this.items.length, start + totalItemsToRender);
-
-    // If at the end, recalculate start from end to ensure stable range
-    // This prevents the range from oscillating when clamped at the end
-    if (end === this.items.length) {
-      start = Math.max(0, end - totalItemsToRender);
-    }
+    // Simple symmetric buffer
+    const start = Math.max(0, firstVisibleIndex - this.bufferSize);
+    const end = Math.min(this.items.length, firstVisibleIndex + visibleCount + this.bufferSize);
 
     return { start, end };
   }
@@ -192,9 +183,26 @@ export class VirtualList<T> {
 
     this.rafId = requestAnimationFrame(() => {
       this.scrollTop = this.scrollContainer?.scrollTop ?? 0;
+      this.updateScrollIndicators();
       this.render();
       this.rafId = null;
     });
+  };
+
+  /**
+   * Update visual indicators for scroll position (at top/bottom boundaries)
+   */
+  private updateScrollIndicators(): void {
+    if (!this.scrollContainer) return;
+
+    const maxScroll = this.scrollContainer.scrollHeight - this.scrollContainer.clientHeight;
+    const atTop = this.scrollTop <= 0;
+    const atBottom = this.scrollTop >= maxScroll - 1;
+
+    this.scrollContainer.classList.toggle('rri-scroll-at-top', atTop);
+    this.scrollContainer.classList.toggle('rri-scroll-at-bottom', atBottom);
+    this.scrollContainer.classList.toggle('rri-scroll-has-more-above', !atTop);
+    this.scrollContainer.classList.toggle('rri-scroll-has-more-below', !atBottom);
   };
 
   /**
