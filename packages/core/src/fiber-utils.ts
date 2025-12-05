@@ -11,6 +11,54 @@ import { InvalidFiberError } from './errors';
 import { logger } from './utils/logger';
 
 /**
+ * Collect all fibers in the tree into an array for chunked processing
+ * Uses iterative approach with explicit stack to avoid deep recursion
+ *
+ * This is used for async/chunked processing where we need to yield
+ * control to the main thread periodically while traversing large trees.
+ *
+ * @param root - Root fiber to start collection from
+ * @returns Array of all fibers in depth-first order
+ *
+ * @example
+ * ```typescript
+ * const fibers = collectFibers(rootFiber);
+ * for (let i = 0; i < fibers.length; i += CHUNK_SIZE) {
+ *   const chunk = fibers.slice(i, i + CHUNK_SIZE);
+ *   // process chunk
+ *   await yieldToMain();
+ * }
+ * ```
+ */
+export function collectFibers(root: Fiber | null): Fiber[] {
+  if (!root) return [];
+
+  const fibers: Fiber[] = [];
+  const stack: Fiber[] = [root];
+
+  while (stack.length > 0) {
+    const fiber = stack.pop()!;
+    fibers.push(fiber);
+
+    // Collect children into temporary array
+    let child = fiber.child;
+    const children: Fiber[] = [];
+    while (child) {
+      children.push(child);
+      child = child.sibling;
+    }
+
+    // Push in reverse order to maintain correct depth-first traversal order
+    // (first child should be processed first, so it needs to be on top of stack)
+    for (let i = children.length - 1; i >= 0; i--) {
+      stack.push(children[i]);
+    }
+  }
+
+  return fibers;
+}
+
+/**
  * Traverse the fiber tree depth-first
  * Visits parent nodes before their children
  *

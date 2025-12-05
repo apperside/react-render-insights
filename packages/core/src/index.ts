@@ -9,10 +9,11 @@ import { DebugToolbar } from './ui/toolbar';
 import { ComponentOverlay } from './ui/overlay';
 import { HookInspector } from './ui/inspector';
 import { DOMPicker } from './ui/picker';
-import { traverseFiberTree, getDOMNode } from './fiber-utils';
+import { collectFibers, getDOMNode } from './fiber-utils';
 import { registerHookName } from './hook-tracker';
 import { logger } from './utils/logger';
 import { isValidConfig } from './utils/type-guards';
+import { yieldToMain } from './utils/scheduler';
 import { ConfigurationError } from './errors';
 import { INSIGHTS_SYMBOL, getPrivateStorage, clearPrivateStorage } from './private-storage';
 import type { ReactDebugOptions, FiberRoot, Fiber, ComponentRenderInfo } from './types';
@@ -94,6 +95,7 @@ class ReactRenderInsights {
   private renderCycleCount = 0;
   private pendingUIUpdate: number | null = null;
   private currentFiberRoot?: FiberRoot;
+  private commitGeneration = 0;
 
   constructor(options: ReactDebugOptions = {}) {
     try {
@@ -170,6 +172,11 @@ class ReactRenderInsights {
         this.toolbar = new DebugToolbar({
           onToggleHighlight: (enabled) => {
             this.highlightEnabled = enabled;
+            // Immediately clear existing highlights when disabled
+            // This provides instant visual feedback even during heavy rendering
+            if (!enabled) {
+              this.overlay?.clear();
+            }
             logger.info(`Highlights ${enabled ? 'enabled' : 'disabled'}`);
           },
           onTogglePicker: (enabled) => {
@@ -301,16 +308,31 @@ class ReactRenderInsights {
 
   /**
    * Handle a React commit phase
-   * Processes all fiber nodes and tracks renders
+   * Starts async processing that yields to the main thread periodically
+   * to keep the UI responsive during heavy rendering
    */
   private handleCommit(root: FiberRoot): void {
-    try {
-      // Skip processing if tracking is paused
-      if (this.isTrackingPaused) {
-        logger.debug('Tracking paused, skipping render cycle');
-        return;
-      }
+    // Skip processing if tracking is paused - this check is synchronous and immediate
+    if (this.isTrackingPaused) {
+      logger.debug('Tracking paused, skipping render cycle');
+      return;
+    }
 
+    // Increment generation - any in-flight processing with old generation should abort
+    const generation = ++this.commitGeneration;
+
+    // Start async processing (does not block the main thread)
+    this.processCommitAsync(root, generation);
+  }
+
+  /**
+   * Process a commit asynchronously with chunked fiber traversal
+   * Yields to the main thread between chunks to allow UI events to be processed
+   */
+  private async processCommitAsync(root: FiberRoot, generation: number): Promise<void> {
+    const CHUNK_SIZE = 50;
+
+    try {
       const current = root.current;
 
       // Store the current fiber root for the picker to use
@@ -330,36 +352,62 @@ class ReactRenderInsights {
       const seenDOMNodes = new Set<HTMLElement>();
       const seenBailedOutDOMNodes = new Set<HTMLElement>();
 
-      traverseFiberTree(current, (fiber) => {
-        try {
-          const componentInfo = this.renderTracker?.trackRender(fiber);
-          if (componentInfo) {
-            if (componentInfo.didWork) {
-              // Component actually rendered
-              const domNode = getDOMNode(fiber);
-              if (domNode && !seenDOMNodes.has(domNode)) {
-                seenDOMNodes.add(domNode);
-                this.currentRenderCycle.push(componentInfo);
-              } else if (!domNode) {
-                // No DOM node - include anyway (might be a wrapper component)
-                this.currentRenderCycle.push(componentInfo);
-              }
-            } else {
-              // Component bailed out - track separately
-              const domNode = getDOMNode(fiber);
-              if (domNode && !seenBailedOutDOMNodes.has(domNode)) {
-                seenBailedOutDOMNodes.add(domNode);
-                this.bailedOutComponents.push({ ...componentInfo, isBailedOut: true });
-              } else if (!domNode) {
-                this.bailedOutComponents.push({ ...componentInfo, isBailedOut: true });
+      // Collect all fibers first (iterative, non-blocking)
+      const fibers = collectFibers(current);
+
+      // Process fibers in chunks, yielding between chunks
+      for (let i = 0; i < fibers.length; i += CHUNK_SIZE) {
+        // Check if a newer commit arrived - abort this stale processing
+        // Note: We do NOT abort on pause - we complete the current cycle for data consistency
+        if (this.commitGeneration !== generation) {
+          logger.debug('Processing aborted: new commit arrived');
+          return;
+        }
+
+        // Process this chunk synchronously
+        const chunkEnd = Math.min(i + CHUNK_SIZE, fibers.length);
+        for (let j = i; j < chunkEnd; j++) {
+          const fiber = fibers[j];
+          try {
+            const componentInfo = this.renderTracker?.trackRender(fiber);
+            if (componentInfo) {
+              if (componentInfo.didWork) {
+                // Component actually rendered
+                const domNode = getDOMNode(fiber);
+                if (domNode && !seenDOMNodes.has(domNode)) {
+                  seenDOMNodes.add(domNode);
+                  this.currentRenderCycle.push(componentInfo);
+                } else if (!domNode) {
+                  // No DOM node - include anyway (might be a wrapper component)
+                  this.currentRenderCycle.push(componentInfo);
+                }
+              } else {
+                // Component bailed out - track separately
+                const domNode = getDOMNode(fiber);
+                if (domNode && !seenBailedOutDOMNodes.has(domNode)) {
+                  seenBailedOutDOMNodes.add(domNode);
+                  this.bailedOutComponents.push({ ...componentInfo, isBailedOut: true });
+                } else if (!domNode) {
+                  this.bailedOutComponents.push({ ...componentInfo, isBailedOut: true });
+                }
               }
             }
+          } catch (error) {
+            logger.error('Error tracking render', error);
           }
-        } catch (error) {
-          logger.error('Error tracking render', error);
         }
-        return true;
-      });
+
+        // Yield to main thread after each chunk (except the last one)
+        // This allows pause/highlight toggle clicks to be processed
+        if (chunkEnd < fibers.length) {
+          await yieldToMain();
+        }
+      }
+
+      // Check if stale before UI update
+      if (this.commitGeneration !== generation) {
+        return;
+      }
 
       // After traversing, batch UI updates using requestAnimationFrame
       // This prevents UI slowdown when many components render rapidly
