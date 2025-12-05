@@ -1,4 +1,4 @@
-import type { ComponentRenderInfo } from '../types';
+import type { ComponentRenderInfo, Fiber } from '../types';
 import { extractHooks, extractContextValues } from '../hook-tracker';
 import { getPrivateStorage } from '../private-storage';
 import { DebugToolbar } from './toolbar';
@@ -15,6 +15,8 @@ import {
   renderContext,
   renderDiff,
   renderDiffDetail,
+  renderTreeView,
+  renderTreeNode,
   formatValue,
   formatShortValue,
   type InspectorMainData,
@@ -24,7 +26,19 @@ import {
   type HooksData,
   type HookItemData,
   type ContextData,
+  type TreeViewData,
+  type TreeNodeData,
 } from './template-engine';
+import {
+  buildRenderTree,
+  flattenTree,
+  countTreeNodes,
+  toggleNodeExpansion,
+  expandAll,
+  collapseAll,
+  findNodeByFiber,
+  type TreeNode,
+} from './tree-builder';
 
 /** Height of each component item in pixels (used for virtual scroll calculations) */
 const COMPONENT_ITEM_HEIGHT = 52;
@@ -53,6 +67,12 @@ export class HookInspector {
   private listContainerEl: HTMLElement | null = null;
   private detailsContainerEl: HTMLElement | null = null;
   private lastPickedMode: boolean | null = null;
+
+  // View mode: 'list' or 'tree'
+  private viewMode: 'list' | 'tree' = 'tree'; // Default to tree view
+  private lastViewMode: 'list' | 'tree' | null = null; // Track view mode changes
+  private treeRoots: TreeNode[] = [];
+  private fiberIndexMap: Map<number, Fiber> = new Map(); // Map index to fiber for tree node actions
 
   public setToolbar(toolbar: DebugToolbar): void {
     this.toolbar = toolbar;
@@ -274,6 +294,66 @@ export class HookInspector {
     this.render();
   }
 
+  private switchViewMode(mode: 'list' | 'tree'): void {
+    if (this.viewMode === mode) return;
+    this.viewMode = mode;
+    this.render();
+  }
+
+  private selectTreeNode(fiberIndex: number): void {
+    const fiber = this.fiberIndexMap.get(fiberIndex);
+    if (!fiber) return;
+
+    // Find component info for this fiber
+    const displayComponents = this.getDisplayComponents();
+    const info = displayComponents.find(c => c.fiber === fiber);
+    if (info) {
+      this.currentInfo = info;
+      this.render();
+      setTimeout(() => {
+        const detailsSection = document.getElementById('rri-component-details');
+        detailsSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 10);
+    }
+  }
+
+  private toggleTreeNode(fiberIndex: number): void {
+    const fiber = this.fiberIndexMap.get(fiberIndex);
+    if (!fiber) return;
+
+    toggleNodeExpansion(this.treeRoots, fiber);
+    this.renderTreeViewOnly();
+  }
+
+  private expandAllTreeNodes(): void {
+    expandAll(this.treeRoots);
+    this.renderTreeViewOnly();
+  }
+
+  private collapseAllTreeNodes(): void {
+    collapseAll(this.treeRoots);
+    this.renderTreeViewOnly();
+  }
+
+  /**
+   * Re-render only the tree view content (for expand/collapse without full rebuild)
+   */
+  private renderTreeViewOnly(): void {
+    if (!this.container || this.viewMode !== 'tree') return;
+
+    const treeScroll = this.container.querySelector('.rri-tree-scroll');
+    if (!treeScroll) return;
+
+    const displayComponents = this.getDisplayComponents();
+    const selectedInfo = this.currentInfo || (displayComponents.length > 0 ? displayComponents[0] : null);
+
+    // Flatten tree respecting expansion state
+    const flatNodes = flattenTree(this.treeRoots);
+    const treeNodesHtml = this.renderTreeNodes(flatNodes, selectedInfo);
+
+    treeScroll.innerHTML = treeNodesHtml;
+  }
+
   private attachEventListeners(): void {
     if (!this.container) return;
 
@@ -311,6 +391,29 @@ export class HookInspector {
       case 'toggle-bailout':
         this.toggleBailedOut();
         break;
+      case 'switch-view-list':
+        this.switchViewMode('list');
+        break;
+      case 'switch-view-tree':
+        this.switchViewMode('tree');
+        break;
+      case 'select-tree-node': {
+        const fiberIdx = parseInt(actionElement.getAttribute('data-fiber-index') || '-1', 10);
+        this.selectTreeNode(fiberIdx);
+        break;
+      }
+      case 'toggle-tree-node': {
+        e.stopPropagation();
+        const fiberIdx = parseInt(actionElement.getAttribute('data-fiber-index') || '-1', 10);
+        this.toggleTreeNode(fiberIdx);
+        break;
+      }
+      case 'expand-all':
+        this.expandAllTreeNodes();
+        break;
+      case 'collapse-all':
+        this.collapseAllTreeNodes();
+        break;
       case 'select-component': {
         const index = parseInt(actionElement.getAttribute('data-index') || '0', 10);
         this.currentInfo = this.renderCycle[index] || null;
@@ -335,19 +438,39 @@ export class HookInspector {
 
   private handleMouseEnter = (e: Event): void => {
     const target = e.target as HTMLElement;
-    const componentItem = target.closest('.rri-component-item');
-    if (!componentItem) return;
 
-    const index = parseInt(componentItem.getAttribute('data-index') || '-1', 10);
-    if (index >= 0 && this.overlay) {
-      this.overlay.hoverHighlight(this.renderCycle[index]);
+    // Handle list view items
+    const componentItem = target.closest('.rri-component-item');
+    if (componentItem) {
+      const index = parseInt(componentItem.getAttribute('data-index') || '-1', 10);
+      if (index >= 0 && this.overlay) {
+        this.overlay.hoverHighlight(this.renderCycle[index]);
+      }
+      return;
+    }
+
+    // Handle tree view nodes
+    const treeNode = target.closest('.rri-tree-node');
+    if (treeNode) {
+      const fiberIndex = parseInt(treeNode.getAttribute('data-fiber-index') || '-1', 10);
+      if (fiberIndex >= 0 && this.overlay) {
+        const fiber = this.fiberIndexMap.get(fiberIndex);
+        if (fiber) {
+          const displayComponents = this.getDisplayComponents();
+          const info = displayComponents.find(c => c.fiber === fiber);
+          if (info) {
+            this.overlay.hoverHighlight(info);
+          }
+        }
+      }
     }
   };
 
   private handleMouseLeave = (e: Event): void => {
     const target = e.target as HTMLElement;
     const componentItem = target.closest('.rri-component-item');
-    if (!componentItem) return;
+    const treeNode = target.closest('.rri-tree-node');
+    if (!componentItem && !treeNode) return;
 
     this.overlay?.removeHoverHighlight();
   };
@@ -373,12 +496,16 @@ export class HookInspector {
    * Check if we need to do a full re-render (e.g., mode change, empty state change)
    */
   private needsFullRender(): boolean {
-    // First render or mode changed
+    // First render or picked mode changed
     if (this.lastPickedMode === null || this.pickedMode !== this.lastPickedMode) {
       return true;
     }
+    // View mode changed (list <-> tree)
+    if (this.lastViewMode === null || this.viewMode !== this.lastViewMode) {
+      return true;
+    }
     // Structure doesn't exist yet
-    if (!this.listContainerEl && !this.pickedMode) {
+    if (!this.listContainerEl && !this.pickedMode && this.viewMode === 'list') {
       return true;
     }
     // Went from having items to empty or vice versa
@@ -401,6 +528,7 @@ export class HookInspector {
 
     // Track mode for next render
     this.lastPickedMode = this.pickedMode;
+    this.lastViewMode = this.viewMode;
 
     // In picked mode, show the picked component
     if (this.pickedMode && this.pickedComponentInfo) {
@@ -420,6 +548,7 @@ export class HookInspector {
         pickedMode: true,
         showBailedOut: this.showBailedOut,
         bailedOutCount: 0,
+        viewMode: this.viewMode,
       };
 
       this.container.innerHTML = renderInspectorMain(data);
@@ -442,7 +571,15 @@ export class HookInspector {
     const hooks = selectedInfo ? extractHooks(selectedInfo.fiber) : [];
     const componentDetailsHtml = selectedInfo ? this.buildComponentDetailsHtml(selectedInfo, hooks) : '';
 
-    // Render structure with placeholder for virtual list
+    // Build component list HTML based on view mode
+    let componentListHtml: string;
+    if (this.viewMode === 'tree') {
+      componentListHtml = this.buildTreeViewHtml(displayComponents, selectedInfo);
+    } else {
+      componentListHtml = `<div class="rri-virtual-list-container" data-component-count="${displayComponents.length}"></div>`;
+    }
+
+    // Render structure
     const data: InspectorMainData = {
       canGoPrevious,
       canGoNext,
@@ -451,11 +588,12 @@ export class HookInspector {
       historyLength: this.renderCycleHistory.length,
       renderCycleCount: this.renderCycleCount,
       selectedInfo: !!selectedInfo,
-      componentListHtml: `<div class="rri-virtual-list-container" data-component-count="${displayComponents.length}"></div>`,
+      componentListHtml,
       componentDetailsHtml,
       pickedMode: false,
       showBailedOut: this.showBailedOut,
       bailedOutCount: this.bailedOutComponents.length,
+      viewMode: this.viewMode,
     };
 
     this.container.innerHTML = renderInspectorMain(data);
@@ -464,8 +602,10 @@ export class HookInspector {
     this.listContainerEl = this.container.querySelector('.rri-virtual-list-container');
     this.detailsContainerEl = this.container.querySelector('.rri-details-container');
 
-    // Initialize virtual list
-    this.initVirtualList();
+    // Initialize virtual list only in list mode
+    if (this.viewMode === 'list' && this.listContainerEl) {
+      this.initVirtualList();
+    }
   }
 
   /**
@@ -505,6 +645,186 @@ export class HookInspector {
     });
 
     this.componentList.setItems(displayComponents);
+  }
+
+  /**
+   * Build tree view HTML for the component hierarchy
+   */
+  private buildTreeViewHtml(
+    components: ComponentRenderInfo[],
+    selectedInfo: ComponentRenderInfo | null
+  ): string {
+    // Build tree structure
+    this.treeRoots = buildRenderTree(components);
+    const nodeCount = countTreeNodes(this.treeRoots);
+
+    // Build fiber index map for event handling
+    this.fiberIndexMap.clear();
+    let fiberIndex = 0;
+    const assignFiberIndices = (nodes: TreeNode[]): void => {
+      for (const node of nodes) {
+        this.fiberIndexMap.set(fiberIndex++, node.info.fiber);
+        assignFiberIndices(node.children);
+      }
+    };
+    assignFiberIndices(this.treeRoots);
+
+    // Flatten tree respecting expansion state
+    const flatNodes = flattenTree(this.treeRoots);
+
+    // Track parent path for guide rendering
+    const treeNodesHtml = this.renderTreeNodes(flatNodes, selectedInfo);
+
+    const data: TreeViewData = {
+      nodeCount,
+      treeNodesHtml,
+    };
+
+    return renderTreeView(data);
+  }
+
+  /**
+   * Render flattened tree nodes to HTML
+   */
+  private renderTreeNodes(
+    flatNodes: TreeNode[],
+    selectedInfo: ComponentRenderInfo | null
+  ): string {
+    // Track ancestry for guide lines
+    const activeParents: boolean[] = [];
+
+    return flatNodes.map((node) => {
+      const fiberIndex = this.getFiberIndex(node.info.fiber);
+
+      // Calculate guides (vertical lines showing ancestry)
+      const guides: string[] = [];
+      for (let i = 0; i < node.depth; i++) {
+        if (i < activeParents.length && activeParents[i]) {
+          guides.push('');
+        } else {
+          guides.push('rri-tree-guide-empty');
+        }
+      }
+
+      // Update active parents for next nodes
+      // If this node has siblings after it, keep the line active
+      const parentNode = this.findParentInTree(this.treeRoots, node.info.fiber);
+      if (parentNode) {
+        const siblingIndex = parentNode.children.indexOf(node);
+        const isLastSibling = siblingIndex === parentNode.children.length - 1;
+        while (activeParents.length <= node.depth) {
+          activeParents.push(false);
+        }
+        activeParents[node.depth - 1] = !isLastSibling;
+      }
+
+      // Build change badges
+      const changeBadges: Array<{ class: string; label: string }> = [];
+      const changeTypes = new Set(node.info.changes.map(c => c.type));
+      if (changeTypes.has('hook')) {
+        changeBadges.push({ class: 'rri-tree-badge-hook', label: 'HOOK' });
+      }
+      if (changeTypes.has('props')) {
+        changeBadges.push({ class: 'rri-tree-badge-props', label: 'PROPS' });
+      }
+      if (changeTypes.has('parent') || (node.info.didWork === false && node.info.changes.length === 0)) {
+        changeBadges.push({ class: 'rri-tree-badge-parent', label: 'PARENT' });
+      }
+
+      // Count total descendants (not just direct children)
+      const childCount = this.countDescendants(node);
+
+      // Get change summary
+      const changeSummary = node.info.isBailedOut
+        ? 'Skipped (memoized)'
+        : this.getShortChangeDescription(node.info);
+
+      const data: TreeNodeData = {
+        fiberIndex,
+        componentName: node.info.componentName.split(' (')[0], // Strip parent context
+        isSelected: selectedInfo === node.info,
+        isExpanded: node.isExpanded,
+        isRenderRoot: node.isRenderRoot,
+        isBailedOut: node.info.isBailedOut === true,
+        hasChildren: node.children.length > 0,
+        childCount,
+        guides,
+        changeBadges,
+        changeCount: node.info.changes.length,
+        changeSummary,
+      };
+
+      return renderTreeNode(data);
+    }).join('');
+  }
+
+  /**
+   * Get fiber index from map
+   */
+  private getFiberIndex(fiber: Fiber): number {
+    for (const [idx, f] of this.fiberIndexMap.entries()) {
+      if (f === fiber) return idx;
+    }
+    return -1;
+  }
+
+  /**
+   * Find parent node in tree
+   */
+  private findParentInTree(roots: TreeNode[], targetFiber: Fiber): TreeNode | null {
+    for (const root of roots) {
+      // Check if target is a direct child of this root
+      for (const child of root.children) {
+        if (child.info.fiber === targetFiber) {
+          return root;
+        }
+      }
+      // Recursively search in children
+      for (const child of root.children) {
+        const found = this.findParentInTree([child], targetFiber);
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Count all descendants of a node
+   */
+  private countDescendants(node: TreeNode): number {
+    let count = node.children.length;
+    for (const child of node.children) {
+      count += this.countDescendants(child);
+    }
+    return count;
+  }
+
+  /**
+   * Get short change description for tree view
+   */
+  private getShortChangeDescription(info: ComponentRenderInfo): string {
+    if (info.changes.length === 0) {
+      return info.didWork === false ? 'Parent re-rendered' : '';
+    }
+
+    const parts: string[] = [];
+    for (const change of info.changes) {
+      if (change.type === 'hook' && change.hookName) {
+        parts.push(change.hookName);
+      } else if (change.type === 'props' && change.propName) {
+        parts.push(change.propName);
+      }
+    }
+
+    if (parts.length === 0) {
+      return `${info.changes.length} change${info.changes.length > 1 ? 's' : ''}`;
+    }
+
+    if (parts.length <= 2) {
+      return parts.join(', ');
+    }
+
+    return `${parts.slice(0, 2).join(', ')} +${parts.length - 2}`;
   }
 
   /**

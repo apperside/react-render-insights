@@ -1591,3 +1591,303 @@
   font-style: italic;
   padding-left: 12px;
 }
+
+/* ============================================
+   Tree View Styles - Render Hierarchy
+   ============================================ */
+
+/* View Toggle Buttons */
+.rri-view-toggle {
+  display: flex;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  padding: 3px;
+  border-radius: 6px;
+  margin-right: 8px;
+}
+
+.rri-view-btn {
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.7);
+  padding: 4px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 500;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.rri-view-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: white;
+}
+
+.rri-view-btn.active {
+  background: rgba(255, 255, 255, 0.25);
+  color: white;
+}
+
+/* Tree Container */
+.rri-tree-container {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.rri-tree-scroll {
+  height: 300px;
+  overflow-y: auto;
+  overflow-x: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fafbfc;
+  position: relative;
+  padding: 8px 0;
+}
+
+.rri-tree-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.rri-tree-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.rri-tree-action-btn {
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #64748b;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 500;
+  transition: all 0.2s;
+}
+
+.rri-tree-action-btn:hover {
+  background: #e2e8f0;
+  color: #475569;
+}
+
+/* Tree Node */
+.rri-tree-node {
+  display: flex;
+  align-items: flex-start;
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: background 0.15s;
+  border-left: 3px solid transparent;
+  min-width: fit-content;
+}
+
+.rri-tree-node:hover {
+  background: #f0f4f8;
+}
+
+.rri-tree-node.rri-tree-selected {
+  background: #eef2ff;
+  border-left-color: #667eea;
+}
+
+.rri-tree-node.rri-tree-render-root {
+  background: linear-gradient(90deg, rgba(239, 68, 68, 0.08) 0%, transparent 100%);
+}
+
+.rri-tree-node.rri-tree-render-root.rri-tree-selected {
+  background: linear-gradient(90deg, rgba(239, 68, 68, 0.12) 0%, #eef2ff 50%);
+}
+
+/* Tree Indent & Lines */
+.rri-tree-indent {
+  display: flex;
+  align-items: stretch;
+  flex-shrink: 0;
+}
+
+.rri-tree-guide {
+  width: 20px;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.rri-tree-guide::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #cbd5e0;
+}
+
+.rri-tree-guide.rri-tree-guide-last::before {
+  bottom: 50%;
+}
+
+.rri-tree-guide::after {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  width: 10px;
+  height: 1px;
+  background: #cbd5e0;
+}
+
+.rri-tree-guide.rri-tree-guide-empty::before,
+.rri-tree-guide.rri-tree-guide-empty::after {
+  display: none;
+}
+
+/* Expand/Collapse Toggle */
+.rri-tree-toggle {
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 10px;
+  color: #64748b;
+  flex-shrink: 0;
+  margin-right: 6px;
+  transition: all 0.15s;
+}
+
+.rri-tree-toggle:hover {
+  background: #e2e8f0;
+  border-color: #cbd5e0;
+}
+
+.rri-tree-toggle-placeholder {
+  width: 18px;
+  height: 18px;
+  margin-right: 6px;
+  flex-shrink: 0;
+}
+
+/* Tree Node Content */
+.rri-tree-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rri-tree-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.rri-tree-name {
+  font-weight: 600;
+  font-size: 12px;
+  color: #2d3748;
+  white-space: nowrap;
+}
+
+.rri-tree-badges {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.rri-tree-badge {
+  font-size: 9px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.rri-tree-badge-root {
+  background: #ef4444;
+  color: white;
+}
+
+.rri-tree-badge-hook {
+  background: #f87171;
+  color: white;
+}
+
+.rri-tree-badge-props {
+  background: #3182ce;
+  color: white;
+}
+
+.rri-tree-badge-parent {
+  background: #718096;
+  color: white;
+}
+
+.rri-tree-badge-bailout {
+  background: #a0aec0;
+  color: white;
+}
+
+.rri-tree-badge-count {
+  background: #38a169;
+  color: white;
+  min-width: 14px;
+  text-align: center;
+}
+
+.rri-tree-change-summary {
+  font-size: 10px;
+  color: #718096;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Tree Node Children Count */
+.rri-tree-children-count {
+  font-size: 9px;
+  color: #a0aec0;
+  margin-left: 4px;
+}
+
+/* Responsive Tree */
+@media screen and (max-width: 768px) {
+  .rri-tree-scroll {
+    height: 250px;
+  }
+
+  .rri-tree-node {
+    padding: 5px 10px;
+  }
+
+  .rri-tree-name {
+    font-size: 11px;
+  }
+
+  .rri-tree-badge {
+    font-size: 8px;
+    padding: 1px 4px;
+  }
+
+  .rri-tree-change-summary {
+    font-size: 9px;
+  }
+
+  .rri-view-btn {
+    padding: 3px 8px;
+    font-size: 10px;
+  }
+}

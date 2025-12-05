@@ -17,6 +17,8 @@ import hookItemTemplate from './templates/inspector/hook-item.eta';
 import contextTemplate from './templates/inspector/context.eta';
 import diffTemplate from './templates/inspector/diff.eta';
 import diffDetailTemplate from './templates/inspector/diff-detail.eta';
+import treeViewTemplate from './templates/inspector/tree-view.eta';
+import treeNodeTemplate from './templates/inspector/tree-node.eta';
 
 // Initialize Eta
 const eta = new Eta({
@@ -38,6 +40,8 @@ const templates: Record<string, string> = {
   'inspector/context': contextTemplate,
   'inspector/diff': diffTemplate,
   'inspector/diff-detail': diffDetailTemplate,
+  'inspector/tree-view': treeViewTemplate,
+  'inspector/tree-node': treeNodeTemplate,
 };
 
 /**
@@ -98,6 +102,7 @@ export interface InspectorMainData {
   pickedMode: boolean;
   showBailedOut: boolean;
   bailedOutCount: number;
+  viewMode: 'list' | 'tree';
 }
 
 export function renderInspectorMain(data: InspectorMainData): string {
@@ -280,6 +285,40 @@ export interface DiffDetailData {
 
 export function renderDiffDetail(data: DiffDetailData): string {
   return renderTemplate('inspector/diff-detail', data);
+}
+
+// ============================================================================
+// Tree View Types and Render Functions
+// ============================================================================
+
+export interface TreeViewData {
+  [key: string]: unknown;
+  nodeCount: number;
+  treeNodesHtml: string;
+}
+
+export function renderTreeView(data: TreeViewData): string {
+  return renderTemplate('inspector/tree-view', data);
+}
+
+export interface TreeNodeData {
+  [key: string]: unknown;
+  fiberIndex: number;
+  componentName: string;
+  isSelected: boolean;
+  isExpanded: boolean;
+  isRenderRoot: boolean;
+  isBailedOut: boolean;
+  hasChildren: boolean;
+  childCount: number;
+  guides: string[];
+  changeBadges: Array<{ class: string; label: string }>;
+  changeCount: number;
+  changeSummary: string;
+}
+
+export function renderTreeNode(data: TreeNodeData): string {
+  return renderTemplate('inspector/tree-node', data);
 }
 
 // ============================================================================

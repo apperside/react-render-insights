@@ -1,0 +1,44 @@
+<div
+  class="rri-tree-node <%= it.isSelected ? 'rri-tree-selected' : '' %> <%= it.isRenderRoot ? 'rri-tree-render-root' : '' %> <%= it.isBailedOut ? 'rri-component-bailed-out' : '' %>"
+  data-action="select-tree-node"
+  data-fiber-index="<%= it.fiberIndex %>"
+>
+  <div class="rri-tree-indent">
+    <% for (let i = 0; i < it.guides.length; i++) { %>
+      <div class="rri-tree-guide <%= it.guides[i] %>"></div>
+    <% } %>
+  </div>
+  <% if (it.hasChildren) { %>
+    <div class="rri-tree-toggle" data-action="toggle-tree-node" data-fiber-index="<%= it.fiberIndex %>">
+      <%= it.isExpanded ? '−' : '+' %>
+    </div>
+  <% } else { %>
+    <div class="rri-tree-toggle-placeholder"></div>
+  <% } %>
+  <div class="rri-tree-content">
+    <div class="rri-tree-name-row">
+      <span class="rri-tree-name"><%= it.componentName %></span>
+      <div class="rri-tree-badges">
+        <% if (it.isRenderRoot) { %>
+          <span class="rri-tree-badge rri-tree-badge-root">ROOT</span>
+        <% } %>
+        <% if (it.isBailedOut) { %>
+          <span class="rri-tree-badge rri-tree-badge-bailout">BAILED</span>
+        <% } else { %>
+          <% for (const badge of it.changeBadges) { %>
+            <span class="rri-tree-badge <%= badge.class %>"><%= badge.label %></span>
+          <% } %>
+          <% if (it.changeCount > 0) { %>
+            <span class="rri-tree-badge rri-tree-badge-count"><%= it.changeCount %></span>
+          <% } %>
+        <% } %>
+      </div>
+      <% if (it.hasChildren && !it.isExpanded) { %>
+        <span class="rri-tree-children-count">(+<%= it.childCount %>)</span>
+      <% } %>
+    </div>
+    <% if (it.changeSummary) { %>
+      <div class="rri-tree-change-summary"><%= it.changeSummary %></div>
+    <% } %>
+  </div>
+</div>

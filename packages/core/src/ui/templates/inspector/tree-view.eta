@@ -1,0 +1,12 @@
+<div class="rri-tree-container">
+  <div class="rri-tree-header">
+    <div class="rri-section-title"><%= it.nodeCount %> component<%= it.nodeCount !== 1 ? 's' : '' %> in hierarchy</div>
+    <div class="rri-tree-actions">
+      <button class="rri-tree-action-btn" data-action="expand-all" title="Expand all">+ All</button>
+      <button class="rri-tree-action-btn" data-action="collapse-all" title="Collapse all">- All</button>
+    </div>
+  </div>
+  <div class="rri-tree-scroll">
+    <%~ it.treeNodesHtml %>
+  </div>
+</div>

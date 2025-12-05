@@ -35,6 +35,14 @@
         </button>
       <% } %>
     </div>
+    <div class="rri-view-toggle" title="Switch between list and tree view">
+      <button class="rri-view-btn <%= it.viewMode === 'list' ? 'active' : '' %>" data-action="switch-view-list">
+        ☰ List
+      </button>
+      <button class="rri-view-btn <%= it.viewMode === 'tree' ? 'active' : '' %>" data-action="switch-view-tree">
+        🌲 Tree
+      </button>
+    </div>
     <% if (it.bailedOutCount > 0) { %>
       <label class="rri-bailout-toggle" title="Show components that bailed out (memoized/optimized)">
         <input
