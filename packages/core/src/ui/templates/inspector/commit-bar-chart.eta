@@ -1,0 +1,12 @@
+<div class="rri-commit-chart">
+  <% it.cycles.forEach((cycle, index) => { %>
+    <button
+      type="button"
+      class="rri-commit-bar <%= cycle.isSelected ? 'rri-commit-bar-selected' : '' %>"
+      data-action="select-cycle"
+      data-cycle-index="<%= index %>"
+      title="Cycle <%= index + 1 %>: <%= cycle.componentCount %> component<%= cycle.componentCount !== 1 ? 's' : '' %>"
+      style="--bar-height: <%= cycle.heightPercent %>%; --bar-color: <%= cycle.color %>;"
+    ></button>
+  <% }) %>
+</div>

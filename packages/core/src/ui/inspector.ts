@@ -17,6 +17,7 @@ import {
   renderDiffDetail,
   renderTreeView,
   renderTreeNode,
+  renderCommitBarChart,
   formatValue,
   formatShortValue,
   type InspectorMainData,
@@ -28,6 +29,7 @@ import {
   type ContextData,
   type TreeViewData,
   type TreeNodeData,
+  type CommitBarData,
 } from './template-engine';
 import {
   buildRenderTree,
@@ -260,10 +262,9 @@ export class HookInspector {
       this.currentCycleIndex--;
       this.renderCycle = this.renderCycleHistory[this.currentCycleIndex];
       this.bailedOutComponents = this.bailedOutHistory[this.currentCycleIndex] || [];
-      // Don't overwrite renderCycleCount - it should keep the actual total count
-      // The template uses currentCycleIndex for history navigation display
+      this.currentInfo = this.renderCycle.length > 0 ? this.renderCycle[0] : null;
       if (this.visible) {
-        this.render();
+        this.renderFull();
       }
     }
   }
@@ -273,9 +274,9 @@ export class HookInspector {
       this.currentCycleIndex++;
       this.renderCycle = this.renderCycleHistory[this.currentCycleIndex];
       this.bailedOutComponents = this.bailedOutHistory[this.currentCycleIndex] || [];
-      // Don't overwrite renderCycleCount - keep actual total count
+      this.currentInfo = this.renderCycle.length > 0 ? this.renderCycle[0] : null;
       if (this.visible) {
-        this.render();
+        this.renderFull();
       }
     }
   }
@@ -285,9 +286,22 @@ export class HookInspector {
       this.currentCycleIndex = this.renderCycleHistory.length - 1;
       this.renderCycle = this.renderCycleHistory[this.currentCycleIndex];
       this.bailedOutComponents = this.bailedOutHistory[this.currentCycleIndex] || [];
-      // Don't overwrite renderCycleCount - keep actual total count
+      this.currentInfo = this.renderCycle.length > 0 ? this.renderCycle[0] : null;
       if (this.visible) {
-        this.render();
+        this.renderFull();
+      }
+    }
+  }
+
+  public navigateToCycle(index: number): void {
+    if (index >= 0 && index < this.renderCycleHistory.length && index !== this.currentCycleIndex) {
+      this.currentCycleIndex = index;
+      this.renderCycle = this.renderCycleHistory[this.currentCycleIndex];
+      this.bailedOutComponents = this.bailedOutHistory[this.currentCycleIndex] || [];
+      // Reset selection when navigating to a different cycle
+      this.currentInfo = this.renderCycle.length > 0 ? this.renderCycle[0] : null;
+      if (this.visible) {
+        this.renderFull(); // Full render needed since cycle data changed
       }
     }
   }
@@ -436,6 +450,13 @@ export class HookInspector {
         }
         break;
       }
+      case 'select-cycle': {
+        const cycleIdx = parseInt(actionElement.getAttribute('data-cycle-index') || '-1', 10);
+        if (cycleIdx >= 0) {
+          this.navigateToCycle(cycleIdx);
+        }
+        break;
+      }
     }
   };
 
@@ -548,6 +569,7 @@ export class HookInspector {
         selectedInfo: true,
         componentListHtml: '',
         componentDetailsHtml,
+        commitBarChartHtml: '',
         pickedMode: true,
         showBailedOut: this.showBailedOut,
         bailedOutCount: 0,
@@ -582,6 +604,9 @@ export class HookInspector {
       componentListHtml = `<div class="rri-virtual-list-container" data-component-count="${displayComponents.length}"></div>`;
     }
 
+    // Build commit bar chart HTML
+    const commitBarChartHtml = this.buildCommitBarChartHtml();
+
     // Render structure
     const data: InspectorMainData = {
       canGoPrevious,
@@ -593,6 +618,7 @@ export class HookInspector {
       selectedInfo: !!selectedInfo,
       componentListHtml,
       componentDetailsHtml,
+      commitBarChartHtml,
       pickedMode: false,
       showBailedOut: this.showBailedOut,
       bailedOutCount: this.bailedOutComponents.length,
@@ -619,6 +645,51 @@ export class HookInspector {
       return [...this.renderCycle, ...this.bailedOutComponents];
     }
     return this.renderCycle;
+  }
+
+  /**
+   * Build the commit bar chart HTML showing render history
+   */
+  private buildCommitBarChartHtml(): string {
+    if (this.renderCycleHistory.length === 0) {
+      return '';
+    }
+
+    // Calculate max component count for normalization
+    const maxComponents = Math.max(
+      ...this.renderCycleHistory.map(cycle => cycle.length),
+      1 // Prevent division by zero
+    );
+
+    // Build bar data for each cycle
+    const cycles: CommitBarData[] = this.renderCycleHistory.map((cycle, index) => {
+      const componentCount = cycle.length;
+      // Height as percentage of max (minimum 15% to be visible)
+      const heightPercent = Math.max(15, (componentCount / maxComponents) * 100);
+
+      // Color based on component count (green for few, yellow for medium, orange/red for many)
+      // Using relative scale: < 25% of max = green, 25-50% = yellow, > 50% = orange/red
+      const ratio = componentCount / maxComponents;
+      let color: string;
+      if (ratio < 0.25) {
+        color = '#4ade80'; // Green
+      } else if (ratio < 0.5) {
+        color = '#facc15'; // Yellow
+      } else if (ratio < 0.75) {
+        color = '#fb923c'; // Orange
+      } else {
+        color = '#f87171'; // Red
+      }
+
+      return {
+        componentCount,
+        heightPercent,
+        color,
+        isSelected: index === this.currentCycleIndex,
+      };
+    });
+
+    return renderCommitBarChart({ cycles });
   }
 
   /**

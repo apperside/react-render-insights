@@ -19,6 +19,7 @@ import diffTemplate from './templates/inspector/diff.eta';
 import diffDetailTemplate from './templates/inspector/diff-detail.eta';
 import treeViewTemplate from './templates/inspector/tree-view.eta';
 import treeNodeTemplate from './templates/inspector/tree-node.eta';
+import commitBarChartTemplate from './templates/inspector/commit-bar-chart.eta';
 
 // Initialize Eta
 const eta = new Eta({
@@ -42,6 +43,7 @@ const templates: Record<string, string> = {
   'inspector/diff-detail': diffDetailTemplate,
   'inspector/tree-view': treeViewTemplate,
   'inspector/tree-node': treeNodeTemplate,
+  'inspector/commit-bar-chart': commitBarChartTemplate,
 };
 
 /**
@@ -99,6 +101,7 @@ export interface InspectorMainData {
   selectedInfo: boolean;
   componentListHtml: string;
   componentDetailsHtml: string;
+  commitBarChartHtml: string;
   pickedMode: boolean;
   showBailedOut: boolean;
   bailedOutCount: number;
@@ -319,6 +322,26 @@ export interface TreeNodeData {
 
 export function renderTreeNode(data: TreeNodeData): string {
   return renderTemplate('inspector/tree-node', data);
+}
+
+// ============================================================================
+// Commit Bar Chart Types and Render Functions
+// ============================================================================
+
+export interface CommitBarData {
+  componentCount: number;
+  heightPercent: number;
+  color: string;
+  isSelected: boolean;
+}
+
+export interface CommitBarChartData {
+  [key: string]: unknown;
+  cycles: CommitBarData[];
+}
+
+export function renderCommitBarChart(data: CommitBarChartData): string {
+  return renderTemplate('inspector/commit-bar-chart', data);
 }
 
 // ============================================================================

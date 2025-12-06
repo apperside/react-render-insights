@@ -1,60 +1,74 @@
 <div class="rri-inspector-header">
   <% if (it.pickedMode) { %>
-    <div class="rri-picked-header">
-      <button class="rri-nav-btn" data-action="exit-picked" title="Back to render cycles">
-        ⬅️
-      </button>
-      <h3>🎯 Picked Component</h3>
+    <div class="rri-header-row">
+      <div class="rri-header-left">
+        <button class="rri-nav-btn" data-action="exit-picked" title="Back to render cycles">
+          ⬅️
+        </button>
+        <h3>🎯 Picked Component</h3>
+      </div>
+      <button class="rri-close-btn" data-action="close">×</button>
     </div>
   <% } else { %>
-    <div class="rri-cycle-navigation">
-      <button
-        class="rri-nav-btn <%= it.canGoPrevious ? '' : 'rri-nav-disabled' %>"
-        <%= it.canGoPrevious ? '' : 'disabled' %>
-        data-action="prev-cycle"
-      >
-        ⬅️
-      </button>
-      <h3>🔄 <%= it.isViewingHistory
-        ? `Cycle ${it.currentCycleIndex + 1}/${it.historyLength}`
-        : `Render Cycle #${it.renderCycleCount}` %></h3>
-      <button
-        class="rri-nav-btn <%= it.canGoNext ? '' : 'rri-nav-disabled' %>"
-        <%= it.canGoNext ? '' : 'disabled' %>
-        data-action="next-cycle"
-      >
-        ➡️
-      </button>
-      <% if (it.canGoNext) { %>
+    <div class="rri-header-row">
+      <div class="rri-header-left">
+        <h3>🔄 Cycle <%= it.isViewingHistory
+          ? `${it.currentCycleIndex + 1}/${it.historyLength}`
+          : `#${it.renderCycleCount}` %></h3>
+        <% if (it.bailedOutCount > 0) { %>
+          <label class="rri-bailout-toggle" title="Show components that bailed out (memoized/optimized)">
+            <input
+              type="checkbox"
+              data-action="toggle-bailout"
+              <%= it.showBailedOut ? 'checked' : '' %>
+            />
+            <span>+<%= it.bailedOutCount %> skipped</span>
+          </label>
+        <% } %>
+      </div>
+      <div class="rri-header-right">
+        <div class="rri-view-toggle" title="Switch between list and tree view">
+          <button class="rri-view-btn <%= it.viewMode === 'list' ? 'active' : '' %>" data-action="switch-view-list" title="List view">
+            ☰
+          </button>
+          <button class="rri-view-btn <%= it.viewMode === 'tree' ? 'active' : '' %>" data-action="switch-view-tree" title="Tree view">
+            🌲
+          </button>
+        </div>
+        <button class="rri-close-btn" data-action="close">×</button>
+      </div>
+    </div>
+    <% if (it.commitBarChartHtml) { %>
+      <div class="rri-chart-nav">
         <button
-          class="rri-nav-btn rri-nav-latest"
-          title="Go to latest cycle"
-          data-action="latest-cycle"
+          class="rri-nav-btn <%= it.canGoPrevious ? '' : 'rri-nav-disabled' %>"
+          <%= it.canGoPrevious ? '' : 'disabled' %>
+          data-action="prev-cycle"
+          title="Previous cycle"
         >
-          ⏭️
+          ◀
         </button>
-      <% } %>
-    </div>
-    <div class="rri-view-toggle" title="Switch between list and tree view">
-      <button class="rri-view-btn <%= it.viewMode === 'list' ? 'active' : '' %>" data-action="switch-view-list">
-        ☰ List
-      </button>
-      <button class="rri-view-btn <%= it.viewMode === 'tree' ? 'active' : '' %>" data-action="switch-view-tree">
-        🌲 Tree
-      </button>
-    </div>
-    <% if (it.bailedOutCount > 0) { %>
-      <label class="rri-bailout-toggle" title="Show components that bailed out (memoized/optimized)">
-        <input
-          type="checkbox"
-          data-action="toggle-bailout"
-          <%= it.showBailedOut ? 'checked' : '' %>
-        />
-        <span>Show bailed out (<%= it.bailedOutCount %>)</span>
-      </label>
+        <%~ it.commitBarChartHtml %>
+        <button
+          class="rri-nav-btn <%= it.canGoNext ? '' : 'rri-nav-disabled' %>"
+          <%= it.canGoNext ? '' : 'disabled' %>
+          data-action="next-cycle"
+          title="Next cycle"
+        >
+          ▶
+        </button>
+        <% if (it.canGoNext) { %>
+          <button
+            class="rri-nav-btn rri-nav-latest"
+            title="Go to latest cycle"
+            data-action="latest-cycle"
+          >
+            ⏭
+          </button>
+        <% } %>
+      </div>
     <% } %>
   <% } %>
-  <button class="rri-close-btn" data-action="close">×</button>
 </div>
 <div class="rri-inspector-content">
   <% if (!it.pickedMode) { %>
