@@ -91,6 +91,10 @@ export interface ComponentRenderInfo {
   reRenderReason?: 'self' | 'parent' | 'bailout';
   /** Indicates this component was visited but bailed out (used for UI display) */
   isBailedOut?: boolean;
+  /** The component directly containing the DOM element (may be a library component) */
+  immediateComponent?: string;
+  /** Full hierarchy from user component to the picked element */
+  componentPath?: string[];
 }
 
 export interface ReactDebugOptions {

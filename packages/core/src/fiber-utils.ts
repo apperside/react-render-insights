@@ -9,6 +9,7 @@ import { isValidFiber } from './utils/type-guards';
 import { shallowEqual } from './utils/comparison';
 import { InvalidFiberError } from './errors';
 import { logger } from './utils/logger';
+import { getComponentSource } from './private-storage';
 
 /**
  * Collect all fibers in the tree into an array for chunked processing
@@ -207,6 +208,53 @@ export function isComponent(fiber: Fiber): boolean {
 }
 
 /**
+ * Common library component name prefixes
+ * Used as fallback heuristic when source location is unavailable
+ */
+const LIBRARY_PREFIXES = ['Mui', 'Styled', 'Chakra', 'Ant', 'Radix', 'Base', 'Joy'];
+
+/**
+ * Check if a fiber represents a user-defined component (not from a library)
+ * Uses source location to determine if component is from node_modules
+ *
+ * @param fiber - Fiber to check
+ * @returns true if fiber is a user component (not from node_modules)
+ *
+ * @example
+ * ```typescript
+ * if (isUserComponent(fiber)) {
+ *   console.log('This is a user-defined component');
+ * }
+ * ```
+ */
+export function isUserComponent(fiber: Fiber): boolean {
+  if (!fiber) return false;
+
+  const componentName = getComponentName(fiber);
+
+  // Check Babel plugin registration first (most reliable)
+  const source = getComponentSource(componentName);
+  if (source?.fileName) {
+    const isUser = !source.fileName.includes('/node_modules/');
+    logger.debug(`isUserComponent: ${componentName} (babel source: ${source.fileName}) = ${isUser}`);
+    return isUser;
+  }
+
+  // Fallback to React's _debugSource
+  const debugSource = fiber._debugSource;
+  if (debugSource?.fileName) {
+    const isUser = !debugSource.fileName.includes('/node_modules/');
+    logger.debug(`isUserComponent: ${componentName} (debug source: ${debugSource.fileName}) = ${isUser}`);
+    return isUser;
+  }
+
+  // Heuristic fallback: check if name starts with common library prefixes
+  const isLibrary = LIBRARY_PREFIXES.some(prefix => componentName.startsWith(prefix));
+  logger.debug(`isUserComponent: ${componentName} (heuristic) = ${!isLibrary}`);
+  return !isLibrary;
+}
+
+/**
  * Find a fiber node by its DOM element
  *
  * @param root - Root fiber to search from
@@ -228,39 +276,95 @@ export function findFiberByDOMNode(root: Fiber, node: HTMLElement): Fiber | null
 }
 
 /**
+ * Options for findOwningComponentFiber
+ */
+export interface FindOwningComponentOptions {
+  /** If true, skip library components and return the nearest user-defined component */
+  preferUserComponent?: boolean;
+}
+
+/**
+ * Result from findOwningComponentFiber when preferUserComponent is true
+ */
+export interface OwningComponentResult {
+  /** The user component (or first component if no user component found) */
+  userComponent: Fiber | null;
+  /** The immediate component directly above the DOM element */
+  immediateComponent: Fiber | null;
+}
+
+/**
  * Find the nearest React component fiber that owns a DOM element
  * Walks up the fiber tree from a host fiber to find the first component
  *
  * @param root - Root fiber to search from
  * @param domNode - DOM element to find the owning component for
- * @returns Component fiber or null if not found
+ * @param options - Options to control component discovery
+ * @returns Component fiber or null if not found. When preferUserComponent is true,
+ *          returns an object with both userComponent and immediateComponent
  *
  * @example
  * ```typescript
- * // If clicking on a <button> inside <Counter>, returns the Counter fiber
+ * // Simple usage: returns the first component found
  * const componentFiber = findOwningComponentFiber(rootFiber, buttonElement);
+ *
+ * // With preferUserComponent: returns user component, skipping library components
+ * const result = findOwningComponentFiber(rootFiber, buttonElement, { preferUserComponent: true });
+ * console.log(result.userComponent); // Your component
+ * console.log(result.immediateComponent); // MuiButton (the direct parent)
  * ```
  */
-export function findOwningComponentFiber(root: Fiber, domNode: HTMLElement): Fiber | null {
+export function findOwningComponentFiber(
+  root: Fiber,
+  domNode: HTMLElement,
+  options?: FindOwningComponentOptions
+): Fiber | OwningComponentResult | null {
   // First, find the host fiber for this DOM node
   const hostFiber = findFiberByDOMNode(root, domNode);
   if (!hostFiber) {
     logger.debug('findOwningComponentFiber: No host fiber found for DOM node');
-    return null;
+    return options?.preferUserComponent ? { userComponent: null, immediateComponent: null } : null;
   }
 
-  // Walk up the fiber tree to find the nearest component
+  // Walk up the fiber tree to find components
   let current = hostFiber.return;
+  let firstComponent: Fiber | null = null;
+  let userComponent: Fiber | null = null;
+
   while (current) {
     try {
       if (isComponent(current)) {
-        logger.debug(`findOwningComponentFiber: Found component ${getComponentName(current)}`);
-        return current;
+        // Track the first component found (immediate parent)
+        if (!firstComponent) {
+          firstComponent = current;
+          logger.debug(`findOwningComponentFiber: Found immediate component ${getComponentName(current)}`);
+        }
+
+        // If preferring user components, check if this is a user component
+        if (options?.preferUserComponent) {
+          if (!userComponent && isUserComponent(current)) {
+            userComponent = current;
+            logger.debug(`findOwningComponentFiber: Found user component ${getComponentName(current)}`);
+            // We found both, can stop now
+            break;
+          }
+        } else {
+          // Not preferring user components, return first found
+          return current;
+        }
       }
     } catch {
       // isComponent may throw for invalid fibers, continue walking up
     }
     current = current.return;
+  }
+
+  if (options?.preferUserComponent) {
+    // Return the result object
+    return {
+      userComponent: userComponent || firstComponent, // Fall back to first if no user component
+      immediateComponent: firstComponent,
+    };
   }
 
   logger.debug('findOwningComponentFiber: No component found in fiber ancestors');

@@ -4,7 +4,8 @@
  */
 
 import type { Fiber, FiberRoot, ComponentRenderInfo } from '../types';
-import { findOwningComponentFiber, getComponentDisplayName, getDOMNode } from '../fiber-utils';
+import { findOwningComponentFiber, getComponentDisplayName, getComponentName, getDOMNode, isComponent, isUserComponent, type OwningComponentResult } from '../fiber-utils';
+import { getComponentSource } from '../private-storage';
 import { logger } from '../utils/logger';
 
 export interface PickerOptions {
@@ -16,9 +17,11 @@ export interface PickerOptions {
 export class DOMPicker {
   private isActive = false;
   private currentRoot: FiberRoot | null = null;
-  private hoverOverlay: HTMLElement | null = null;
+  private elementOverlay: HTMLElement | null = null;   // Blue overlay for picked element
+  private componentOverlay: HTMLElement | null = null; // Green overlay for user component
   private hoverLabel: HTMLElement | null = null;
   private lastHoveredElement: HTMLElement | null = null;
+  private lastResult: OwningComponentResult | null = null;
 
   private onPick?: (info: ComponentRenderInfo) => void;
   private onActivate?: () => void;
@@ -93,6 +96,7 @@ export class DOMPicker {
     document.removeEventListener('keydown', this.handleKeyDown, true);
 
     this.lastHoveredElement = null;
+    this.lastResult = null;
     this.onDeactivate?.();
   }
 
@@ -108,10 +112,24 @@ export class DOMPicker {
   }
 
   private createHoverOverlay(): void {
-    // Create overlay element
-    this.hoverOverlay = document.createElement('div');
-    this.hoverOverlay.className = 'rri-picker-overlay';
-    this.hoverOverlay.style.cssText = `
+    // Create component overlay (green dashed - for user component boundary)
+    this.componentOverlay = document.createElement('div');
+    this.componentOverlay.className = 'rri-picker-component-overlay';
+    this.componentOverlay.style.cssText = `
+      position: fixed;
+      pointer-events: none;
+      border: 2px dashed #10b981;
+      background-color: rgba(16, 185, 129, 0.05);
+      border-radius: 4px;
+      z-index: 999996;
+      display: none;
+      transition: all 0.05s ease-out;
+    `;
+
+    // Create element overlay (blue solid - for picked element)
+    this.elementOverlay = document.createElement('div');
+    this.elementOverlay.className = 'rri-picker-element-overlay';
+    this.elementOverlay.style.cssText = `
       position: fixed;
       pointer-events: none;
       border: 2px solid #667eea;
@@ -127,27 +145,35 @@ export class DOMPicker {
     this.hoverLabel.className = 'rri-picker-label';
     this.hoverLabel.style.cssText = `
       position: absolute;
-      top: -24px;
+      top: -44px;
       left: 0;
-      background-color: #667eea;
+      background-color: #10b981;
       color: white;
-      padding: 2px 8px;
-      border-radius: 3px;
+      padding: 4px 10px;
+      border-radius: 4px;
       font-size: 11px;
       font-weight: 600;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       white-space: nowrap;
       box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
     `;
-    this.hoverOverlay.appendChild(this.hoverLabel);
+    this.componentOverlay.appendChild(this.hoverLabel);
 
-    document.body.appendChild(this.hoverOverlay);
+    document.body.appendChild(this.componentOverlay);
+    document.body.appendChild(this.elementOverlay);
   }
 
   private removeHoverOverlay(): void {
-    if (this.hoverOverlay) {
-      this.hoverOverlay.remove();
-      this.hoverOverlay = null;
+    if (this.elementOverlay) {
+      this.elementOverlay.remove();
+      this.elementOverlay = null;
+    }
+    if (this.componentOverlay) {
+      this.componentOverlay.remove();
+      this.componentOverlay = null;
       this.hoverLabel = null;
     }
   }
@@ -167,19 +193,17 @@ export class DOMPicker {
 
     // Find the React component that owns this element
     if (!this.currentRoot) {
-      this.showOverlayForElement(target, 'No React root');
+      this.showDualOverlay(target, null, null);
       return;
     }
 
-    const componentFiber = findOwningComponentFiber(this.currentRoot.current, target);
+    const result = findOwningComponentFiber(this.currentRoot.current, target, { preferUserComponent: true }) as OwningComponentResult;
+    this.lastResult = result;
 
-    if (componentFiber) {
-      const componentName = getComponentDisplayName(componentFiber);
-      // Get the DOM node of the component (may be different from clicked element)
-      const componentDomNode = getDOMNode(componentFiber);
-      this.showOverlayForElement(componentDomNode || target, componentName);
+    if (result.userComponent) {
+      this.showDualOverlay(target, result.userComponent, result.immediateComponent);
     } else {
-      this.showOverlayForElement(target, 'No React component');
+      this.showDualOverlay(target, null, null);
     }
   }
 
@@ -201,10 +225,26 @@ export class DOMPicker {
       return;
     }
 
-    const componentFiber = findOwningComponentFiber(this.currentRoot.current, target);
+    // Use cached result from handleMouseMove if available
+    const result = this.lastResult || findOwningComponentFiber(this.currentRoot.current, target, { preferUserComponent: true }) as OwningComponentResult;
 
-    if (componentFiber) {
-      const componentInfo = this.createComponentInfo(componentFiber);
+    if (result.userComponent) {
+      const componentName = getComponentName(result.userComponent);
+
+      // Check for Shift+click to open in IDE
+      if (e.shiftKey) {
+        const sourceLocation = this.getSourceLocation(result.userComponent);
+        if (sourceLocation) {
+          logger.info(`DOM Picker: Opening ${componentName} in IDE at ${sourceLocation.fileName}:${sourceLocation.lineNumber}`);
+          this.openInIDE(sourceLocation.fileName, sourceLocation.lineNumber);
+        } else {
+          logger.warn(`DOM Picker: No source location found for ${componentName}`);
+        }
+        this.deactivate();
+        return;
+      }
+
+      const componentInfo = this.createComponentInfo(result.userComponent, result.immediateComponent);
       logger.info(`DOM Picker: Selected component ${componentInfo.componentName}`);
 
       // Deactivate picker mode
@@ -246,51 +286,164 @@ export class DOMPicker {
     return false;
   }
 
-  private showOverlayForElement(element: HTMLElement, label: string): void {
-    if (!this.hoverOverlay || !this.hoverLabel) return;
+  /**
+   * Show dual overlays: element (blue) and component (green)
+   */
+  private showDualOverlay(
+    element: HTMLElement,
+    userComponent: Fiber | null,
+    immediateComponent: Fiber | null
+  ): void {
+    if (!this.elementOverlay || !this.componentOverlay || !this.hoverLabel) return;
 
-    const rect = element.getBoundingClientRect();
+    const elementRect = element.getBoundingClientRect();
 
     // Don't show overlay for zero-sized elements
-    if (rect.width === 0 || rect.height === 0) {
+    if (elementRect.width === 0 || elementRect.height === 0) {
       this.hideOverlay();
       return;
     }
 
-    this.hoverOverlay.style.display = 'block';
-    this.hoverOverlay.style.top = `${rect.top}px`;
-    this.hoverOverlay.style.left = `${rect.left}px`;
-    this.hoverOverlay.style.width = `${rect.width}px`;
-    this.hoverOverlay.style.height = `${rect.height}px`;
+    // Show element overlay (blue)
+    this.elementOverlay.style.display = 'block';
+    this.elementOverlay.style.top = `${elementRect.top}px`;
+    this.elementOverlay.style.left = `${elementRect.left}px`;
+    this.elementOverlay.style.width = `${elementRect.width}px`;
+    this.elementOverlay.style.height = `${elementRect.height}px`;
 
-    this.hoverLabel.textContent = label;
+    // Show component overlay (green) if we have a user component
+    if (userComponent) {
+      const componentDom = getDOMNode(userComponent);
+      if (componentDom) {
+        const componentRect = componentDom.getBoundingClientRect();
+        this.componentOverlay.style.display = 'block';
+        this.componentOverlay.style.top = `${componentRect.top}px`;
+        this.componentOverlay.style.left = `${componentRect.left}px`;
+        this.componentOverlay.style.width = `${componentRect.width}px`;
+        this.componentOverlay.style.height = `${componentRect.height}px`;
 
-    // Adjust label position if it would go off-screen
-    if (rect.top < 24) {
-      this.hoverLabel.style.top = 'auto';
-      this.hoverLabel.style.bottom = '-24px';
+        // Build label content
+        const componentName = getComponentDisplayName(userComponent);
+        const sourceLocation = this.getSourceLocation(userComponent);
+
+        let labelHtml = `<span style="font-weight: 700;">${componentName}</span>`;
+        if (sourceLocation) {
+          labelHtml += `<span style="font-size: 10px; opacity: 0.9;">${sourceLocation.shortFileName}:${sourceLocation.lineNumber}</span>`;
+        }
+        labelHtml += `<span style="font-size: 9px; opacity: 0.7;">⇧+click to open in IDE</span>`;
+
+        this.hoverLabel.innerHTML = labelHtml;
+
+        // Adjust label position if it would go off-screen
+        if (componentRect.top < 50) {
+          this.hoverLabel.style.top = 'auto';
+          this.hoverLabel.style.bottom = '-50px';
+        } else {
+          this.hoverLabel.style.top = '-50px';
+          this.hoverLabel.style.bottom = 'auto';
+        }
+      } else {
+        this.componentOverlay.style.display = 'none';
+        this.hoverLabel.innerHTML = 'No React component';
+      }
     } else {
-      this.hoverLabel.style.top = '-24px';
-      this.hoverLabel.style.bottom = 'auto';
+      this.componentOverlay.style.display = 'none';
+      this.hoverLabel.innerHTML = 'No React component';
     }
   }
 
   private hideOverlay(): void {
-    if (this.hoverOverlay) {
-      this.hoverOverlay.style.display = 'none';
+    if (this.elementOverlay) {
+      this.elementOverlay.style.display = 'none';
+    }
+    if (this.componentOverlay) {
+      this.componentOverlay.style.display = 'none';
     }
   }
 
-  private createComponentInfo(fiber: Fiber): ComponentRenderInfo {
+  /**
+   * Get source location for a component fiber
+   */
+  private getSourceLocation(fiber: Fiber): { fileName: string; lineNumber: number; shortFileName: string } | null {
+    const componentName = getComponentName(fiber);
+
+    // Check Babel plugin registration first
+    const source = getComponentSource(componentName);
+    if (source?.fileName) {
+      return {
+        fileName: source.fileName,
+        lineNumber: source.lineNumber,
+        shortFileName: source.fileName.split('/').pop() || source.fileName,
+      };
+    }
+
+    // Fallback to React's _debugSource
+    const debugSource = fiber._debugSource;
+    if (debugSource?.fileName) {
+      return {
+        fileName: debugSource.fileName,
+        lineNumber: debugSource.lineNumber,
+        shortFileName: debugSource.fileName.split('/').pop() || debugSource.fileName,
+      };
+    }
+
+    return null;
+  }
+
+  /**
+   * Open file in IDE
+   */
+  private openInIDE(fileName: string, lineNumber: number): void {
+    // Try VSCode first, then Cursor, then others
+    const url = `vscode://file${fileName}:${lineNumber}:1`;
+    window.open(url, '_blank');
+  }
+
+  private createComponentInfo(userFiber: Fiber, immediateFiber?: Fiber | null): ComponentRenderInfo {
     return {
-      fiber,
-      componentName: getComponentDisplayName(fiber),
+      fiber: userFiber,
+      componentName: getComponentDisplayName(userFiber),
       changes: [],
       renderCount: 0,
       timestamp: Date.now(),
       didWork: false,
       reRenderReason: undefined,
+      immediateComponent: immediateFiber ? getComponentDisplayName(immediateFiber) : undefined,
+      componentPath: this.buildComponentPath(userFiber, immediateFiber),
     };
+  }
+
+  /**
+   * Build the component path from user component down to immediate component
+   */
+  private buildComponentPath(userFiber: Fiber, immediateFiber?: Fiber | null): string[] {
+    const path: string[] = [];
+
+    if (!immediateFiber || userFiber === immediateFiber) {
+      path.push(getComponentName(userFiber));
+      return path;
+    }
+
+    // Walk from immediate fiber up to user fiber to build path
+    let current: Fiber | null = immediateFiber;
+    const components: string[] = [];
+
+    while (current && current !== userFiber) {
+      try {
+        if (isComponent(current)) {
+          components.unshift(getComponentName(current));
+        }
+      } catch {
+        // Skip invalid fibers
+      }
+      current = current.return;
+    }
+
+    // Add user component at the beginning
+    path.push(getComponentName(userFiber));
+    path.push(...components);
+
+    return path;
   }
 
   /**

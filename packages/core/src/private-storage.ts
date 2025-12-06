@@ -56,3 +56,12 @@ export function clearPrivateStorage(): void {
   privateStorage.componentSources.clear();
   privateStorage.componentPropSources.clear();
 }
+
+/**
+ * Get the source location for a component by name
+ * @param componentName - The component name to look up
+ * @returns Source location or undefined if not found
+ */
+export function getComponentSource(componentName: string): { fileName: string; lineNumber: number } | undefined {
+  return privateStorage.componentSources.get(componentName);
+}
