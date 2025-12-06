@@ -5,9 +5,9 @@ export class DebugToolbar {
   private isDragging = false;
   private offsetX = 0;
   private offsetY = 0;
-  private highlightEnabled = true;
+  private highlightEnabled: boolean = localStorage.getItem('rri-highlight-enabled') !== 'false';
   private pickerEnabled = false;
-  private isTrackingPaused = false;
+  private isTrackingPaused: boolean = localStorage.getItem('rri-tracking-paused') === 'true';
   private totalRenders = 0;
   private selectedIDE: string = localStorage.getItem('rri-selected-ide') || 'vscode';
   private isMinimized: boolean = localStorage.getItem('rri-toolbar-minimized') === 'true';
@@ -55,6 +55,15 @@ export class DebugToolbar {
     document.body.appendChild(this.container);
     this.render();
     this.attachEventListeners();
+
+    // Sync persisted state with main class on mount
+    // Only call handlers if state differs from defaults
+    if (!this.highlightEnabled) {
+      this.onToggleHighlight?.(this.highlightEnabled);
+    }
+    if (this.isTrackingPaused) {
+      this.onTogglePause?.(this.isTrackingPaused);
+    }
   }
 
   private render(): void {
@@ -148,6 +157,7 @@ export class DebugToolbar {
 
   private handleHighlightClick = (): void => {
     this.highlightEnabled = !this.highlightEnabled;
+    localStorage.setItem('rri-highlight-enabled', String(this.highlightEnabled));
     this.onToggleHighlight?.(this.highlightEnabled);
     this.render();
   };
@@ -168,6 +178,7 @@ export class DebugToolbar {
 
   private handlePauseClick = (): void => {
     this.isTrackingPaused = !this.isTrackingPaused;
+    localStorage.setItem('rri-tracking-paused', String(this.isTrackingPaused));
     this.onTogglePause?.(this.isTrackingPaused);
     this.render();
   };
