@@ -222,13 +222,22 @@ export class DebugToolbar {
     this.render();
   }
 
+  private updateRenderCountDisplay(): void {
+    if (!this.container) return;
+    const countElement = this.container.querySelector('[data-render-count]');
+    if (countElement) {
+      countElement.textContent = String(this.totalRenders);
+    }
+  }
+
   public updateRenderCount(count: number): void {
     this.totalRenders = count;
-    this.render();
+    this.updateRenderCountDisplay();
   }
 
   public incrementRenderCount(): void {
-    this.updateRenderCount(this.totalRenders + 1);
+    this.totalRenders++;
+    this.updateRenderCountDisplay();
   }
 
   public unmount(): void {

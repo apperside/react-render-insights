@@ -36,6 +36,6 @@
     <button class="rri-btn" data-action="clear">Clear</button>
   </div>
   <div class="rri-stats">
-    Renders: <span><%= it.totalRenders %></span>
+    Renders: <span data-render-count><%= it.totalRenders %></span>
   </div>
 </div>
