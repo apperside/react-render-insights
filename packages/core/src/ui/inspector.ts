@@ -219,8 +219,11 @@ export class HookInspector {
       this.bailedOutComponents = [];
       this.renderCycleCount = 0;
       this.currentInfo = null;
+      // Reset tree state
+      this.treeRoots = [];
+      this.fiberIndexMap.clear();
       if (this.visible) {
-        this.render();
+        this.renderFull(); // Force full render on clear
       }
       return;
     }
