@@ -529,6 +529,53 @@
   white-space: pre-wrap;
 }
 
+/* Changed Dependencies Styles */
+.rri-changed-deps {
+  margin-top: 8px;
+  padding: 8px;
+  background: #fef3c7;
+  border-radius: 4px;
+  border: 1px solid #f59e0b;
+}
+
+.rri-changed-deps-header {
+  font-size: 11px;
+  font-weight: 600;
+  color: #92400e;
+  margin-bottom: 4px;
+}
+
+.rri-changed-deps-item {
+  margin-top: 4px;
+  padding: 4px;
+  background: #fffbeb;
+  border-radius: 2px;
+}
+
+.rri-dep-label {
+  font-weight: 500;
+  color: #78350f;
+}
+
+.rri-dep-arrow {
+  color: #78350f;
+}
+
+.rri-diff-old {
+  text-decoration: line-through;
+  color: #dc2626;
+}
+
+.rri-diff-new {
+  color: #059669;
+}
+
+.rri-deps-info {
+  margin-top: 6px;
+  font-size: 11px;
+  color: #718096;
+}
+
 .rri-subsection {
   margin-bottom: 16px;
 }

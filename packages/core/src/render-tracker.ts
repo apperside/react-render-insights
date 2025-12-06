@@ -12,6 +12,34 @@ import { logger } from './utils/logger';
 import { FiberFlags, hasFlag } from './constants/fiber';
 
 /**
+ * Compare two dependency arrays and return the indices that changed
+ */
+function findChangedDependencies(
+  prevDeps: any[] | undefined,
+  nextDeps: any[] | undefined
+): Array<{ index: number; prevValue: any; nextValue: any }> {
+  if (!prevDeps || !nextDeps) return [];
+
+  const changedDeps: Array<{ index: number; prevValue: any; nextValue: any }> = [];
+  const maxLen = Math.max(prevDeps.length, nextDeps.length);
+
+  for (let i = 0; i < maxLen; i++) {
+    const prevDep = prevDeps[i];
+    const nextDep = nextDeps[i];
+
+    if (compareValues(prevDep, nextDep)) {
+      changedDeps.push({
+        index: i,
+        prevValue: prevDep,
+        nextValue: nextDep,
+      });
+    }
+  }
+
+  return changedDeps;
+}
+
+/**
  * Snapshot of component data at a point in time
  * Used for comparing between renders
  */
@@ -294,22 +322,7 @@ export class RenderTracker {
           change.prevDependencies = prevHook.dependencies;
           change.nextDependencies = hook.dependencies;
 
-          const changedDeps: Array<{ index: number; prevValue: any; nextValue: any }> = [];
-          const maxLen = Math.max(prevHook.dependencies.length, hook.dependencies.length);
-
-          for (let i = 0; i < maxLen; i++) {
-            const prevDep = prevHook.dependencies[i];
-            const nextDep = hook.dependencies[i];
-
-            if (compareValues(prevDep, nextDep)) {
-              changedDeps.push({
-                index: i,
-                prevValue: prevDep,
-                nextValue: nextDep,
-              });
-            }
-          }
-
+          const changedDeps = findChangedDependencies(prevHook.dependencies, hook.dependencies);
           if (changedDeps.length > 0) {
             change.changedDependencies = changedDeps;
             logger.debug(`${componentName}: Hook ${hook.index} (${hook.type}) has ${changedDeps.length} changed dependencies`);
@@ -421,22 +434,7 @@ export class RenderTracker {
           change.prevDependencies = prevHook.dependencies;
           change.nextDependencies = hook.dependencies;
 
-          const changedDeps: Array<{ index: number; prevValue: any; nextValue: any }> = [];
-          const maxLen = Math.max(prevHook.dependencies.length, hook.dependencies.length);
-
-          for (let i = 0; i < maxLen; i++) {
-            const prevDep = prevHook.dependencies[i];
-            const nextDep = hook.dependencies[i];
-
-            if (compareValues(prevDep, nextDep)) {
-              changedDeps.push({
-                index: i,
-                prevValue: prevDep,
-                nextValue: nextDep,
-              });
-            }
-          }
-
+          const changedDeps = findChangedDependencies(prevHook.dependencies, hook.dependencies);
           if (changedDeps.length > 0) {
             change.changedDependencies = changedDeps;
           }

@@ -9,6 +9,7 @@ import { compareValues } from './utils/comparison';
 import { HookExtractionError } from './errors';
 import { logger } from './utils/logger';
 import { getPrivateStorage } from './private-storage';
+import { getComponentName } from './fiber-utils';
 
 /**
  * Extract all hooks from a fiber node
@@ -242,28 +243,6 @@ function getCustomHookData(
   }
 
   return undefined;
-}
-
-/**
- * Get component name from fiber
- * Internal helper to avoid circular dependency
- */
-function getComponentName(fiber: Fiber): string {
-  if (!fiber) return 'Unknown';
-
-  const { type } = fiber;
-
-  // Function component
-  if (typeof type === 'function') {
-    return type.displayName || type.name || 'Anonymous';
-  }
-
-  // Class component
-  if (typeof type === 'object' && type !== null) {
-    return type.displayName || 'Component';
-  }
-
-  return 'Unknown';
 }
 
 /**

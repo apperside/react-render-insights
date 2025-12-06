@@ -147,11 +147,7 @@ export class HookInspector {
       this.render();
     }
 
-    // Scroll to details section
-    setTimeout(() => {
-      const detailsSection = document.getElementById('rri-component-details');
-      detailsSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 10);
+    this.scrollToComponentDetails();
   }
 
   /**
@@ -257,53 +253,39 @@ export class HookInspector {
     }
   }
 
-  public navigateToPreviousCycle(): void {
-    if (this.renderCycleHistory.length > 1 && this.currentCycleIndex > 0) {
-      this.currentCycleIndex--;
-      this.renderCycle = this.renderCycleHistory[this.currentCycleIndex];
-      this.bailedOutComponents = this.bailedOutHistory[this.currentCycleIndex] || [];
-      this.currentInfo = this.renderCycle.length > 0 ? this.renderCycle[0] : null;
-      if (this.visible) {
-        this.renderFull();
-      }
+  public navigateToCycle(index: number): void {
+    if (index < 0 || index >= this.renderCycleHistory.length || index === this.currentCycleIndex) {
+      return;
     }
+    this.currentCycleIndex = index;
+    this.renderCycle = this.renderCycleHistory[this.currentCycleIndex];
+    this.bailedOutComponents = this.bailedOutHistory[this.currentCycleIndex] || [];
+    this.currentInfo = this.renderCycle.length > 0 ? this.renderCycle[0] : null;
+    if (this.visible) {
+      this.renderFull();
+    }
+  }
+
+  public navigateToPreviousCycle(): void {
+    this.navigateToCycle(this.currentCycleIndex - 1);
   }
 
   public navigateToNextCycle(): void {
-    if (this.renderCycleHistory.length > 1 && this.currentCycleIndex < this.renderCycleHistory.length - 1) {
-      this.currentCycleIndex++;
-      this.renderCycle = this.renderCycleHistory[this.currentCycleIndex];
-      this.bailedOutComponents = this.bailedOutHistory[this.currentCycleIndex] || [];
-      this.currentInfo = this.renderCycle.length > 0 ? this.renderCycle[0] : null;
-      if (this.visible) {
-        this.renderFull();
-      }
-    }
+    this.navigateToCycle(this.currentCycleIndex + 1);
   }
 
   public navigateToLatestCycle(): void {
-    if (this.renderCycleHistory.length > 1 && this.currentCycleIndex < this.renderCycleHistory.length - 1) {
-      this.currentCycleIndex = this.renderCycleHistory.length - 1;
-      this.renderCycle = this.renderCycleHistory[this.currentCycleIndex];
-      this.bailedOutComponents = this.bailedOutHistory[this.currentCycleIndex] || [];
-      this.currentInfo = this.renderCycle.length > 0 ? this.renderCycle[0] : null;
-      if (this.visible) {
-        this.renderFull();
-      }
-    }
+    this.navigateToCycle(this.renderCycleHistory.length - 1);
   }
 
-  public navigateToCycle(index: number): void {
-    if (index >= 0 && index < this.renderCycleHistory.length && index !== this.currentCycleIndex) {
-      this.currentCycleIndex = index;
-      this.renderCycle = this.renderCycleHistory[this.currentCycleIndex];
-      this.bailedOutComponents = this.bailedOutHistory[this.currentCycleIndex] || [];
-      // Reset selection when navigating to a different cycle
-      this.currentInfo = this.renderCycle.length > 0 ? this.renderCycle[0] : null;
-      if (this.visible) {
-        this.renderFull(); // Full render needed since cycle data changed
-      }
-    }
+  /**
+   * Smoothly scroll to the component details section
+   */
+  private scrollToComponentDetails(): void {
+    setTimeout(() => {
+      document.getElementById('rri-component-details')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 10);
   }
 
   private toggleBailedOut(): void {
@@ -327,10 +309,7 @@ export class HookInspector {
     if (info) {
       this.currentInfo = info;
       this.render();
-      setTimeout(() => {
-        const detailsSection = document.getElementById('rri-component-details');
-        detailsSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 10);
+      this.scrollToComponentDetails();
     }
   }
 
@@ -435,10 +414,7 @@ export class HookInspector {
         const index = parseInt(actionElement.getAttribute('data-index') || '0', 10);
         this.currentInfo = this.renderCycle[index] || null;
         this.render();
-        setTimeout(() => {
-          const detailsSection = document.getElementById('rri-component-details');
-          detailsSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }, 10);
+        this.scrollToComponentDetails();
         break;
       }
       case 'open-source': {
@@ -949,11 +925,7 @@ export class HookInspector {
     this.updateDetails();
     // Re-render the list to update selection state
     this.componentList?.refresh();
-    // Scroll to details
-    setTimeout(() => {
-      const detailsSection = document.getElementById('rri-component-details');
-      detailsSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 10);
+    this.scrollToComponentDetails();
   }
 
   /**
