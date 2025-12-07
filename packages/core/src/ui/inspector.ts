@@ -170,6 +170,13 @@ export class HookInspector {
     cycleCount: number,
     bailedOut: ComponentRenderInfo[] = []
   ): void {
+    console.log('[RRI] updateRenderCycle called:', {
+      cycleLength: cycle.length,
+      cycleCount,
+      bailedOutLength: bailedOut.length,
+      visible: this.visible,
+      pickedMode: this.pickedMode,
+    });
     // If in picked mode, update the saved state instead of the current view
     if (this.pickedMode) {
       if (cycle.length === 0 && bailedOut.length === 0) {
@@ -499,6 +506,10 @@ export class HookInspector {
     }
     // View mode changed (list <-> tree)
     if (this.lastViewMode === null || this.viewMode !== this.lastViewMode) {
+      return true;
+    }
+    // Tree view always needs full render when data changes (tree structure must be rebuilt)
+    if (this.viewMode === 'tree') {
       return true;
     }
     // Structure doesn't exist yet
