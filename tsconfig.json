@@ -12,5 +12,5 @@
     "declaration": true,
     "declarationMap": true
   },
-  "exclude": ["examples/**/*", "node_modules/**/*", "**/dist/**/*"]
+  "exclude": ["examples/**/*", "apps/**/*", "node_modules/**/*", "**/dist/**/*"]
 }
