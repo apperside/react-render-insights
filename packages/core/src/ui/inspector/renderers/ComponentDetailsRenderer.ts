@@ -1,0 +1,485 @@
+/**
+ * ComponentDetailsRenderer - Functions for rendering component details HTML
+ *
+ * Pure functions that generate HTML for:
+ * - Component details panel
+ * - Changes section
+ * - Props section
+ * - Hooks section
+ * - Context section
+ * - Diff displays
+ */
+
+import type { ComponentRenderInfo } from '../../../types';
+import { getPrivateStorage } from '../../../private-storage';
+import { extractContextValues } from '../../../hook-tracker';
+import { escapeHtml } from '../../shared-utils';
+import { getObjectSchema, buildInspectionTree } from './ValueInspector';
+import {
+  renderComponentDetails,
+  renderChanges,
+  renderProps,
+  renderHooks,
+  renderHookItem,
+  renderContext,
+  renderDiff,
+  renderDiffDetail,
+  formatValue,
+  formatShortValue,
+  type ComponentDetailsData,
+  type ChangesData,
+  type PropsData,
+  type HooksData,
+  type HookItemData,
+  type ContextData,
+} from '../../template-engine';
+
+/**
+ * Build the complete component details HTML
+ */
+export function buildComponentDetailsHtml(
+  info: ComponentRenderInfo,
+  hooks: any[],
+  pickedMode: boolean
+): string {
+  const sourceLocation = getSourceLocation(info);
+  const changesHtml = pickedMode ? '' : buildChangesHtml(info);
+  const propsHtml = buildPropsHtml(info);
+  const hooksHtml = buildHooksHtml(hooks, pickedMode ? [] : info.changes);
+  const contextHtml = buildContextHtml(info);
+
+  const data: ComponentDetailsData = {
+    componentName: info.componentName,
+    sourceLocation,
+    changesHtml,
+    propsHtml,
+    hooksHtml,
+    contextHtml,
+    pickedMode,
+  };
+
+  return renderComponentDetails(data);
+}
+
+/**
+ * Get source location for a component
+ */
+export function getSourceLocation(
+  info: ComponentRenderInfo
+): ComponentDetailsData['sourceLocation'] {
+  const componentName = info.componentName;
+  const baseComponentName = componentName.split(' (')[0];
+  const storage = getPrivateStorage();
+  const componentSource = storage.componentSources.get(baseComponentName);
+
+  if (componentSource) {
+    return {
+      fileName: componentSource.fileName,
+      lineNumber: componentSource.lineNumber,
+      shortFileName: componentSource.fileName.split('/').pop() || componentSource.fileName,
+      title: 'Click to open component definition in IDE',
+      isDefinition: true,
+    };
+  }
+
+  const debugSource = info.fiber._debugSource;
+  if (debugSource && debugSource.fileName) {
+    return {
+      fileName: debugSource.fileName,
+      lineNumber: debugSource.lineNumber || 1,
+      shortFileName: debugSource.fileName.split('/').pop() || debugSource.fileName,
+      title: 'JSX usage location (component definition not tracked)',
+      isDefinition: false,
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Build the changes section HTML
+ */
+export function buildChangesHtml(info: ComponentRenderInfo): string {
+  const changes = info.changes.map((change) => {
+    let label = '';
+    let changeClass = '';
+
+    if (change.type === 'hook' && change.hookName) {
+      label = `🔄 State: ${change.hookName}`;
+      changeClass = 'rri-hook-change';
+    } else if (change.type === 'props' && change.propName) {
+      label = `📦 Prop: ${change.propName}`;
+      changeClass = 'rri-prop-change';
+    } else if (change.type === 'state') {
+      label = `🔄 State: (class component)`;
+      changeClass = 'rri-state-change';
+    } else if (change.type === 'context') {
+      label = `🌐 Context`;
+      changeClass = 'rri-context-change';
+    } else if (change.type === 'parent') {
+      label = `👆 Parent Update`;
+      changeClass = 'rri-parent-change';
+    } else {
+      label = `🔄 ${change.type.charAt(0).toUpperCase() + change.type.slice(1)}`;
+      changeClass = 'rri-other-change';
+    }
+
+    const hasSource = !!(change.fileName && change.lineNumber);
+    const hasDiff = change.prevValue !== undefined;
+    const diffHtml = hasDiff ? buildDiffHtml(change.prevValue, change.nextValue) : '';
+
+    const changedDependencies = change.changedDependencies?.map(
+      (dep: { index: number; prevValue: any; nextValue: any }) => ({
+        index: dep.index,
+        prevValue: formatShortValue(dep.prevValue),
+        nextValue: formatShortValue(dep.nextValue),
+      })
+    );
+
+    return {
+      type: change.type,
+      label,
+      changeClass,
+      hasSource,
+      fileName: change.fileName,
+      lineNumber: change.lineNumber,
+      shortFileName: change.fileName?.split('/').pop(),
+      hasDiff,
+      diffHtml,
+      changedDependencies,
+      nextDependenciesLength: change.nextDependencies?.length || 0,
+    };
+  });
+
+  const data: ChangesData = {
+    changes,
+    didWork: info.didWork,
+    reRenderReason: info.reRenderReason,
+  };
+
+  return renderChanges(data);
+}
+
+/**
+ * Build diff HTML for value comparison
+ */
+export function buildDiffHtml(prevValue: any, nextValue: any): string {
+  // For primitive values, show inline diff
+  if (
+    typeof prevValue !== 'object' ||
+    typeof nextValue !== 'object' ||
+    prevValue === null ||
+    nextValue === null
+  ) {
+    return renderDiff({
+      type: 'inline',
+      prevValue: formatValue(prevValue),
+      nextValue: formatValue(nextValue),
+    });
+  }
+
+  // For arrays
+  if (Array.isArray(prevValue) && Array.isArray(nextValue)) {
+    const lengthChanged = prevValue.length !== nextValue.length;
+    const added = nextValue.length - prevValue.length;
+    const detailHtml = buildDetailedDiffHtml(prevValue, nextValue);
+
+    return renderDiff({
+      type: 'array',
+      prevLength: prevValue.length,
+      nextLength: nextValue.length,
+      lengthChanged,
+      added,
+      detailHtml,
+    });
+  }
+
+  // For objects
+  if (typeof prevValue === 'object' && typeof nextValue === 'object') {
+    const prevKeys = Object.keys(prevValue);
+    const nextKeys = Object.keys(nextValue);
+    const allKeys = new Set([...prevKeys, ...nextKeys]);
+    let changedCount = 0;
+
+    allKeys.forEach((key) => {
+      if (prevValue[key] !== nextValue[key]) {
+        changedCount++;
+      }
+    });
+
+    const detailHtml = buildDetailedDiffHtml(prevValue, nextValue);
+
+    return renderDiff({
+      type: 'object',
+      changedCount,
+      detailHtml,
+    });
+  }
+
+  // Fallback
+  return renderDiff({
+    type: 'inline',
+    prevValue: formatValue(prevValue),
+    nextValue: formatValue(nextValue),
+  });
+}
+
+/**
+ * Build detailed diff HTML with expandable inspection
+ */
+export function buildDetailedDiffHtml(
+  prevValue: any,
+  nextValue: any,
+  hookIndex?: number
+): string {
+  try {
+    const prevStr = JSON.stringify(prevValue, null, 2);
+    const nextStr = JSON.stringify(nextValue, null, 2);
+    const isSmall = prevStr.length < 100 && nextStr.length < 100;
+
+    return renderDiffDetail({ isSmall, prevStr, nextStr });
+  } catch {
+    // JSON.stringify failed - show schema fallback with inspect option
+    const prevSchema = getObjectSchema(prevValue);
+    const nextSchema = getObjectSchema(nextValue);
+
+    const inspectAttr = hookIndex !== undefined ? `data-hook-index="${hookIndex}"` : '';
+
+    return `
+      <div class="rri-diff-fallback">
+        <div class="rri-schema-diff">
+          <div class="rri-schema-row">
+            <span class="rri-schema-label">Before:</span>
+            <code class="rri-schema-value">${escapeHtml(prevSchema)}</code>
+          </div>
+          <div class="rri-schema-row">
+            <span class="rri-schema-label">After:</span>
+            <code class="rri-schema-value">${escapeHtml(nextSchema)}</code>
+          </div>
+        </div>
+        <details class="rri-inspect-details">
+          <summary class="rri-inspect-btn" ${inspectAttr}>🔍 Inspect values</summary>
+          <div class="rri-inspection-panel">
+            <div class="rri-inspection-section">
+              <div class="rri-inspection-label">Before:</div>
+              <div class="rri-inspection-tree">${buildInspectionTree(prevValue)}</div>
+            </div>
+            <div class="rri-inspection-section">
+              <div class="rri-inspection-label">After:</div>
+              <div class="rri-inspection-tree">${buildInspectionTree(nextValue)}</div>
+            </div>
+          </div>
+        </details>
+      </div>
+    `;
+  }
+}
+
+/**
+ * Build props section HTML
+ */
+export function buildPropsHtml(info: ComponentRenderInfo): string {
+  if (!info.fiber.memoizedProps) return '';
+
+  const rawProps = info.fiber.memoizedProps;
+  const changedProps = new Set(
+    info.changes.filter((c) => c.type === 'props').map((c) => c.propName)
+  );
+  const propEntries = Object.entries(rawProps).filter(([key]) => key !== 'children');
+
+  if (propEntries.length === 0) return '';
+
+  const storage = getPrivateStorage();
+  const propSources = storage.componentPropSources.get(info.componentName);
+
+  const props = propEntries.map(([key, value]) => {
+    const isChanged = changedProps.has(key);
+    const change = info.changes.find((c) => c.type === 'props' && c.propName === key);
+    const propSource = propSources?.get(key);
+    const hasSource = !!(propSource && propSource.fileName && propSource.lineNumber);
+
+    return {
+      name: key,
+      formattedValue: formatValue(value),
+      isChanged,
+      hasSource,
+      fileName: propSource?.fileName,
+      lineNumber: propSource?.lineNumber,
+      shortFileName: propSource?.fileName?.split('/').pop(),
+      change: change
+        ? {
+            prevValue: formatValue(change.prevValue),
+            nextValue: formatValue(change.nextValue),
+          }
+        : undefined,
+    };
+  });
+
+  const data: PropsData = { props };
+  return renderProps(data);
+}
+
+/**
+ * Build hooks section HTML
+ */
+export function buildHooksHtml(hooks: any[], changes: any[]): string {
+  if (hooks.length === 0) {
+    return renderHooks({ hooks: [], changedHooks: [] });
+  }
+
+  const changedHookIndices = new Set(
+    changes.filter((c) => c.type === 'hook').map((c) => c.hookIndex)
+  );
+
+  const buildHookHtml = (hook: any, isChangedSection: boolean): string => {
+    const isChanged = changedHookIndices.has(hook.index);
+    const change = changes.find((c) => c.type === 'hook' && c.hookIndex === hook.index);
+    const hasSource = !!hook.fileName;
+    const isEffectHook = hook.type === 'useEffect' || hook.type === 'useLayoutEffect';
+
+    const changedDependencies = change?.changedDependencies?.map(
+      (dep: { index: number; prevValue: any; nextValue: any }) => ({
+        index: dep.index,
+        prevValue: formatShortValue(dep.prevValue),
+        nextValue: formatShortValue(dep.nextValue),
+      })
+    );
+
+    const data: HookItemData = {
+      index: hook.index,
+      name: hook.name || `Hook ${hook.index}`,
+      type: hook.type,
+      isChanged,
+      isChangedSection,
+      hasSource,
+      isEffectHook,
+      fileName: hook.fileName,
+      lineNumber: hook.lineNumber || 1,
+      shortFileName: hook.fileName?.split('/').pop(),
+      formattedValue: formatValue(hook.value),
+      change: change
+        ? {
+            prevValue: formatValue(change.prevValue),
+            nextValue: formatValue(change.nextValue),
+          }
+        : undefined,
+      changedDependencies,
+      nextDependenciesLength: change?.nextDependencies?.length || 0,
+      dependencies: hook.dependencies ? JSON.stringify(hook.dependencies) : undefined,
+    };
+
+    return renderHookItem(data);
+  };
+
+  const changedHooks = hooks
+    .filter((hook) => changedHookIndices.has(hook.index))
+    .map((hook) => ({ html: buildHookHtml(hook, true) }));
+
+  const allHooks = hooks.map((hook) => ({ html: buildHookHtml(hook, false) }));
+
+  const data: HooksData = {
+    hooks: allHooks,
+    changedHooks,
+  };
+
+  return renderHooks(data);
+}
+
+/**
+ * Build context section HTML
+ */
+export function buildContextHtml(info: ComponentRenderInfo): string {
+  try {
+    const contexts = extractContextValues(info.fiber);
+
+    // Find context changes from the render changes
+    const contextChanges = info.changes.filter((c) => c.type === 'context');
+
+    const data: ContextData = {
+      contexts: contexts.map((ctx) => ({
+        name: ctx.name,
+        value: formatValue(ctx.value),
+      })),
+      changedContexts: contextChanges.map((c) => ({
+        name: c.contextName || 'Unknown',
+        prevValue: formatValue(c.prevValue),
+        nextValue: formatValue(c.nextValue),
+      })),
+    };
+
+    return renderContext(data);
+  } catch {
+    return renderContext({ contexts: [] });
+  }
+}
+
+/**
+ * Get a human-readable description of changes
+ */
+export function getChangeDescription(changes: any[], componentInfo?: any): string {
+  // If no changes but component info shows it didn't do work, it re-rendered due to parent
+  if ((!changes || changes.length === 0) && componentInfo?.didWork === false) {
+    return '👆 Parent re-rendered';
+  }
+
+  if (!changes || changes.length === 0) {
+    return '🔄 No changes detected';
+  }
+
+  // Show all types of changes with specific details
+  const descriptions: string[] = [];
+
+  changes.forEach((change) => {
+    if (change.type === 'hook' && change.hookName) {
+      const diff = formatCompactDiff(change.prevValue, change.nextValue);
+      descriptions.push(`🔄 ${change.hookName}${diff ? ` ${diff}` : ''}`);
+    } else if (change.type === 'props' && change.propName) {
+      const diff = formatCompactDiff(change.prevValue, change.nextValue);
+      descriptions.push(`📦 ${change.propName}${diff ? ` ${diff}` : ''}`);
+    } else if (change.type === 'state') {
+      const diff = formatCompactDiff(change.prevValue, change.nextValue);
+      descriptions.push(`🔄 State${diff ? ` ${diff}` : ''}`);
+    } else if (change.type === 'context') {
+      const name = change.contextName || 'Context';
+      const diff = formatCompactDiff(change.prevValue, change.nextValue);
+      descriptions.push(`🌐 ${name}${diff ? ` ${diff}` : ''}`);
+    } else if (change.type === 'parent') {
+      descriptions.push('👆 Parent re-rendered');
+    }
+  });
+
+  // Remove duplicates and join
+  const uniqueDescriptions = [...new Set(descriptions)];
+
+  if (uniqueDescriptions.length === 1) {
+    return uniqueDescriptions[0];
+  } else {
+    return uniqueDescriptions.join(' + ');
+  }
+}
+
+/**
+ * Format a compact diff representation
+ */
+export function formatCompactDiff(prevValue: any, nextValue: any): string {
+  if (prevValue === undefined || nextValue === undefined) return '';
+
+  // For primitives, use simple arrow notation
+  if (
+    typeof prevValue !== 'object' ||
+    typeof nextValue !== 'object' ||
+    prevValue === null ||
+    nextValue === null
+  ) {
+    return `(${formatShortValue(prevValue)} → ${formatShortValue(nextValue)})`;
+  }
+
+  // For objects/arrays, show a compact representation
+  if (Array.isArray(prevValue) && Array.isArray(nextValue)) {
+    if (prevValue.length !== nextValue.length) {
+      return `([${prevValue.length} items] → [${nextValue.length} items])`;
+    }
+  }
+
+  return `(changed)`;
+}

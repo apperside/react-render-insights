@@ -17,8 +17,6 @@ import { yieldToMain } from './utils/scheduler';
 import { ConfigurationError } from './errors';
 import { INSIGHTS_SYMBOL, getPrivateStorage, clearPrivateStorage } from './private-storage';
 import type { ReactDebugOptions, FiberRoot, Fiber, ComponentRenderInfo } from './types';
-import { injectStyles } from './ui/inject-styles';
-import styles from './ui/styles.css';
 import { DEFAULT_CACHE_SIZE, FIBER_PROCESSING_CHUNK_SIZE } from './constants';
 
 // Re-export for external use
@@ -102,9 +100,6 @@ class ReactRenderInsights {
 
   constructor(options: ReactDebugOptions = {}) {
     try {
-      // Inject CSS styles at runtime (no manual CSS import required)
-      injectStyles(styles);
-
       // Validate and normalize options
       this.options = validateOptions(options);
 

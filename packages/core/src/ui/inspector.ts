@@ -1,32 +1,16 @@
 import type { ComponentRenderInfo, Fiber } from '../types';
-import { extractHooks, extractContextValues } from '../hook-tracker';
-import { getPrivateStorage } from '../private-storage';
+import { extractHooks } from '../hook-tracker';
 import { DebugToolbar } from './toolbar';
 import { ComponentOverlay } from './overlay';
 import { VirtualList } from './virtual-list';
 import {
   renderInspectorEmpty,
   renderInspectorMain,
-  renderComponentDetails,
-  renderChanges,
-  renderProps,
-  renderHooks,
-  renderHookItem,
-  renderContext,
-  renderDiff,
-  renderDiffDetail,
   renderTreeView,
   renderTreeNode,
   renderCommitBarChart,
-  formatValue,
   formatShortValue,
   type InspectorMainData,
-  type ComponentDetailsData,
-  type ChangesData,
-  type PropsData,
-  type HooksData,
-  type HookItemData,
-  type ContextData,
   type TreeViewData,
   type TreeNodeData,
   type CommitBarData,
@@ -41,6 +25,12 @@ import {
   findNodeByFiber,
   type TreeNode,
 } from './tree-builder';
+// Extracted modules
+import {
+  buildComponentDetailsHtml,
+  getChangeDescription,
+} from './inspector/index';
+import { escapeHtml } from './shared-utils';
 
 /** Height of each component item in pixels (used for virtual scroll calculations) */
 const COMPONENT_ITEM_HEIGHT = 52;
@@ -533,7 +523,7 @@ export class HookInspector {
     // In picked mode, show the picked component
     if (this.pickedMode && this.pickedComponentInfo) {
       const hooks = extractHooks(this.pickedComponentInfo.fiber);
-      const componentDetailsHtml = this.buildComponentDetailsHtml(this.pickedComponentInfo, hooks);
+      const componentDetailsHtml = this.buildComponentDetailsHtmlWrapper(this.pickedComponentInfo, hooks);
 
       const data: InspectorMainData = {
         canGoPrevious: false,
@@ -570,7 +560,7 @@ export class HookInspector {
     const displayComponents = this.getDisplayComponents();
     const selectedInfo = this.currentInfo || displayComponents[0];
     const hooks = selectedInfo ? extractHooks(selectedInfo.fiber) : [];
-    const componentDetailsHtml = selectedInfo ? this.buildComponentDetailsHtml(selectedInfo, hooks) : '';
+    const componentDetailsHtml = selectedInfo ? this.buildComponentDetailsHtmlWrapper(selectedInfo, hooks) : '';
 
     // Build component list HTML based on view mode
     let componentListHtml: string;
@@ -883,7 +873,7 @@ export class HookInspector {
   private renderComponentItem(comp: ComponentRenderInfo, index: number): string {
     const isSelected = this.currentInfo === comp;
     const isBailedOut = comp.isBailedOut === true;
-    const changeDesc = this.getChangeDescription(comp.changes, comp);
+    const changeDesc = getChangeDescription(comp.changes, comp);
     const changeCount = comp.changes.length;
     const hasChanges = changeCount > 0;
 
@@ -903,14 +893,14 @@ export class HookInspector {
     return `
       <div class="rri-component-item ${selectedClass} ${changesClass} ${bailedOutClass}" data-action="select-component" data-index="${index}">
         <div class="rri-component-name">
-          ${isBailedOut ? '⏭️' : (isSelected ? '▼' : '▶')} ${this.escapeHtml(comp.componentName)}
+          ${isBailedOut ? '⏭️' : (isSelected ? '▼' : '▶')} ${escapeHtml(comp.componentName)}
           ${isSelected ? '<span class="rri-selected-badge">SELECTED</span>' : ''}
           ${isBailedOut ? '<span class="rri-bailed-out-badge">BAILED OUT</span>' : ''}
           ${hasChanges && !isBailedOut ? `<span class="rri-change-count">${changeCount}</span>` : ''}
         </div>
         <div class="rri-component-change">
-          ${isBailedOut ? 'Skipped (memoized/bailed out)' : this.escapeHtml(changeDesc)}
-          ${comp.changes.length > 0 && !isBailedOut ? `<div style="font-size: 10px; color: #718096; margin-top: 2px;">${this.escapeHtml(changeDetails)}</div>` : ''}
+          ${isBailedOut ? 'Skipped (memoized/bailed out)' : escapeHtml(changeDesc)}
+          ${comp.changes.length > 0 && !isBailedOut ? `<div style="font-size: 10px; color: #718096; margin-top: 2px;">${escapeHtml(changeDetails)}</div>` : ''}
           ${comp.didWork === false && comp.changes.length === 0 && !isBailedOut ? '<div style="font-size: 10px; color: #718096; margin-top: 2px;">Re-rendered due to parent changes</div>' : ''}
         </div>
       </div>
@@ -1010,550 +1000,16 @@ export class HookInspector {
     }
 
     const hooks = extractHooks(selectedInfo.fiber);
-    this.detailsContainerEl.innerHTML = this.buildComponentDetailsHtml(selectedInfo, hooks);
+    this.detailsContainerEl.innerHTML = this.buildComponentDetailsHtmlWrapper(selectedInfo, hooks);
   }
 
-  /**
-   * Escape HTML to prevent XSS
-   */
-  private escapeHtml(str: string): string {
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
+  private buildComponentDetailsHtmlWrapper(info: ComponentRenderInfo, hooks: any[]): string {
+    // Delegate to extracted pure function
+    return buildComponentDetailsHtml(info, hooks, this.pickedMode);
   }
 
-  private buildComponentDetailsHtml(info: ComponentRenderInfo, hooks: any[]): string {
-    const sourceLocation = this.getSourceLocation(info);
-    const changesHtml = this.pickedMode ? '' : this.buildChangesHtml(info);
-    const propsHtml = this.buildPropsHtml(info);
-    const hooksHtml = this.buildHooksHtml(hooks, this.pickedMode ? [] : info.changes);
-    const contextHtml = this.buildContextHtml(info);
-
-    const data: ComponentDetailsData = {
-      componentName: info.componentName,
-      sourceLocation,
-      changesHtml,
-      propsHtml,
-      hooksHtml,
-      contextHtml,
-      pickedMode: this.pickedMode,
-    };
-
-    return renderComponentDetails(data);
-  }
-
-  private getSourceLocation(info: ComponentRenderInfo): ComponentDetailsData['sourceLocation'] {
-    const componentName = info.componentName;
-    const baseComponentName = componentName.split(' (')[0];
-    const storage = getPrivateStorage();
-    const componentSource = storage.componentSources.get(baseComponentName);
-
-    if (componentSource) {
-      return {
-        fileName: componentSource.fileName,
-        lineNumber: componentSource.lineNumber,
-        shortFileName: componentSource.fileName.split('/').pop() || componentSource.fileName,
-        title: 'Click to open component definition in IDE',
-        isDefinition: true,
-      };
-    }
-
-    const debugSource = info.fiber._debugSource;
-    if (debugSource && debugSource.fileName) {
-      return {
-        fileName: debugSource.fileName,
-        lineNumber: debugSource.lineNumber || 1,
-        shortFileName: debugSource.fileName.split('/').pop() || debugSource.fileName,
-        title: 'JSX usage location (component definition not tracked)',
-        isDefinition: false,
-      };
-    }
-
-    return null;
-  }
-
-  private buildChangesHtml(info: ComponentRenderInfo): string {
-    const changes = info.changes.map(change => {
-      let label = '';
-      let changeClass = '';
-
-      if (change.type === 'hook' && change.hookName) {
-        label = `🔄 State: ${change.hookName}`;
-        changeClass = 'rri-hook-change';
-      } else if (change.type === 'props' && change.propName) {
-        label = `📦 Prop: ${change.propName}`;
-        changeClass = 'rri-prop-change';
-      } else if (change.type === 'state') {
-        label = `🔄 State: (class component)`;
-        changeClass = 'rri-state-change';
-      } else if (change.type === 'context') {
-        label = `🌐 Context`;
-        changeClass = 'rri-context-change';
-      } else if (change.type === 'parent') {
-        label = `👆 Parent Update`;
-        changeClass = 'rri-parent-change';
-      } else {
-        label = `🔄 ${change.type.charAt(0).toUpperCase() + change.type.slice(1)}`;
-        changeClass = 'rri-other-change';
-      }
-
-      const hasSource = !!(change.fileName && change.lineNumber);
-      const hasDiff = change.prevValue !== undefined;
-      const diffHtml = hasDiff ? this.buildDiffHtml(change.prevValue, change.nextValue) : '';
-
-      const changedDependencies = change.changedDependencies?.map((dep: { index: number; prevValue: any; nextValue: any }) => ({
-        index: dep.index,
-        prevValue: formatShortValue(dep.prevValue),
-        nextValue: formatShortValue(dep.nextValue),
-      }));
-
-      return {
-        type: change.type,
-        label,
-        changeClass,
-        hasSource,
-        fileName: change.fileName,
-        lineNumber: change.lineNumber,
-        shortFileName: change.fileName?.split('/').pop(),
-        hasDiff,
-        diffHtml,
-        changedDependencies,
-        nextDependenciesLength: change.nextDependencies?.length || 0,
-      };
-    });
-
-    const data: ChangesData = {
-      changes,
-      didWork: info.didWork,
-      reRenderReason: info.reRenderReason,
-    };
-
-    return renderChanges(data);
-  }
-
-  private buildDiffHtml(prevValue: any, nextValue: any): string {
-    // For primitive values, show inline diff
-    if (typeof prevValue !== 'object' || typeof nextValue !== 'object' || prevValue === null || nextValue === null) {
-      return renderDiff({
-        type: 'inline',
-        prevValue: formatValue(prevValue),
-        nextValue: formatValue(nextValue),
-      });
-    }
-
-    // For arrays
-    if (Array.isArray(prevValue) && Array.isArray(nextValue)) {
-      const lengthChanged = prevValue.length !== nextValue.length;
-      const added = nextValue.length - prevValue.length;
-      const detailHtml = this.buildDetailedDiffHtml(prevValue, nextValue);
-
-      return renderDiff({
-        type: 'array',
-        prevLength: prevValue.length,
-        nextLength: nextValue.length,
-        lengthChanged,
-        added,
-        detailHtml,
-      });
-    }
-
-    // For objects
-    if (typeof prevValue === 'object' && typeof nextValue === 'object') {
-      const prevKeys = Object.keys(prevValue);
-      const nextKeys = Object.keys(nextValue);
-      const allKeys = new Set([...prevKeys, ...nextKeys]);
-      let changedCount = 0;
-
-      allKeys.forEach(key => {
-        if (prevValue[key] !== nextValue[key]) {
-          changedCount++;
-        }
-      });
-
-      const detailHtml = this.buildDetailedDiffHtml(prevValue, nextValue);
-
-      return renderDiff({
-        type: 'object',
-        changedCount,
-        detailHtml,
-      });
-    }
-
-    // Fallback
-    return renderDiff({
-      type: 'inline',
-      prevValue: formatValue(prevValue),
-      nextValue: formatValue(nextValue),
-    });
-  }
-
-  /**
-   * Get a safe type description for a value
-   */
-  private getValueType(value: any): string {
-    if (value === null) return 'null';
-    if (value === undefined) return 'undefined';
-    if (Array.isArray(value)) {
-      if (value.length === 0) return '[]';
-      const firstType = this.getValueType(value[0]);
-      return `${firstType}[]`;
-    }
-    if (value instanceof Date) return 'Date';
-    if (typeof value === 'function') return `Function`;
-    if (typeof value === 'object') {
-      const constructor = value.constructor?.name;
-      if (constructor && constructor !== 'Object') return constructor;
-      return 'Object';
-    }
-    return typeof value;
-  }
-
-  /**
-   * Get a schema representation of an object (keys + types)
-   */
-  private getObjectSchema(obj: any, depth = 0, maxDepth = 2): string {
-    if (obj === null) return 'null';
-    if (obj === undefined) return 'undefined';
-    if (typeof obj !== 'object') return this.getValueType(obj);
-    if (Array.isArray(obj)) {
-      if (obj.length === 0) return '[]';
-      return `${this.getValueType(obj[0])}[${obj.length}]`;
-    }
-    if (obj instanceof Date) return 'Date';
-
-    if (depth >= maxDepth) return '{...}';
-
-    const keys = Object.keys(obj);
-    if (keys.length === 0) return '{}';
-
-    const entries = keys.slice(0, 6).map(key => {
-      const valueType = typeof obj[key] === 'object' && obj[key] !== null
-        ? this.getObjectSchema(obj[key], depth + 1, maxDepth)
-        : this.getValueType(obj[key]);
-      return `${key}: ${valueType}`;
-    });
-
-    if (keys.length > 6) {
-      entries.push(`... +${keys.length - 6} more`);
-    }
-
-    return `{ ${entries.join(', ')} }`;
-  }
-
-  /**
-   * Safely stringify a value, handling circular refs and non-serializable values
-   */
-  private safeStringify(value: any, seen = new WeakSet()): string {
-    if (value === null) return 'null';
-    if (value === undefined) return 'undefined';
-    if (typeof value === 'function') return `[Function: ${value.name || 'anonymous'}]`;
-    if (typeof value === 'symbol') return value.toString();
-    if (value instanceof Date) return value.toISOString();
-    if (typeof value !== 'object') return JSON.stringify(value);
-
-    // Handle circular references
-    if (seen.has(value)) return '[Circular]';
-    seen.add(value);
-
-    if (Array.isArray(value)) {
-      const items = value.slice(0, 10).map(item => this.safeStringify(item, seen));
-      if (value.length > 10) items.push(`... +${value.length - 10} more`);
-      return `[${items.join(', ')}]`;
-    }
-
-    // Handle objects
-    const entries = Object.entries(value).slice(0, 10).map(([k, v]) => {
-      return `${JSON.stringify(k)}: ${this.safeStringify(v, seen)}`;
-    });
-    if (Object.keys(value).length > 10) {
-      entries.push(`... +${Object.keys(value).length - 10} more`);
-    }
-    return `{${entries.join(', ')}}`;
-  }
-
-  /**
-   * Build an expandable tree view for inspecting complex objects
-   */
-  private buildInspectionTree(value: any, depth = 0, seen = new WeakSet()): string {
-    const indent = '  '.repeat(depth);
-
-    if (value === null) return `<span class="rri-tree-null">null</span>`;
-    if (value === undefined) return `<span class="rri-tree-undefined">undefined</span>`;
-    if (typeof value === 'function') {
-      return `<span class="rri-tree-function">[Function: ${this.escapeHtml(value.name || 'anonymous')}]</span>`;
-    }
-    if (typeof value === 'symbol') {
-      return `<span class="rri-tree-symbol">${this.escapeHtml(value.toString())}</span>`;
-    }
-    if (value instanceof Date) {
-      return `<span class="rri-tree-date">${this.escapeHtml(value.toISOString())}</span>`;
-    }
-    if (typeof value === 'string') {
-      return `<span class="rri-tree-string">"${this.escapeHtml(value)}"</span>`;
-    }
-    if (typeof value === 'number') {
-      return `<span class="rri-tree-number">${value}</span>`;
-    }
-    if (typeof value === 'boolean') {
-      return `<span class="rri-tree-boolean">${value}</span>`;
-    }
-
-    if (typeof value !== 'object') {
-      return `<span class="rri-tree-primitive">${this.escapeHtml(String(value))}</span>`;
-    }
-
-    // Handle circular references
-    if (seen.has(value)) {
-      return `<span class="rri-tree-circular">[Circular]</span>`;
-    }
-    seen.add(value);
-
-    if (Array.isArray(value)) {
-      if (value.length === 0) return `<span class="rri-tree-empty">[]</span>`;
-      if (depth >= 3) return `<span class="rri-tree-collapsed">[Array(${value.length})]</span>`;
-
-      const items = value.slice(0, 20).map((item, i) =>
-        `<div class="rri-tree-item">${indent}  <span class="rri-tree-key">${i}:</span> ${this.buildInspectionTree(item, depth + 1, seen)}</div>`
-      ).join('');
-      const more = value.length > 20 ? `<div class="rri-tree-more">${indent}  ... +${value.length - 20} more items</div>` : '';
-      return `<span class="rri-tree-bracket">[</span>\n${items}${more}${indent}<span class="rri-tree-bracket">]</span>`;
-    }
-
-    // Object
-    const keys = Object.keys(value);
-    if (keys.length === 0) return `<span class="rri-tree-empty">{}</span>`;
-    if (depth >= 3) return `<span class="rri-tree-collapsed">{...${keys.length} keys}</span>`;
-
-    const entries = keys.slice(0, 20).map(key => {
-      const escapedKey = this.escapeHtml(key);
-      return `<div class="rri-tree-item">${indent}  <span class="rri-tree-key">${escapedKey}:</span> ${this.buildInspectionTree(value[key], depth + 1, seen)}</div>`;
-    }).join('');
-    const more = keys.length > 20 ? `<div class="rri-tree-more">${indent}  ... +${keys.length - 20} more keys</div>` : '';
-    return `<span class="rri-tree-bracket">{</span>\n${entries}${more}${indent}<span class="rri-tree-bracket">}</span>`;
-  }
-
-  private buildDetailedDiffHtml(prevValue: any, nextValue: any, hookIndex?: number): string {
-    try {
-      const prevStr = JSON.stringify(prevValue, null, 2);
-      const nextStr = JSON.stringify(nextValue, null, 2);
-      const isSmall = prevStr.length < 100 && nextStr.length < 100;
-
-      return renderDiffDetail({ isSmall, prevStr, nextStr });
-    } catch {
-      // JSON.stringify failed - show schema fallback with inspect option
-      const prevSchema = this.getObjectSchema(prevValue);
-      const nextSchema = this.getObjectSchema(nextValue);
-
-      const inspectAttr = hookIndex !== undefined ? `data-hook-index="${hookIndex}"` : '';
-
-      return `
-        <div class="rri-diff-fallback">
-          <div class="rri-schema-diff">
-            <div class="rri-schema-row">
-              <span class="rri-schema-label">Before:</span>
-              <code class="rri-schema-value">${this.escapeHtml(prevSchema)}</code>
-            </div>
-            <div class="rri-schema-row">
-              <span class="rri-schema-label">After:</span>
-              <code class="rri-schema-value">${this.escapeHtml(nextSchema)}</code>
-            </div>
-          </div>
-          <details class="rri-inspect-details">
-            <summary class="rri-inspect-btn" ${inspectAttr}>🔍 Inspect values</summary>
-            <div class="rri-inspection-panel">
-              <div class="rri-inspection-section">
-                <div class="rri-inspection-label">Before:</div>
-                <div class="rri-inspection-tree">${this.buildInspectionTree(prevValue)}</div>
-              </div>
-              <div class="rri-inspection-section">
-                <div class="rri-inspection-label">After:</div>
-                <div class="rri-inspection-tree">${this.buildInspectionTree(nextValue)}</div>
-              </div>
-            </div>
-          </details>
-        </div>
-      `;
-    }
-  }
-
-  private buildPropsHtml(info: ComponentRenderInfo): string {
-    if (!info.fiber.memoizedProps) return '';
-
-    const rawProps = info.fiber.memoizedProps;
-    const changedProps = new Set(info.changes.filter(c => c.type === 'props').map(c => c.propName));
-    const propEntries = Object.entries(rawProps).filter(([key]) => key !== 'children');
-
-    if (propEntries.length === 0) return '';
-
-    const storage = getPrivateStorage();
-    const propSources = storage.componentPropSources.get(info.componentName);
-
-    const props = propEntries.map(([key, value]) => {
-      const isChanged = changedProps.has(key);
-      const change = info.changes.find(c => c.type === 'props' && c.propName === key);
-      const propSource = propSources?.get(key);
-      const hasSource = !!(propSource && propSource.fileName && propSource.lineNumber);
-
-      return {
-        name: key,
-        formattedValue: formatValue(value),
-        isChanged,
-        hasSource,
-        fileName: propSource?.fileName,
-        lineNumber: propSource?.lineNumber,
-        shortFileName: propSource?.fileName?.split('/').pop(),
-        change: change ? {
-          prevValue: formatValue(change.prevValue),
-          nextValue: formatValue(change.nextValue),
-        } : undefined,
-      };
-    });
-
-    const data: PropsData = { props };
-    return renderProps(data);
-  }
-
-  private buildHooksHtml(hooks: any[], changes: any[]): string {
-    if (hooks.length === 0) {
-      return renderHooks({ hooks: [], changedHooks: [] });
-    }
-
-    const changedHookIndices = new Set(changes.filter(c => c.type === 'hook').map(c => c.hookIndex));
-
-    const buildHookHtml = (hook: any, isChangedSection: boolean): string => {
-      const isChanged = changedHookIndices.has(hook.index);
-      const change = changes.find(c => c.type === 'hook' && c.hookIndex === hook.index);
-      const hasSource = !!hook.fileName;
-      const isEffectHook = hook.type === 'useEffect' || hook.type === 'useLayoutEffect';
-
-      const changedDependencies = change?.changedDependencies?.map((dep: { index: number; prevValue: any; nextValue: any }) => ({
-        index: dep.index,
-        prevValue: formatShortValue(dep.prevValue),
-        nextValue: formatShortValue(dep.nextValue),
-      }));
-
-      const data: HookItemData = {
-        index: hook.index,
-        name: hook.name || `Hook ${hook.index}`,
-        type: hook.type,
-        isChanged,
-        isChangedSection,
-        hasSource,
-        isEffectHook,
-        fileName: hook.fileName,
-        lineNumber: hook.lineNumber || 1,
-        shortFileName: hook.fileName?.split('/').pop(),
-        formattedValue: formatValue(hook.value),
-        change: change ? {
-          prevValue: formatValue(change.prevValue),
-          nextValue: formatValue(change.nextValue),
-        } : undefined,
-        changedDependencies,
-        nextDependenciesLength: change?.nextDependencies?.length || 0,
-        dependencies: hook.dependencies ? JSON.stringify(hook.dependencies) : undefined,
-      };
-
-      return renderHookItem(data);
-    };
-
-    const changedHooks = hooks
-      .filter(hook => changedHookIndices.has(hook.index))
-      .map(hook => ({ html: buildHookHtml(hook, true) }));
-
-    const allHooks = hooks.map(hook => ({ html: buildHookHtml(hook, false) }));
-
-    const data: HooksData = {
-      hooks: allHooks,
-      changedHooks,
-    };
-
-    return renderHooks(data);
-  }
-
-  private buildContextHtml(info: ComponentRenderInfo): string {
-    try {
-      const contexts = extractContextValues(info.fiber);
-
-      // Find context changes from the render changes
-      const contextChanges = info.changes.filter(c => c.type === 'context');
-
-      const data: ContextData = {
-        contexts: contexts.map(ctx => ({
-          name: ctx.name,
-          value: formatValue(ctx.value),
-        })),
-        changedContexts: contextChanges.map(c => ({
-          name: c.contextName || 'Unknown',
-          prevValue: formatValue(c.prevValue),
-          nextValue: formatValue(c.nextValue),
-        })),
-      };
-
-      return renderContext(data);
-    } catch {
-      return renderContext({ contexts: [] });
-    }
-  }
-
-  private getChangeDescription(changes: any[], componentInfo?: any): string {
-    // If no changes but component info shows it didn't do work, it re-rendered due to parent
-    if ((!changes || changes.length === 0) && componentInfo?.didWork === false) {
-      return '👆 Parent re-rendered';
-    }
-
-    if (!changes || changes.length === 0) {
-      return '🔄 No changes detected';
-    }
-
-    // Show all types of changes with specific details
-    const descriptions: string[] = [];
-
-    changes.forEach(change => {
-      if (change.type === 'hook' && change.hookName) {
-        const diff = this.formatCompactDiff(change.prevValue, change.nextValue);
-        descriptions.push(`🔄 ${change.hookName}${diff ? ` ${diff}` : ''}`);
-      } else if (change.type === 'props' && change.propName) {
-        const diff = this.formatCompactDiff(change.prevValue, change.nextValue);
-        descriptions.push(`📦 ${change.propName}${diff ? ` ${diff}` : ''}`);
-      } else if (change.type === 'state') {
-        const diff = this.formatCompactDiff(change.prevValue, change.nextValue);
-        descriptions.push(`🔄 State${diff ? ` ${diff}` : ''}`);
-      } else if (change.type === 'context') {
-        const name = change.contextName || 'Context';
-        const diff = this.formatCompactDiff(change.prevValue, change.nextValue);
-        descriptions.push(`🌐 ${name}${diff ? ` ${diff}` : ''}`);
-      } else if (change.type === 'parent') {
-        descriptions.push('👆 Parent re-rendered');
-      }
-    });
-
-    // Remove duplicates and join
-    const uniqueDescriptions = [...new Set(descriptions)];
-
-    if (uniqueDescriptions.length === 1) {
-      return uniqueDescriptions[0];
-    } else {
-      return uniqueDescriptions.join(' + ');
-    }
-  }
-
-  private formatCompactDiff(prevValue: any, nextValue: any): string {
-    if (prevValue === undefined || nextValue === undefined) return '';
-
-    // For primitives, use simple arrow notation
-    if (typeof prevValue !== 'object' || typeof nextValue !== 'object' || prevValue === null || nextValue === null) {
-      return `(${formatShortValue(prevValue)} → ${formatShortValue(nextValue)})`;
-    }
-
-    // For objects/arrays, show a compact representation
-    if (Array.isArray(prevValue) && Array.isArray(nextValue)) {
-      if (prevValue.length !== nextValue.length) {
-        return `([${prevValue.length} items] → [${nextValue.length} items])`;
-      }
-    }
-
-    return `(changed)`;
-  }
+  // Extracted methods are now in ./inspector/renderers/ComponentDetailsRenderer.ts
+  // and ./inspector/renderers/ValueInspector.ts
 
   private openInIDE(fileName: string, lineNumber: number): void {
     const toolbarIDE = this.toolbar?.getSelectedIDE();

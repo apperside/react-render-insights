@@ -31,6 +31,7 @@ npm install @react-render-insights/core @react-render-insights/babel-plugin
 2. **Initialize in your app**:
 ```javascript
 import { init } from '@react-render-insights/core';
+import '@react-render-insights/core/dist/styles.css';
 
 // Basic initialization
 init();
