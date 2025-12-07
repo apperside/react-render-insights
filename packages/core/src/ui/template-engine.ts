@@ -350,6 +350,7 @@ export function renderCommitBarChart(data: CommitBarChartData): string {
 
 /**
  * Format a value for display in the inspector
+ * Handles circular references gracefully
  */
 export function formatValue(value: unknown): string {
   if (value === undefined) return 'undefined';
@@ -357,9 +358,35 @@ export function formatValue(value: unknown): string {
   if (typeof value === 'function') return '[Function]';
 
   try {
+    // Try standard JSON.stringify first
     return JSON.stringify(value, null, 2);
   } catch {
-    return String(value);
+    // Handle circular references with a custom replacer
+    try {
+      const seen = new WeakSet();
+      return JSON.stringify(value, (_key, val) => {
+        if (typeof val === 'object' && val !== null) {
+          if (seen.has(val)) {
+            return '[Circular]';
+          }
+          seen.add(val);
+        }
+        if (typeof val === 'function') {
+          return '[Function]';
+        }
+        return val;
+      }, 2);
+    } catch {
+      // Final fallback
+      if (Array.isArray(value)) {
+        return `[Array(${value.length})]`;
+      }
+      if (typeof value === 'object') {
+        const name = value?.constructor?.name || 'Object';
+        return `[${name}]`;
+      }
+      return String(value);
+    }
   }
 }
 

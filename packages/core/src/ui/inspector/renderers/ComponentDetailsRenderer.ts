@@ -365,7 +365,7 @@ export function buildHooksHtml(hooks: any[], changes: any[]): string {
         : undefined,
       changedDependencies,
       nextDependenciesLength: change?.nextDependencies?.length || 0,
-      dependencies: hook.dependencies ? JSON.stringify(hook.dependencies) : undefined,
+      dependencies: hook.dependencies ? formatValue(hook.dependencies) : undefined,
     };
 
     return renderHookItem(data);

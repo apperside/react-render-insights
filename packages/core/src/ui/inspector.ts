@@ -244,7 +244,13 @@ export class HookInspector {
   }
 
   public navigateToCycle(index: number): void {
+    console.log('[RRI] navigateToCycle called:', {
+      requestedIndex: index,
+      currentCycleIndex: this.currentCycleIndex,
+      historyLength: this.renderCycleHistory.length,
+    });
     if (index < 0 || index >= this.renderCycleHistory.length || index === this.currentCycleIndex) {
+      console.log('[RRI] navigateToCycle early return - index invalid or same as current');
       return;
     }
     this.currentCycleIndex = index;
@@ -357,6 +363,7 @@ export class HookInspector {
     if (!actionElement) return;
 
     const action = actionElement.getAttribute('data-action');
+    console.log('[RRI] handleClick action:', action);
 
     switch (action) {
       case 'close':
