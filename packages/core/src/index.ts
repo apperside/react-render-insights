@@ -17,7 +17,9 @@ import { yieldToMain } from './utils/scheduler';
 import { ConfigurationError } from './errors';
 import { INSIGHTS_SYMBOL, getPrivateStorage, clearPrivateStorage } from './private-storage';
 import type { ReactDebugOptions, FiberRoot, Fiber, ComponentRenderInfo } from './types';
-import './ui/styles.css';
+import { injectStyles } from './ui/inject-styles';
+import styles from './ui/styles.css';
+import { DEFAULT_CACHE_SIZE, FIBER_PROCESSING_CHUNK_SIZE } from './constants';
 
 // Re-export for external use
 export { INSIGHTS_SYMBOL, getPrivateStorage } from './private-storage';
@@ -72,7 +74,7 @@ function validateOptions(options: unknown): ReactDebugOptions {
     highlightRenders: opts.highlightRenders ?? true,
     logToConsole: opts.logToConsole ?? false,
     logLevel: opts.logLevel ?? 'warn',
-    maxCacheSize: opts.maxCacheSize ?? 1000,
+    maxCacheSize: opts.maxCacheSize ?? DEFAULT_CACHE_SIZE,
   };
 }
 
@@ -96,9 +98,13 @@ class ReactRenderInsights {
   private pendingUIUpdate: number | null = null;
   private currentFiberRoot?: FiberRoot;
   private commitGeneration = 0;
+  private cleanupFunctions: (() => void)[] = [];
 
   constructor(options: ReactDebugOptions = {}) {
     try {
+      // Inject CSS styles at runtime (no manual CSS import required)
+      injectStyles(styles);
+
       // Validate and normalize options
       this.options = validateOptions(options);
 
@@ -119,7 +125,7 @@ class ReactRenderInsights {
       }
 
       // Initialize render tracker with cache size
-      this.renderTracker = new RenderTracker(this.options.maxCacheSize ?? 1000);
+      this.renderTracker = new RenderTracker(this.options.maxCacheSize ?? DEFAULT_CACHE_SIZE);
 
       logger.info('React Render Insights initializing...', {
         version: '0.1.0',
@@ -208,7 +214,8 @@ class ReactRenderInsights {
       }
 
       // Listen to render events for highlights and logging only
-      this.renderTracker?.onRender((info) => {
+      // Store unsubscribe function for cleanup on destroy
+      const unsubscribeRender = this.renderTracker?.onRender((info) => {
         // Visual highlight - only highlight components that actually did work
         if (this.highlightEnabled && this.overlay && this.options.highlightRenders && info.didWork) {
           this.overlay.highlight(info);
@@ -223,6 +230,9 @@ class ReactRenderInsights {
           });
         }
       });
+      if (unsubscribeRender) {
+        this.cleanupFunctions.push(unsubscribeRender);
+      }
 
       logger.info('React Render Insights ready!');
     } catch (error) {
@@ -276,6 +286,12 @@ class ReactRenderInsights {
             lineNumber,
           });
 
+          // Update reverse lookup index for O(1) lookup by component name
+          if (!storage.componentNameIndex.has(componentName)) {
+            storage.componentNameIndex.set(componentName, new Set());
+          }
+          storage.componentNameIndex.get(componentName)!.add(registryKey);
+
           logger.debug(
             `Registered hook "${hookName || `(${hookType})`}" (${hookType}) at index ${hookIndex} in ${componentName}`,
             fileName ? `at ${fileName}:${lineNumber}` : ''
@@ -328,9 +344,15 @@ class ReactRenderInsights {
   /**
    * Process a commit asynchronously with chunked fiber traversal
    * Yields to the main thread between chunks to allow UI events to be processed
+   *
+   * @remarks
+   * Uses local arrays during processing to avoid race conditions.
+   * Only assigns to class properties atomically when processing is complete.
+   * If a newer commit arrives mid-processing, we abort cleanly without
+   * corrupting the class state with partial data.
    */
   private async processCommitAsync(root: FiberRoot, generation: number): Promise<void> {
-    const CHUNK_SIZE = 50;
+    const CHUNK_SIZE = FIBER_PROCESSING_CHUNK_SIZE;
 
     try {
       const current = root.current;
@@ -339,14 +361,17 @@ class ReactRenderInsights {
       this.currentFiberRoot = root;
       this.picker?.setRoot(root);
 
-      // Start new render cycle
-      this.currentRenderCycle = [];
-      this.bailedOutComponents = [];
+      // Increment counters immediately (they always increment per commit)
       this.renderCycleCount++;
       this.renderCount++;
 
       // Update toolbar render count
       this.toolbar?.incrementRenderCount();
+
+      // Use LOCAL arrays during processing to avoid race conditions
+      // Only assign to class properties atomically when complete
+      const localRenderCycle: ComponentRenderInfo[] = [];
+      const localBailedOut: ComponentRenderInfo[] = [];
 
       // Use a Set to track seen DOM nodes to avoid StrictMode duplicates
       const seenDOMNodes = new Set<HTMLElement>();
@@ -361,7 +386,7 @@ class ReactRenderInsights {
         // Note: We do NOT abort on pause - we complete the current cycle for data consistency
         if (this.commitGeneration !== generation) {
           logger.debug('Processing aborted: new commit arrived');
-          return;
+          return; // Clean abort - no partial state written to class properties
         }
 
         // Process this chunk synchronously
@@ -376,19 +401,19 @@ class ReactRenderInsights {
                 const domNode = getDOMNode(fiber);
                 if (domNode && !seenDOMNodes.has(domNode)) {
                   seenDOMNodes.add(domNode);
-                  this.currentRenderCycle.push(componentInfo);
+                  localRenderCycle.push(componentInfo);
                 } else if (!domNode) {
                   // No DOM node - include anyway (might be a wrapper component)
-                  this.currentRenderCycle.push(componentInfo);
+                  localRenderCycle.push(componentInfo);
                 }
               } else {
                 // Component bailed out - track separately
                 const domNode = getDOMNode(fiber);
                 if (domNode && !seenBailedOutDOMNodes.has(domNode)) {
                   seenBailedOutDOMNodes.add(domNode);
-                  this.bailedOutComponents.push({ ...componentInfo, isBailedOut: true });
+                  localBailedOut.push({ ...componentInfo, isBailedOut: true });
                 } else if (!domNode) {
-                  this.bailedOutComponents.push({ ...componentInfo, isBailedOut: true });
+                  localBailedOut.push({ ...componentInfo, isBailedOut: true });
                 }
               }
             }
@@ -404,10 +429,15 @@ class ReactRenderInsights {
         }
       }
 
-      // Check if stale before UI update
+      // Final stale check before committing to class state
       if (this.commitGeneration !== generation) {
         return;
       }
+
+      // ATOMIC assignment - only when processing is complete
+      // This prevents partial data from being visible to the inspector
+      this.currentRenderCycle = localRenderCycle;
+      this.bailedOutComponents = localBailedOut;
 
       // After traversing, batch UI updates using requestAnimationFrame
       // This prevents UI slowdown when many components render rapidly
@@ -481,6 +511,16 @@ class ReactRenderInsights {
         cancelAnimationFrame(this.pendingUIUpdate);
         this.pendingUIUpdate = null;
       }
+
+      // Call all cleanup/unsubscribe functions to prevent memory leaks
+      this.cleanupFunctions.forEach((cleanup) => {
+        try {
+          cleanup();
+        } catch (error) {
+          logger.error('Error during cleanup function', error);
+        }
+      });
+      this.cleanupFunctions = [];
 
       this.toolbar?.unmount();
       this.overlay?.clear();

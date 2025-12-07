@@ -1,6 +1,79 @@
 /**
  * Custom error classes for React Render Insights
+ *
+ * ## Error Handling Strategy
+ *
+ * This library uses a consistent error handling approach across all modules:
+ *
+ * ### 1. Public API Functions (exported, called by user code)
+ * - THROW on invalid inputs (configuration errors, invalid arguments)
+ * - Return Result<T, Error> or null for recoverable failures
+ * - Document throws in JSDoc with @throws tag
+ *
+ * ### 2. Internal Critical Functions (core logic, data integrity)
+ * - THROW on invariant violations (corrupted state, impossible conditions)
+ * - Callers MUST handle with try/catch
+ * - Examples: isComponent (invalid fiber = programmer error)
+ *
+ * ### 3. Internal Tolerant Functions (best-effort, graceful degradation)
+ * - Return null/empty and LOG warning
+ * - Should NOT throw - used in hot paths or during recovery
+ * - Examples: extractHooks, extractContextValues
+ *
+ * ### 4. Event Handlers / Callbacks (UI, user interaction)
+ * - Catch ALL errors to prevent UI crashes
+ * - Log error and continue
+ * - Never surface to user unless actionable
  */
+
+// ============================================================================
+// Result Type for Functional Error Handling
+// ============================================================================
+
+/**
+ * Result type for operations that can fail in expected ways.
+ * Use this for functions where failure is a valid outcome, not an exception.
+ *
+ * @example
+ * ```typescript
+ * function parseConfig(input: string): Result<Config, ConfigurationError> {
+ *   try {
+ *     const config = JSON.parse(input);
+ *     return ok(config);
+ *   } catch (e) {
+ *     return err(new ConfigurationError('Invalid JSON'));
+ *   }
+ * }
+ *
+ * const result = parseConfig(userInput);
+ * if (result.success) {
+ *   console.log(result.value); // Config
+ * } else {
+ *   console.error(result.error); // ConfigurationError
+ * }
+ * ```
+ */
+export type Result<T, E = Error> =
+  | { success: true; value: T }
+  | { success: false; error: E };
+
+/**
+ * Create a successful Result
+ */
+export function ok<T>(value: T): Result<T, never> {
+  return { success: true, value };
+}
+
+/**
+ * Create a failed Result
+ */
+export function err<E>(error: E): Result<never, E> {
+  return { success: false, error };
+}
+
+// ============================================================================
+// Error Classes
+// ============================================================================
 
 /**
  * Base error class for all React Render Insights errors

@@ -15,24 +15,29 @@ const HOOK_NAMES = new Set([
 ]);
 
 module.exports = function({ types: babelTypes }) {
-  let hookIndex = 0;
-  let currentComponentName = null;
-
   return {
     name: 'react-render-insights',
+
+    // Initialize per-file state to avoid parallel build issues
+    pre(file) {
+      file.set('hookIndex', 0);
+      file.set('currentComponentName', null);
+    },
+
     visitor: {
       // Track the current component being processed
       FunctionDeclaration(path, state) {
         if (isReactComponent(path)) {
-          currentComponentName = path.node.id?.name || 'Anonymous';
-          hookIndex = 0;
+          const componentName = path.node.id?.name || 'Anonymous';
+          state.file.set('currentComponentName', componentName);
+          state.file.set('hookIndex', 0);
 
           // Register component definition location
-          if (currentComponentName !== 'Anonymous') {
+          if (componentName !== 'Anonymous') {
             const loc = path.node.loc;
             const fileName = state.file.opts.filename || 'unknown';
             const lineNumber = loc ? loc.start.line : 0;
-            injectComponentRegistration(path, currentComponentName, fileName, lineNumber);
+            injectComponentRegistration(path, componentName, fileName, lineNumber);
           }
         }
       },
@@ -41,21 +46,23 @@ module.exports = function({ types: babelTypes }) {
         if (isReactComponent(path)) {
           // Try to get name from variable declarator or property
           const parent = path.parentPath;
+          let componentName;
           if (parent.isVariableDeclarator()) {
-            currentComponentName = parent.node.id.name;
+            componentName = parent.node.id.name;
           } else if (parent.isObjectProperty()) {
-            currentComponentName = parent.node.key.name;
+            componentName = parent.node.key.name;
           } else {
-            currentComponentName = 'Anonymous';
+            componentName = 'Anonymous';
           }
-          hookIndex = 0;
+          state.file.set('currentComponentName', componentName);
+          state.file.set('hookIndex', 0);
 
           // Register component definition location
-          if (currentComponentName !== 'Anonymous') {
+          if (componentName !== 'Anonymous') {
             const loc = parent.node.loc || path.node.loc;
             const fileName = state.file.opts.filename || 'unknown';
             const lineNumber = loc ? loc.start.line : 0;
-            injectComponentRegistration(path, currentComponentName, fileName, lineNumber);
+            injectComponentRegistration(path, componentName, fileName, lineNumber);
           }
         }
       },
@@ -63,19 +70,21 @@ module.exports = function({ types: babelTypes }) {
       ArrowFunctionExpression(path, state) {
         if (isReactComponent(path)) {
           const parent = path.parentPath;
+          let componentName;
           if (parent.isVariableDeclarator()) {
-            currentComponentName = parent.node.id.name;
+            componentName = parent.node.id.name;
           } else {
-            currentComponentName = 'Anonymous';
+            componentName = 'Anonymous';
           }
-          hookIndex = 0;
+          state.file.set('currentComponentName', componentName);
+          state.file.set('hookIndex', 0);
 
           // Register component definition location
-          if (currentComponentName !== 'Anonymous') {
+          if (componentName !== 'Anonymous') {
             const loc = parent.node.loc || path.node.loc;
             const fileName = state.file.opts.filename || 'unknown';
             const lineNumber = loc ? loc.start.line : 0;
-            injectComponentRegistration(path, currentComponentName, fileName, lineNumber);
+            injectComponentRegistration(path, componentName, fileName, lineNumber);
           }
         }
       },
@@ -91,6 +100,10 @@ module.exports = function({ types: babelTypes }) {
 
         const hookName = node.callee.name || node.callee.property?.name;
         const variableName = extractVariableName(path);
+
+        // Read per-file state
+        const currentComponentName = state.file.get('currentComponentName');
+        const hookIndex = state.file.get('hookIndex');
 
         // Only skip if we're not inside a component
         // We still want to register hooks without variable names (like useEffect())
@@ -141,7 +154,7 @@ module.exports = function({ types: babelTypes }) {
           );
 
           parentStatement.insertAfter(trackingCall);
-          hookIndex++;
+          state.file.set('hookIndex', hookIndex + 1);
         }
       },
 
@@ -268,43 +281,117 @@ function extractVariableName(path) {
   return null;
 }
 
-// Check if a function is a React component
+/**
+ * Check if a node contains JSX anywhere in its expression tree
+ * Handles conditional expressions, logical expressions, and parenthesized expressions
+ */
+function containsJSX(node) {
+  if (!node) return false;
+
+  // Direct JSX
+  if (t.isJSXElement(node) || t.isJSXFragment(node)) {
+    return true;
+  }
+
+  // Conditional: condition ? <A /> : <B />
+  if (t.isConditionalExpression(node)) {
+    return containsJSX(node.consequent) || containsJSX(node.alternate);
+  }
+
+  // Logical: condition && <div /> or condition || <fallback />
+  if (t.isLogicalExpression(node)) {
+    return containsJSX(node.left) || containsJSX(node.right);
+  }
+
+  // Parenthesized: (<div />)
+  if (t.isParenthesizedExpression(node)) {
+    return containsJSX(node.expression);
+  }
+
+  return false;
+}
+
+/**
+ * Get the component name from a function path
+ */
+function getComponentName(path) {
+  const { node } = path;
+
+  // Function declaration: function MyComponent() {}
+  if (node.id?.name) {
+    return node.id.name;
+  }
+
+  // Variable assignment: const MyComponent = () => {}
+  const parent = path.parentPath;
+  if (parent?.isVariableDeclarator() && parent.node.id?.name) {
+    return parent.node.id.name;
+  }
+
+  return null;
+}
+
+/**
+ * Check if a function is a React component
+ *
+ * Handles:
+ * - Multiple return statements (any JSX return = component)
+ * - Implicit arrow function returns: () => <div />
+ * - Conditional expressions: () => cond ? <A /> : <B />
+ * - Logical expressions: () => cond && <div />
+ * - Early exit for performance
+ * - Skips nested functions to avoid false positives
+ */
 function isReactComponent(path) {
   const { node } = path;
 
-  // Must return JSX
+  // First, check naming convention (cheap check first)
+  const name = getComponentName(path);
+  if (!name || !/^[A-Z]/.test(name)) {
+    return false;
+  }
+
+  // Check for arrow function with implicit return (body is not a block)
+  if (t.isArrowFunctionExpression(node) && !t.isBlockStatement(node.body)) {
+    const body = node.body;
+
+    // Direct JSX: () => <div />
+    if (t.isJSXElement(body) || t.isJSXFragment(body)) {
+      return true;
+    }
+
+    // Conditional/logical with JSX: () => cond && <div /> or () => cond ? <A /> : <B />
+    if (containsJSX(body)) {
+      return true;
+    }
+
+    return false;
+  }
+
+  // For block bodies, check return statements
   let returnsJSX = false;
 
   path.traverse({
+    // Skip nested functions - they might be child components or callbacks
+    'FunctionDeclaration|FunctionExpression|ArrowFunctionExpression'(nestedPath) {
+      nestedPath.skip();
+    },
+
     ReturnStatement(returnPath) {
+      if (returnsJSX) return; // Already found JSX
+
       const argument = returnPath.node.argument;
-      if (argument && (t.isJSXElement(argument) || t.isJSXFragment(argument))) {
+      if (!argument) return; // return; or return undefined;
+
+      // Check if return contains JSX (handles direct JSX, conditionals, and logical expressions)
+      if (containsJSX(argument)) {
         returnsJSX = true;
-        returnPath.stop();
+        returnPath.stop(); // Early exit for performance
       }
     }
   });
 
-  if (!returnsJSX) {
-    return false;
-  }
-
-  // Function name should start with capital letter (component convention)
-  const name = node.id?.name;
-  if (name && /^[A-Z]/.test(name)) {
-    return true;
-  }
-
-  // Or be assigned to a variable with capital letter
-  const parent = path.parentPath;
-  if (parent.isVariableDeclarator()) {
-    const varName = parent.node.id.name;
-    if (varName && /^[A-Z]/.test(varName)) {
-      return true;
-    }
-  }
-
-  return false;
+  return returnsJSX;
 }
 
 // Inject component registration call at the top of the program

@@ -3,6 +3,8 @@
  * Prevents memory leaks by limiting cache size
  */
 
+import { DEFAULT_CACHE_SIZE } from '../constants';
+
 /**
  * LRU Cache with maximum size limit
  * When cache is full, oldest entry is evicted
@@ -21,7 +23,7 @@ export class LRUCache<K, V> {
   private maxSize: number;
   private cache: Map<K, V>;
 
-  constructor(maxSize: number = 1000) {
+  constructor(maxSize: number = DEFAULT_CACHE_SIZE) {
     if (maxSize <= 0) {
       throw new Error('LRU Cache maxSize must be positive');
     }

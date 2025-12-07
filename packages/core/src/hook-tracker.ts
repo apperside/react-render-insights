@@ -10,14 +10,36 @@ import { HookExtractionError } from './errors';
 import { logger } from './utils/logger';
 import { getPrivateStorage } from './private-storage';
 import { getComponentName } from './fiber-utils';
+import { getReactVersion, isReact18OrNewer } from './react-version';
+import {
+  MAX_HOOKS_SAFETY_LIMIT,
+  MEMO_CALLBACK_STATE_LENGTH,
+  MEMO_VALUE_INDEX,
+  MEMO_DEPS_INDEX,
+  USE_TRANSITION_STATE_LENGTH,
+  REF_OBJECT_KEY_COUNT,
+  MAX_CONTEXT_KEYS_IN_NAME,
+  EFFECT_TAGS,
+} from './constants';
 
 /**
  * Extract all hooks from a fiber node
  * Walks the hook linked list and extracts information about each hook
  *
  * @param fiber - Fiber node containing hooks
- * @returns Array of extracted hook information
- * @throws {HookExtractionError} If extraction fails catastrophically
+ * @returns Array of extracted hook information. Returns empty array if:
+ *   - Fiber is invalid (logs warning)
+ *   - Component has no hooks
+ *   - Extraction encounters non-fatal errors
+ *
+ * @remarks
+ * This function returns empty array on failure (does not throw) because:
+ * - Hook extraction is best-effort functionality
+ * - Partial failures shouldn't block render tracking
+ * - Called in hot path during every render cycle
+ *
+ * Only throws HookExtractionError on catastrophic failures that indicate
+ * corrupted internal state.
  *
  * @example
  * ```typescript
@@ -43,9 +65,8 @@ export function extractHooks(fiber: Fiber): ExtractedHook[] {
 
     let currentHook: Hook | null = fiber.memoizedState;
     let index = 0;
-    const MAX_HOOKS = 100; // Safety limit to prevent infinite loops
 
-    while (currentHook && index < MAX_HOOKS) {
+    while (currentHook && index < MAX_HOOKS_SAFETY_LIMIT) {
       if (!isHookLike(currentHook)) {
         logger.warn(`Hook at index ${index} doesn't look like a valid hook`, { hook: currentHook });
         break;
@@ -74,9 +95,9 @@ export function extractHooks(fiber: Fiber): ExtractedHook[] {
       }
 
       // For useMemo/useCallback, extract dependencies
-      if (Array.isArray(currentHook.memoizedState) && currentHook.memoizedState.length === 2) {
-        hookInfo.value = currentHook.memoizedState[0];
-        hookInfo.dependencies = currentHook.memoizedState[1];
+      if (Array.isArray(currentHook.memoizedState) && currentHook.memoizedState.length === MEMO_CALLBACK_STATE_LENGTH) {
+        hookInfo.value = currentHook.memoizedState[MEMO_VALUE_INDEX];
+        hookInfo.dependencies = currentHook.memoizedState[MEMO_DEPS_INDEX];
       }
 
       hooks.push(hookInfo);
@@ -84,8 +105,8 @@ export function extractHooks(fiber: Fiber): ExtractedHook[] {
       index++;
     }
 
-    if (index >= MAX_HOOKS) {
-      logger.warn(`Stopped hook extraction at ${MAX_HOOKS} hooks (safety limit)`);
+    if (index >= MAX_HOOKS_SAFETY_LIMIT) {
+      logger.warn(`Stopped hook extraction at ${MAX_HOOKS_SAFETY_LIMIT} hooks (safety limit)`);
     }
 
     logger.debug(`Extracted ${hooks.length} hooks from ${getComponentName(fiber)}`);
@@ -102,75 +123,96 @@ export function extractHooks(fiber: Fiber): ExtractedHook[] {
  *
  * @param hook - Hook object from fiber
  * @returns Hook type string (useState, useEffect, etc.)
+ *
+ * @remarks
+ * This function relies on React internals that may change between versions.
+ * It's wrapped in try/catch to gracefully handle unexpected structures.
+ * When inference fails, it returns 'unknown' and logs a warning.
  */
 function inferHookType(hook: Hook): string {
-  const state = hook.memoizedState;
+  try {
+    const state = hook.memoizedState;
 
-  // useState / useReducer - has a queue with dispatch
-  if (hook.queue?.dispatch) {
-    // Try to distinguish useState from useReducer
-    const reducerName = (hook.queue as any)?.lastRenderedReducer?.name;
-    if (reducerName && !reducerName.includes('useState')) {
-      return 'useReducer';
+    // useState / useReducer - has a queue with dispatch
+    if (hook.queue?.dispatch) {
+      try {
+        // Try to distinguish useState from useReducer
+        const reducerName = (hook.queue as any)?.lastRenderedReducer?.name;
+        if (reducerName && !reducerName.includes('useState')) {
+          return 'useReducer';
+        }
+      } catch {
+        // Can't determine, assume useState
+      }
+      return 'useState';
     }
-    return 'useState';
-  }
 
-  // useEffect / useLayoutEffect - has effect object with tag
-  if (state && typeof state === 'object' && 'tag' in state && 'create' in state) {
-    // Distinguish useEffect from useLayoutEffect by internal React effect tags
-    // These values are from react-reconciler/src/ReactHookEffectTags.js:
-    //   - HasEffect    = 0b0001 (1) - Effect has a callback
-    //   - Insertion    = 0b0010 (2) - useInsertionEffect
-    //   - Layout       = 0b0100 (4) - useLayoutEffect (synchronous)
-    //   - Passive      = 0b1000 (8) - useEffect (asynchronous/deferred)
-    // NOTE: These are internal React implementation details and may change between versions
-    const tag = (state as any).tag;
-    const LAYOUT_EFFECT_TAG = 4;
-    const PASSIVE_EFFECT_TAG = 8;
+    // useEffect / useLayoutEffect - has effect object with tag
+    if (state && typeof state === 'object' && 'tag' in state && 'create' in state) {
+      const tag = (state as any).tag;
 
-    // Check for layout effect (tag includes Layout flag)
-    if ((tag & LAYOUT_EFFECT_TAG) !== 0) return 'useLayoutEffect';
-    // Check for passive effect (tag includes Passive flag)
-    if ((tag & PASSIVE_EFFECT_TAG) !== 0) return 'useEffect';
-    return 'useEffect'; // Default to useEffect
-  }
+      // Check for layout effect (tag includes Layout flag)
+      if ((tag & EFFECT_TAGS.Layout) !== 0) return 'useLayoutEffect';
+      // Check for passive effect (tag includes Passive flag)
+      if ((tag & EFFECT_TAGS.Passive) !== 0) return 'useEffect';
+      // Check for insertion effect (React 18+)
+      if ((tag & EFFECT_TAGS.Insertion) !== 0) return 'useInsertionEffect';
 
-  // useMemo / useCallback - array with [value, deps]
-  if (Array.isArray(state) && state.length === 2) {
-    if (typeof state[0] === 'function') {
-      return 'useCallback';
+      // Default to useEffect if we can't determine
+      logger.debug(`Unknown effect tag ${tag}, defaulting to useEffect`);
+      return 'useEffect';
     }
-    return 'useMemo';
-  }
 
-  // useRef - object with current property
-  if (state && typeof state === 'object' && 'current' in state && Object.keys(state).length === 1) {
-    return 'useRef';
-  }
+    // useMemo / useCallback - array with [value, deps]
+    if (Array.isArray(state) && state.length === MEMO_CALLBACK_STATE_LENGTH) {
+      if (typeof state[MEMO_VALUE_INDEX] === 'function') {
+        return 'useCallback';
+      }
+      return 'useMemo';
+    }
 
-  // useId - string starting with ':' (must check before useContext)
-  if (typeof state === 'string' && state.startsWith(':')) {
-    return 'useId';
-  }
+    // useRef - object with only 'current' property
+    if (state && typeof state === 'object' && 'current' in state) {
+      const keys = Object.keys(state);
+      if (keys.length === REF_OBJECT_KEY_COUNT && keys[0] === 'current') {
+        return 'useRef';
+      }
+    }
 
-  // useContext - catch-all for hooks without queue that have a value
-  if (!hook.queue && state !== undefined) {
-    return 'useContext';
-  }
+    // useId - string starting with ':' (React 18+)
+    if (typeof state === 'string' && state.startsWith(':')) {
+      return 'useId';
+    }
 
-  // useTransition - [isPending, startTransition]
-  if (
-    Array.isArray(state) &&
-    state.length === 2 &&
-    typeof state[0] === 'boolean' &&
-    typeof state[1] === 'function'
-  ) {
-    return 'useTransition';
-  }
+    // useTransition - [isPending, startTransition] (React 18+)
+    if (
+      Array.isArray(state) &&
+      state.length === USE_TRANSITION_STATE_LENGTH &&
+      typeof state[0] === 'boolean' &&
+      typeof state[1] === 'function'
+    ) {
+      return 'useTransition';
+    }
 
-  logger.debug('Unknown hook type', { hook });
-  return 'unknown';
+    // useContext - catch-all for hooks without queue that have a value
+    if (!hook.queue && state !== undefined) {
+      return 'useContext';
+    }
+
+    // Unknown hook - log with context for debugging
+    const version = getReactVersion();
+    logger.warn('Could not infer hook type', {
+      hasQueue: !!hook.queue,
+      stateType: typeof state,
+      stateKeys: state && typeof state === 'object' ? Object.keys(state) : [],
+      reactVersion: version?.raw || 'unknown',
+    });
+    return 'unknown';
+  } catch (error) {
+    // Catastrophic failure in inference - log and return unknown
+    logger.warn('Hook type inference failed', error);
+    return 'unknown';
+  }
 }
 
 /**
@@ -179,7 +221,7 @@ function inferHookType(hook: Hook): string {
  * The registry uses composite keys (fileName:componentName) to avoid collisions
  * between components with the same name in different files. At lookup time, we:
  * 1. Try to get the fileName from fiber._debugSource (available in dev builds)
- * 2. Fall back to searching for keys that end with :componentName
+ * 2. Use the reverse lookup index for O(1) lookup by component name
  * 3. Finally fall back to just componentName (legacy format)
  *
  * Note: name can be null for hooks without variable assignments (like useEffect())
@@ -195,6 +237,7 @@ function getCustomHookData(
 ): { name: string | null; fileName?: string; lineNumber?: number } | undefined {
   const storage = getPrivateStorage();
   const componentHookNames = storage.componentHookNames;
+  const componentNameIndex = storage.componentNameIndex;
 
   if (componentHookNames.size === 0) return undefined;
 
@@ -216,16 +259,20 @@ function getCustomHookData(
     }
   }
 
-  // Fall back: search for keys ending with :componentName
+  // Use reverse lookup index for O(1) lookup instead of O(n) iteration
   // This handles cases where _debugSource isn't available
-  for (const [key, hooksMap] of componentHookNames.entries()) {
-    if (key.endsWith(`:${componentName}`)) {
-      const hookData = hooksMap.get(index);
-      if (hookData) {
-        if (typeof hookData === 'string') {
-          return { name: hookData };
+  const possibleKeys = componentNameIndex.get(componentName);
+  if (possibleKeys) {
+    for (const key of possibleKeys) {
+      const hooksMap = componentHookNames.get(key);
+      if (hooksMap) {
+        const hookData = hooksMap.get(index);
+        if (hookData) {
+          if (typeof hookData === 'string') {
+            return { name: hookData };
+          }
+          return hookData;
         }
-        return hookData;
       }
     }
   }
@@ -315,7 +362,18 @@ export function compareHooks(prevHooks: ExtractedHook[], nextHooks: ExtractedHoo
  * Extract context values consumed by a component
  *
  * @param fiber - Fiber node
- * @returns Array of context name/value pairs
+ * @returns Array of context name/value pairs. Returns empty array if:
+ *   - Fiber is invalid
+ *   - Component consumes no contexts
+ *   - Context extraction fails
+ *
+ * @remarks
+ * This function returns empty array on failure (does not throw) because:
+ * - Context extraction provides supplementary debugging data
+ * - Failures shouldn't affect core render tracking functionality
+ * - Context structures vary across React versions
+ *
+ * Logs warnings when extraction encounters unexpected structures.
  *
  * @example
  * ```typescript
@@ -353,7 +411,7 @@ export function extractContextValues(fiber: Fiber): Array<{ name: string; value:
               // Try to infer name from the value shape
               const keys = Object.keys(context._currentValue);
               if (keys.length > 0) {
-                contextName = `Context (${keys.slice(0, 2).join(', ')})`;
+                contextName = `Context (${keys.slice(0, MAX_CONTEXT_KEYS_IN_NAME).join(', ')})`;
               }
             }
 

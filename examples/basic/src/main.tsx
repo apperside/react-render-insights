@@ -2,7 +2,6 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import { init } from '@react-render-insights/core';
-import '@react-render-insights/core/dist/index.css';
 
 init({
   enabled: true,

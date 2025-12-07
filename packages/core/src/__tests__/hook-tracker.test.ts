@@ -238,14 +238,16 @@ describe('extractHooks', () => {
       expect(hooks[0].lineNumber).toBe(5);
     });
 
-    it('falls back to suffix match when _debugSource not available', () => {
-      // Register hook name using composite key
+    it('falls back to index lookup when _debugSource not available', () => {
+      // Register hook name using composite key and populate reverse index
       const storage = getPrivateStorage();
       const registryKey = '/src/Counter.tsx:Counter';
       storage.componentHookNames.set(
         registryKey,
         new Map([[0, { name: 'count', fileName: '/src/Counter.tsx', lineNumber: 5 }]])
       );
+      // Also populate the reverse index (normally done by registerHook)
+      storage.componentNameIndex.set('Counter', new Set([registryKey]));
 
       const fiber = createMockFiber({
         type: function Counter() {},

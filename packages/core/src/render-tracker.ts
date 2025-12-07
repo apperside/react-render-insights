@@ -10,6 +10,7 @@ import { compareValues } from './utils/comparison';
 import { LRUCache } from './utils/lru-cache';
 import { logger } from './utils/logger';
 import { FiberFlags, hasFlag } from './constants/fiber';
+import { DEFAULT_CACHE_SIZE, MAX_PARENT_CONTEXT_DEPTH } from './constants';
 
 /**
  * Compare two dependency arrays and return the indices that changed
@@ -80,7 +81,7 @@ function getStableComponentId(fiber: Fiber): string {
     let depth = 0;
 
     // Walk up the tree to build a path (limit depth to avoid very long IDs)
-    while (current && depth < 3) {
+    while (current && depth < MAX_PARENT_CONTEXT_DEPTH) {
       try {
         if (isComponent(current)) {
           pathParts.unshift(getComponentName(current));
@@ -112,7 +113,7 @@ export class RenderTracker {
   private renderCounts: LRUCache<string, number>;
   private listeners: ((info: ComponentRenderInfo) => void)[] = [];
 
-  constructor(maxCacheSize: number = 1000) {
+  constructor(maxCacheSize: number = DEFAULT_CACHE_SIZE) {
     this.previousSnapshots = new LRUCache<string, ComponentSnapshot>(maxCacheSize);
     this.renderCounts = new LRUCache<string, number>(maxCacheSize);
     logger.info(`RenderTracker initialized with cache size ${maxCacheSize}`);
@@ -268,7 +269,16 @@ export class RenderTracker {
    *
    * @param prev - Previous fiber
    * @param next - Next fiber
-   * @returns Array of detected changes
+   * @returns Array of detected changes. Always returns at least one change
+   *   (type: 'parent' if no specific changes detected).
+   *
+   * @remarks
+   * This method catches and logs errors for each detection category
+   * (props, hooks, context) independently. Failure in one category
+   * does not prevent detection in others. This ensures partial results
+   * are still useful for debugging.
+   *
+   * @internal
    */
   private detectChanges(prev: Fiber, next: Fiber): RenderChange[] {
     const changes: RenderChange[] = [];
@@ -277,20 +287,24 @@ export class RenderTracker {
     logger.debug(`Detecting changes for ${componentName}`);
 
     // Check props changes with more robust comparison
-    if (prev.memoizedProps !== next.memoizedProps) {
-      logger.debug(`${componentName}: Props reference changed`);
+    try {
+      if (prev.memoizedProps !== next.memoizedProps) {
+        logger.debug(`${componentName}: Props reference changed`);
 
-      const changedProps = this.getChangedProps(prev.memoizedProps, next.memoizedProps);
-      logger.debug(`${componentName}: ${changedProps.length} props changed`, changedProps);
+        const changedProps = this.getChangedProps(prev.memoizedProps, next.memoizedProps);
+        logger.debug(`${componentName}: ${changedProps.length} props changed`, changedProps);
 
-      changedProps.forEach((propName) => {
-        changes.push({
-          type: 'props',
-          propName,
-          prevValue: prev.memoizedProps?.[propName],
-          nextValue: next.memoizedProps?.[propName],
+        changedProps.forEach((propName) => {
+          changes.push({
+            type: 'props',
+            propName,
+            prevValue: prev.memoizedProps?.[propName],
+            nextValue: next.memoizedProps?.[propName],
+          });
         });
-      });
+      }
+    } catch (error) {
+      logger.warn(`Props comparison failed for ${componentName}`, error);
     }
 
     // Check hook changes
@@ -359,19 +373,23 @@ export class RenderTracker {
     }
 
     // Check state changes (for class components)
-    if (prev.memoizedState !== next.memoizedState) {
-      // For function components, state changes are tracked via hooks
-      // Only add state change if this is likely a class component
-      const isFunctionComponent = typeof next.type === 'function' && !next.type.prototype?.isReactComponent;
+    try {
+      if (prev.memoizedState !== next.memoizedState) {
+        // For function components, state changes are tracked via hooks
+        // Only add state change if this is likely a class component
+        const isFunctionComponent = typeof next.type === 'function' && !next.type.prototype?.isReactComponent;
 
-      if (!isFunctionComponent) {
-        logger.debug(`${componentName}: State changed (class component)`);
-        changes.push({
-          type: 'state',
-          prevValue: prev.memoizedState,
-          nextValue: next.memoizedState,
-        });
+        if (!isFunctionComponent) {
+          logger.debug(`${componentName}: State changed (class component)`);
+          changes.push({
+            type: 'state',
+            prevValue: prev.memoizedState,
+            nextValue: next.memoizedState,
+          });
+        }
       }
+    } catch (error) {
+      logger.warn(`State comparison failed for ${componentName}`, error);
     }
 
     // If no specific changes detected but component rendered, mark as parent update

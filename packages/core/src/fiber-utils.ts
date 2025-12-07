@@ -10,6 +10,7 @@ import { shallowEqual } from './utils/comparison';
 import { InvalidFiberError } from './errors';
 import { logger } from './utils/logger';
 import { getComponentSource } from './private-storage';
+import { MAX_PARENT_CONTEXT_DEPTH } from './constants';
 
 /**
  * Collect all fibers in the tree into an array for chunked processing
@@ -158,7 +159,7 @@ export function getComponentDisplayName(fiber: Fiber): string {
   let current = fiber.return;
   let depth = 0;
 
-  while (current && depth < 3) {
+  while (current && depth < MAX_PARENT_CONTEXT_DEPTH) {
     // Limit depth to avoid too long names
     if (isComponent(current)) {
       const parentName = getComponentName(current);

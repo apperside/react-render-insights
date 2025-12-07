@@ -6,10 +6,11 @@ export default defineConfig({
   dts: true,
   clean: true,
   esbuildOptions(options) {
-    // Configure esbuild to load .eta files as text
+    // Configure esbuild to load .eta files as text and .css as text for runtime injection
     options.loader = {
       ...options.loader,
       '.eta': 'text',
+      '.css': 'text',
     };
   },
 });

@@ -25,6 +25,11 @@ export interface PrivateStorageType {
   componentHookNames: Map<string, Map<number, { name: string | null; fileName?: string; lineNumber?: number }>>;
   componentPropSources: Map<string, Map<string, { fileName: string; lineNumber: number }>>;
   componentSources: Map<string, { fileName: string; lineNumber: number }>;
+  /**
+   * Reverse lookup index: componentName -> Set of composite keys (fileName:componentName)
+   * Enables O(1) lookup by component name instead of O(n) iteration
+   */
+  componentNameIndex: Map<string, Set<string>>;
 }
 
 /**
@@ -36,6 +41,7 @@ const privateStorage: PrivateStorageType = {
   componentHookNames: new Map(),
   componentPropSources: new Map(),
   componentSources: new Map(),
+  componentNameIndex: new Map(),
 };
 
 /**
@@ -55,6 +61,7 @@ export function clearPrivateStorage(): void {
   privateStorage.hookRegistry.clear();
   privateStorage.componentSources.clear();
   privateStorage.componentPropSources.clear();
+  privateStorage.componentNameIndex.clear();
 }
 
 /**

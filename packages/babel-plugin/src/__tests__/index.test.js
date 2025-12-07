@@ -238,6 +238,45 @@ describe('react-render-insights babel plugin', () => {
       // Should not register as component (no JSX return)
       expect(hasPattern(result, 'registerComponent')).toBe(false);
     });
+
+    it('detects implicit arrow return with JSX', () => {
+      const code = `
+        const Greeting = () => <div>Hello</div>;
+      `;
+      const result = transform(code);
+      expect(hasPattern(result, 'registerComponent')).toBe(true);
+      expect(hasPattern(result, '"Greeting"')).toBe(true);
+    });
+
+    it('detects conditional JSX returns', () => {
+      const code = `
+        const Status = () => isLoading ? <span>Loading...</span> : <span>Done</span>;
+      `;
+      const result = transform(code);
+      expect(hasPattern(result, 'registerComponent')).toBe(true);
+      expect(hasPattern(result, '"Status"')).toBe(true);
+    });
+
+    it('detects logical AND JSX returns', () => {
+      const code = `
+        const ConditionalContent = () => showContent && <div>Content</div>;
+      `;
+      const result = transform(code);
+      expect(hasPattern(result, 'registerComponent')).toBe(true);
+      expect(hasPattern(result, '"ConditionalContent"')).toBe(true);
+    });
+
+    it('detects components with conditional returns in block body', () => {
+      const code = `
+        function Loader({ isLoading }) {
+          if (isLoading) return <span>Loading...</span>;
+          return <div>Loaded</div>;
+        }
+      `;
+      const result = transform(code);
+      expect(hasPattern(result, 'registerComponent')).toBe(true);
+      expect(hasPattern(result, '"Loader"')).toBe(true);
+    });
   });
 
   describe('source location tracking', () => {

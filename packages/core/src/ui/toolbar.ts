@@ -1,16 +1,23 @@
 import { renderToolbar, type ToolbarData } from './template-engine';
+import { STORAGE_KEYS, DEFAULT_IDE } from '../constants';
+import {
+  getStoredBoolean,
+  setStoredBoolean,
+  getStoredString,
+  setStoredString,
+} from './shared-utils';
 
 export class DebugToolbar {
   private container: HTMLElement | null = null;
   private isDragging = false;
   private offsetX = 0;
   private offsetY = 0;
-  private highlightEnabled: boolean = localStorage.getItem('rri-highlight-enabled') !== 'false';
+  private highlightEnabled: boolean = getStoredBoolean(STORAGE_KEYS.HIGHLIGHT_ENABLED, true);
   private pickerEnabled = false;
-  private isTrackingPaused: boolean = localStorage.getItem('rri-tracking-paused') === 'true';
+  private isTrackingPaused: boolean = getStoredBoolean(STORAGE_KEYS.TRACKING_PAUSED, false);
   private totalRenders = 0;
-  private selectedIDE: string = localStorage.getItem('rri-selected-ide') || 'vscode';
-  private isMinimized: boolean = localStorage.getItem('rri-toolbar-minimized') === 'true';
+  private selectedIDE: string = getStoredString(STORAGE_KEYS.SELECTED_IDE, DEFAULT_IDE);
+  private isMinimized: boolean = getStoredBoolean(STORAGE_KEYS.TOOLBAR_MINIMIZED, false);
 
   private onToggleHighlight?: (enabled: boolean) => void;
   private onToggleInspector?: () => void;
@@ -141,7 +148,7 @@ export class DebugToolbar {
 
   private handleMinimizeClick(): void {
     this.isMinimized = !this.isMinimized;
-    localStorage.setItem('rri-toolbar-minimized', String(this.isMinimized));
+    setStoredBoolean(STORAGE_KEYS.TOOLBAR_MINIMIZED, this.isMinimized);
 
     if (this.container) {
       this.container.classList.toggle('rri-toolbar-minimized', this.isMinimized);
@@ -151,13 +158,13 @@ export class DebugToolbar {
 
   private handleIDEChange = (e: Event): void => {
     this.selectedIDE = (e.target as HTMLSelectElement).value;
-    localStorage.setItem('rri-selected-ide', this.selectedIDE);
+    setStoredString(STORAGE_KEYS.SELECTED_IDE, this.selectedIDE);
     console.log(`[React Render Insights] IDE changed to: ${this.selectedIDE}`);
   };
 
   private handleHighlightClick = (): void => {
     this.highlightEnabled = !this.highlightEnabled;
-    localStorage.setItem('rri-highlight-enabled', String(this.highlightEnabled));
+    setStoredBoolean(STORAGE_KEYS.HIGHLIGHT_ENABLED, this.highlightEnabled);
     this.onToggleHighlight?.(this.highlightEnabled);
     this.render();
   };
@@ -178,7 +185,7 @@ export class DebugToolbar {
 
   private handlePauseClick = (): void => {
     this.isTrackingPaused = !this.isTrackingPaused;
-    localStorage.setItem('rri-tracking-paused', String(this.isTrackingPaused));
+    setStoredBoolean(STORAGE_KEYS.TRACKING_PAUSED, this.isTrackingPaused);
     this.onTogglePause?.(this.isTrackingPaused);
     this.render();
   };

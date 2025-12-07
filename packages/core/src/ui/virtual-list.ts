@@ -6,6 +6,8 @@
  * of list size.
  */
 
+import { DEFAULT_VIRTUAL_LIST_BUFFER_SIZE } from '../constants';
+
 export interface VirtualListConfig<T> {
   /** Container element to render the virtual list into */
   container: HTMLElement;
@@ -42,7 +44,7 @@ export class VirtualList<T> {
 
   constructor(private readonly config: VirtualListConfig<T>) {
     this.itemHeight = config.itemHeight;
-    this.bufferSize = config.bufferSize ?? 8; // Larger buffer for smoother scrolling
+    this.bufferSize = config.bufferSize ?? DEFAULT_VIRTUAL_LIST_BUFFER_SIZE;
     this.renderItem = config.renderItem;
     this.headerHtml = config.headerHtml ?? '';
     this.init();
