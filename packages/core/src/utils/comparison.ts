@@ -4,7 +4,6 @@
  */
 
 const MAX_DEPTH = 10;
-const seen = new WeakSet<object>();
 
 /**
  * Deep comparison of two values to detect changes
@@ -13,6 +12,7 @@ const seen = new WeakSet<object>();
  * @param prev - Previous value
  * @param next - Next value
  * @param depth - Current recursion depth (internal)
+ * @param seen - WeakSet for circular reference detection (internal, created per call)
  * @returns true if values changed, false if same
  *
  * @example
@@ -22,7 +22,12 @@ const seen = new WeakSet<object>();
  * compareValues([1, 2], [1, 2]); // false (no change)
  * ```
  */
-export function compareValues(prev: any, next: any, depth: number = 0): boolean {
+export function compareValues(
+  prev: any,
+  next: any,
+  depth: number = 0,
+  seen: WeakSet<object> = new WeakSet()
+): boolean {
   // Same reference - no change
   if (prev === next) return false;
 
@@ -53,46 +58,41 @@ export function compareValues(prev: any, next: any, depth: number = 0): boolean 
   seen.add(prev);
   seen.add(next);
 
-  try {
-    // Special object types
-    if (prev instanceof Date && next instanceof Date) {
-      return prev.getTime() !== next.getTime();
-    }
-
-    if (prev instanceof RegExp && next instanceof RegExp) {
-      return prev.toString() !== next.toString();
-    }
-
-    // WeakMap, WeakSet, Map, Set - use reference equality
-    if (
-      prev instanceof WeakMap ||
-      prev instanceof WeakSet ||
-      prev instanceof Map ||
-      prev instanceof Set
-    ) {
-      return true; // Can't reliably compare, assume changed
-    }
-
-    // Arrays
-    if (Array.isArray(prev) && Array.isArray(next)) {
-      if (prev.length !== next.length) return true;
-      return prev.some((item, index) => compareValues(item, next[index], depth + 1));
-    }
-
-    // Objects
-    const prevKeys = Object.keys(prev);
-    const nextKeys = Object.keys(next);
-
-    if (prevKeys.length !== nextKeys.length) return true;
-
-    return prevKeys.some((key) => {
-      if (!nextKeys.includes(key)) return true;
-      return compareValues(prev[key], next[key], depth + 1);
-    });
-  } finally {
-    seen.delete(prev);
-    seen.delete(next);
+  // Special object types
+  if (prev instanceof Date && next instanceof Date) {
+    return prev.getTime() !== next.getTime();
   }
+
+  if (prev instanceof RegExp && next instanceof RegExp) {
+    return prev.toString() !== next.toString();
+  }
+
+  // WeakMap, WeakSet, Map, Set - use reference equality
+  if (
+    prev instanceof WeakMap ||
+    prev instanceof WeakSet ||
+    prev instanceof Map ||
+    prev instanceof Set
+  ) {
+    return true; // Can't reliably compare, assume changed
+  }
+
+  // Arrays - pass seen through recursion
+  if (Array.isArray(prev) && Array.isArray(next)) {
+    if (prev.length !== next.length) return true;
+    return prev.some((item, index) => compareValues(item, next[index], depth + 1, seen));
+  }
+
+  // Objects - pass seen through recursion
+  const prevKeys = Object.keys(prev);
+  const nextKeys = Object.keys(next);
+
+  if (prevKeys.length !== nextKeys.length) return true;
+
+  return prevKeys.some((key) => {
+    if (!nextKeys.includes(key)) return true;
+    return compareValues(prev[key], next[key], depth + 1, seen);
+  });
 }
 
 /**

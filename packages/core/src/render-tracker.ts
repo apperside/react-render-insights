@@ -7,6 +7,8 @@ import type { Fiber, ComponentRenderInfo, RenderChange, ExtractedHook } from './
 import { getComponentName, getComponentDisplayName, isComponent } from './fiber-utils';
 import { extractHooks, compareHooks, extractContextValues, type ExtractedContext } from './hook-tracker';
 import { compareValues } from './utils/comparison';
+import { compareContexts } from './utils/context-comparison';
+import { compareProps } from './utils/prop-comparison';
 import { LRUCache } from './utils/lru-cache';
 import { logger } from './utils/logger';
 import { FiberFlags, hasFlag } from './constants/fiber';
@@ -380,27 +382,17 @@ export class RenderTracker {
       logger.warn(`Hook extraction failed for ${componentName}`, error);
     }
 
-    // Check context changes
+    // Check context changes (using O(n) Map lookup instead of O(n²) find)
     try {
       const prevContexts = extractContextValues(prev);
       const nextContexts = extractContextValues(next);
 
       logger.debug(`${componentName}: Comparing ${prevContexts.length} prev contexts with ${nextContexts.length} next contexts`);
 
-      nextContexts.forEach((ctx) => {
-        const prevCtx = prevContexts.find((p) => p.name === ctx.name);
-        if (!prevCtx || compareValues(prevCtx.value, ctx.value)) {
-          logger.debug(`${componentName}: Context "${ctx.name}" changed (isUserContext: ${ctx.isUserContext})`);
-          changes.push({
-            type: 'context',
-            contextName: ctx.name,
-            prevValue: prevCtx?.value,
-            nextValue: ctx.value,
-            isUserContext: ctx.isUserContext,
-            fileName: ctx.sourceLocation?.fileName,
-            lineNumber: ctx.sourceLocation?.lineNumber,
-          });
-        }
+      const contextChanges = compareContexts(prevContexts, nextContexts);
+      contextChanges.forEach((change) => {
+        logger.debug(`${componentName}: Context "${change.contextName}" changed (isUserContext: ${change.isUserContext})`);
+        changes.push(change);
       });
     } catch (error) {
       logger.warn(`Context extraction failed for ${componentName}`, error);
@@ -498,25 +490,13 @@ export class RenderTracker {
       logger.warn(`Hook extraction from snapshot failed for ${componentName}`, error);
     }
 
-    // Compare contexts
+    // Compare contexts (using O(n) Map lookup instead of O(n²) find)
     try {
       const nextContexts = extractContextValues(nextFiber);
       const prevContexts = snapshot.contexts || [];
 
-      nextContexts.forEach((ctx) => {
-        const prevCtx = prevContexts.find((p) => p.name === ctx.name);
-        if (!prevCtx || compareValues(prevCtx.value, ctx.value)) {
-          changes.push({
-            type: 'context',
-            contextName: ctx.name,
-            prevValue: prevCtx?.value,
-            nextValue: ctx.value,
-            isUserContext: ctx.isUserContext,
-            fileName: ctx.sourceLocation?.fileName,
-            lineNumber: ctx.sourceLocation?.lineNumber,
-          });
-        }
-      });
+      const contextChanges = compareContexts(prevContexts, nextContexts);
+      changes.push(...contextChanges);
     } catch (error) {
       logger.warn(`Context extraction from snapshot failed for ${componentName}`, error);
     }
@@ -540,28 +520,17 @@ export class RenderTracker {
 
   /**
    * Get list of props that changed between two prop objects
+   * Uses consolidated compareProps utility
    *
    * @param prevProps - Previous props
    * @param nextProps - Next props
    * @returns Array of prop names that changed
    */
   private getChangedProps(prevProps: any, nextProps: any): string[] {
-    const changed: string[] = [];
-    const allKeys = new Set([...Object.keys(prevProps || {}), ...Object.keys(nextProps || {})]);
-
-    allKeys.forEach((key) => {
-      if (key === 'children') return; // Skip children
-
-      const prevValue = prevProps?.[key];
-      const nextValue = nextProps?.[key];
-
-      // Use deep comparison
-      if (compareValues(prevValue, nextValue)) {
-        logger.debug(`Prop '${key}' changed`, { prev: prevValue, next: nextValue });
-        changed.push(key);
-      }
+    const changed = compareProps(prevProps, nextProps, 'valueChanged');
+    changed.forEach((key) => {
+      logger.debug(`Prop '${key}' changed`, { prev: prevProps?.[key], next: nextProps?.[key] });
     });
-
     return changed;
   }
 
@@ -570,21 +539,7 @@ export class RenderTracker {
    * Helper for snapshot comparison
    */
   private getChangedPropsFromValues(prevProps: any, nextProps: any): string[] {
-    const changed: string[] = [];
-    const allKeys = new Set([...Object.keys(prevProps || {}), ...Object.keys(nextProps || {})]);
-
-    allKeys.forEach((key) => {
-      if (key === 'children') return;
-
-      const prevValue = prevProps?.[key];
-      const nextValue = nextProps?.[key];
-
-      if (compareValues(prevValue, nextValue)) {
-        changed.push(key);
-      }
-    });
-
-    return changed;
+    return compareProps(prevProps, nextProps, 'valueChanged');
   }
 
   /**
@@ -596,23 +551,7 @@ export class RenderTracker {
    * @returns Array of prop names with unstable references
    */
   private getUnstableReferenceProps(prevProps: any, nextProps: any): string[] {
-    const unstable: string[] = [];
-    const allKeys = new Set([...Object.keys(prevProps || {}), ...Object.keys(nextProps || {})]);
-
-    allKeys.forEach((key) => {
-      if (key === 'children') return;
-
-      const prevValue = prevProps?.[key];
-      const nextValue = nextProps?.[key];
-
-      // Reference changed but values are deeply equal = unstable reference
-      // compareValues returns true if values are DIFFERENT, false if same
-      if (prevValue !== nextValue && !compareValues(prevValue, nextValue)) {
-        unstable.push(key);
-      }
-    });
-
-    return unstable;
+    return compareProps(prevProps, nextProps, 'referenceOnlyChanged');
   }
 
   /**

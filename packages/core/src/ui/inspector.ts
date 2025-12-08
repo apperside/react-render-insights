@@ -32,11 +32,13 @@ import {
   getChangeDescription,
 } from './inspector/index';
 import { escapeHtml } from './shared-utils';
+import { handleSimpleAction, isComplexAction, type InspectorActions } from './inspector/event-handlers';
+import type { FilterKey } from './inspector/state/types';
 
 /** Height of each component item in pixels (used for virtual scroll calculations) */
 const COMPONENT_ITEM_HEIGHT = 52;
 
-export class HookInspector {
+export class HookInspector implements InspectorActions {
   private container: HTMLElement | null = null;
   private visible = false;
   private currentInfo: ComponentRenderInfo | null = null;
@@ -294,22 +296,16 @@ export class HookInspector {
     }, 10);
   }
 
-  private toggleBailedOut(): void {
-    this.showBailedOut = !this.showBailedOut;
+  /**
+   * Toggle a filter setting
+   * Generic method replacing individual toggle methods
+   */
+  public toggleFilter(key: FilterKey): void {
+    this[key] = !this[key];
     this.render();
   }
 
-  private toggleInternalHooks(): void {
-    this.showInternalHooks = !this.showInternalHooks;
-    this.render();
-  }
-
-  private toggleInternalContexts(): void {
-    this.showInternalContexts = !this.showInternalContexts;
-    this.render();
-  }
-
-  private switchViewMode(mode: 'list' | 'tree'): void {
+  public switchViewMode(mode: 'list' | 'tree'): void {
     if (this.viewMode === mode) return;
     this.viewMode = mode;
     this.render();
@@ -337,12 +333,12 @@ export class HookInspector {
     this.renderTreeViewOnly();
   }
 
-  private expandAllTreeNodes(): void {
+  public expandAllTreeNodes(): void {
     expandAll(this.treeRoots);
     this.renderTreeViewOnly();
   }
 
-  private collapseAllTreeNodes(): void {
+  public collapseAllTreeNodes(): void {
     collapseAll(this.treeRoots);
     this.renderTreeViewOnly();
   }
@@ -383,82 +379,52 @@ export class HookInspector {
     if (!actionElement) return;
 
     const action = actionElement.getAttribute('data-action');
+    if (!action) return;
+
     console.log('[RRI] handleClick action:', action);
 
-    switch (action) {
-      case 'close':
-        this.hide();
-        break;
-      case 'prev-cycle':
-        this.navigateToPreviousCycle();
-        break;
-      case 'next-cycle':
-        this.navigateToNextCycle();
-        break;
-      case 'latest-cycle':
-        this.navigateToLatestCycle();
-        break;
-      case 'exit-picked':
-        this.exitPickedMode();
-        break;
-      case 'toggle-bailout':
-        this.toggleBailedOut();
-        break;
-      case 'toggle-internal-hooks':
-        this.toggleInternalHooks();
-        break;
-      case 'toggle-internal-contexts':
-        this.toggleInternalContexts();
-        break;
-      case 'switch-view-list':
-        this.switchViewMode('list');
-        break;
-      case 'switch-view-tree':
-        this.switchViewMode('tree');
-        break;
-      case 'select-tree-node': {
-        const fiberIdx = parseInt(actionElement.getAttribute('data-fiber-index') || '-1', 10);
-        this.selectTreeNode(fiberIdx);
-        break;
-      }
-      case 'toggle-tree-node': {
-        e.stopPropagation();
-        const fiberIdx = parseInt(actionElement.getAttribute('data-fiber-index') || '-1', 10);
-        this.toggleTreeNode(fiberIdx);
-        break;
-      }
-      case 'expand-all':
-        this.expandAllTreeNodes();
-        break;
-      case 'collapse-all':
-        this.collapseAllTreeNodes();
-        break;
-      case 'select-component': {
-        const index = parseInt(actionElement.getAttribute('data-index') || '0', 10);
-        this.currentInfo = this.renderCycle[index] || null;
-        this.render();
-        this.scrollToComponentDetails();
-        break;
-      }
-      case 'open-source': {
-        const file = actionElement.getAttribute('data-file');
-        const line = parseInt(actionElement.getAttribute('data-line') || '1', 10);
-        if (file) {
+    // Try simple action handlers first (no element data needed)
+    if (handleSimpleAction(action, this)) {
+      return;
+    }
+
+    // Handle complex actions that need element data
+    if (isComplexAction(action)) {
+      switch (action) {
+        case 'select-tree-node': {
+          const fiberIdx = parseInt(actionElement.getAttribute('data-fiber-index') || '-1', 10);
+          this.selectTreeNode(fiberIdx);
+          break;
+        }
+        case 'toggle-tree-node': {
           e.stopPropagation();
-          this.openInIDE(file, line);
+          const fiberIdx = parseInt(actionElement.getAttribute('data-fiber-index') || '-1', 10);
+          this.toggleTreeNode(fiberIdx);
+          break;
         }
-        break;
-      }
-      case 'select-cycle': {
-        const cycleIdx = parseInt(actionElement.getAttribute('data-cycle-index') || '-1', 10);
-        if (cycleIdx >= 0) {
-          this.navigateToCycle(cycleIdx);
+        case 'select-component': {
+          const index = parseInt(actionElement.getAttribute('data-index') || '0', 10);
+          this.currentInfo = this.renderCycle[index] || null;
+          this.render();
+          this.scrollToComponentDetails();
+          break;
         }
-        break;
-      }
-      case 'dump-component': {
-        this.dumpComponentInfo();
-        break;
+        case 'open-source': {
+          const file = actionElement.getAttribute('data-file');
+          const line = parseInt(actionElement.getAttribute('data-line') || '1', 10);
+          if (file) {
+            e.stopPropagation();
+            this.openInIDE(file, line);
+          }
+          break;
+        }
+        case 'select-cycle': {
+          const cycleIdx = parseInt(actionElement.getAttribute('data-cycle-index') || '-1', 10);
+          if (cycleIdx >= 0) {
+            this.navigateToCycle(cycleIdx);
+          }
+          break;
+        }
       }
     }
   };
@@ -1055,7 +1021,7 @@ export class HookInspector {
   /**
    * Dump component debug info to clipboard in a format suitable for AI analysis
    */
-  private dumpComponentInfo(): void {
+  public dumpComponentInfo(): void {
     const info = this.currentInfo;
     if (!info) {
       console.log('[RRI] No component selected to dump');
