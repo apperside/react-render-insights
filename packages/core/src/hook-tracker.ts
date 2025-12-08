@@ -86,11 +86,14 @@ export function extractHooks(fiber: Fiber): ExtractedHook[] {
         hookInfo.lineNumber = customData.lineNumber;
       }
 
-      // Extract dependencies for effect hooks
-      if (hookInfo.type === 'useEffect' || hookInfo.type === 'useLayoutEffect') {
+      // Extract dependencies for effect hooks and clean up the internal structure
+      if (hookInfo.type === 'useEffect' || hookInfo.type === 'useLayoutEffect' || hookInfo.type === 'useInsertionEffect') {
         const effectState = currentHook.memoizedState;
         if (effectState && typeof effectState === 'object' && 'deps' in effectState) {
           hookInfo.dependencies = effectState.deps;
+          // Don't expose React's internal effect structure {tag, create, destroy, deps, next}
+          // The meaningful info is in dependencies, not the internal linked list
+          hookInfo.value = null;
         }
       }
 
@@ -328,9 +331,27 @@ export function compareHooks(prevHooks: ExtractedHook[], nextHooks: ExtractedHoo
   const changedHooks: ExtractedHook[] = [];
 
   try {
+    // Helper to check if a hook is an effect hook
+    const isEffectHook = (type: string) =>
+      type === 'useEffect' || type === 'useLayoutEffect' || type === 'useInsertionEffect';
+
     for (let i = 0; i < Math.min(prevHooks.length, nextHooks.length); i++) {
       const prev = prevHooks[i];
       const next = nextHooks[i];
+
+      // For effect hooks, compare dependencies instead of value
+      // (value is now null to hide internal {tag, create, destroy, deps, next} structure)
+      if (isEffectHook(prev.type) && isEffectHook(next.type)) {
+        const depsChanged = compareValues(prev.dependencies, next.dependencies);
+        if (depsChanged) {
+          logger.debug(`Effect hook ${i} (${next.name || next.type}) dependencies changed`, {
+            prevDeps: prev.dependencies,
+            nextDeps: next.dependencies,
+          });
+          changedHooks.push(next);
+        }
+        continue;
+      }
 
       // More robust comparison that handles different types
       const hasChanged = compareValues(prev.value, next.value);

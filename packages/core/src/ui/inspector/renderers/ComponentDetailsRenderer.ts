@@ -48,7 +48,7 @@ export function buildComponentDetailsHtml(
   showInternalContexts: boolean = false
 ): string {
   const sourceLocation = getSourceLocation(info);
-  const changesHtml = pickedMode ? '' : buildChangesHtml(info);
+  const changesHtml = pickedMode ? '' : buildChangesHtml(info, showInternalHooks);
   const propsHtml = buildPropsHtml(info);
   const hooksHtml = buildHooksHtml(hooks, pickedMode ? [] : info.changes, showInternalHooks);
   const contextHtml = buildContextHtml(info, showInternalContexts);
@@ -104,8 +104,17 @@ export function getSourceLocation(
 /**
  * Build the changes section HTML
  */
-export function buildChangesHtml(info: ComponentRenderInfo): string {
-  const changes = info.changes.map((change) => {
+export function buildChangesHtml(info: ComponentRenderInfo, showInternalHooks: boolean = false): string {
+  // Filter internal hook changes based on toggle
+  // Internal hooks have no fileName (not registered by Babel plugin)
+  const filteredChanges = info.changes.filter((change) => {
+    if (change.type === 'hook' && !showInternalHooks) {
+      return !!change.fileName;
+    }
+    return true;
+  });
+
+  const changes = filteredChanges.map((change) => {
     let label = '';
     let changeClass = '';
 

@@ -2105,12 +2105,14 @@
   border-left-color: #667eea;
 }
 
+/* Render root no longer has special background - relies on ROOT badge instead */
 .rri-tree-node.rri-tree-render-root {
-  background: linear-gradient(90deg, rgba(239, 68, 68, 0.08) 0%, transparent 100%);
+  /* No special background */
 }
 
 .rri-tree-node.rri-tree-render-root.rri-tree-selected {
-  background: linear-gradient(90deg, rgba(239, 68, 68, 0.12) 0%, #eef2ff 50%);
+  /* Same as regular selected */
+  background: #eef2ff;
 }
 
 /* Tree Indent & Lines */

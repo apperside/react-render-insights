@@ -315,12 +315,23 @@ export class HookInspector implements InspectorActions {
     const fiber = this.fiberIndexMap.get(fiberIndex);
     if (!fiber) return;
 
+    // Save tree scroll position before re-render
+    const treeScroll = this.container?.querySelector('.rri-tree-scroll');
+    const scrollTop = treeScroll?.scrollTop || 0;
+
     // Find component info for this fiber
     const displayComponents = this.getDisplayComponents();
     const info = displayComponents.find(c => c.fiber === fiber);
     if (info) {
       this.currentInfo = info;
       this.render();
+
+      // Restore tree scroll position after re-render
+      const newTreeScroll = this.container?.querySelector('.rri-tree-scroll');
+      if (newTreeScroll) {
+        newTreeScroll.scrollTop = scrollTop;
+      }
+
       this.scrollToComponentDetails();
     }
   }

@@ -10,7 +10,7 @@
   </div>
   <% if (it.hasChildren) { %>
     <div class="rri-tree-toggle" data-action="toggle-tree-node" data-fiber-index="<%= it.fiberIndex %>">
-      <%= it.isExpanded ? '−' : '+' %>
+      <%= it.isExpanded ? '▾' : '▸' %>
     </div>
   <% } else { %>
     <div class="rri-tree-toggle-placeholder"></div>

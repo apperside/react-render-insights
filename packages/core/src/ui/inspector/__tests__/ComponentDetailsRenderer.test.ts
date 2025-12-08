@@ -153,7 +153,7 @@ describe('buildChangesHtml', () => {
 
   it('renders hook changes with correct label', () => {
     const info = createMockInfo({
-      changes: [{ type: 'hook', hookName: 'count' }],
+      changes: [{ type: 'hook', hookName: 'count', fileName: '/src/App.tsx', lineNumber: 10 }],
     });
     buildChangesHtml(info);
 
@@ -213,6 +213,8 @@ describe('buildChangesHtml', () => {
         {
           type: 'hook',
           hookName: 'effect',
+          fileName: '/src/App.tsx',
+          lineNumber: 10,
           changedDependencies: [{ index: 0, prevValue: 1, nextValue: 2 }],
           nextDependencies: [2],
         },
