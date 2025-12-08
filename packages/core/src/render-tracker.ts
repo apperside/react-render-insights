@@ -5,7 +5,7 @@
 
 import type { Fiber, ComponentRenderInfo, RenderChange, ExtractedHook } from './types';
 import { getComponentName, getComponentDisplayName, isComponent } from './fiber-utils';
-import { extractHooks, compareHooks, extractContextValues } from './hook-tracker';
+import { extractHooks, compareHooks, extractContextValues, type ExtractedContext } from './hook-tracker';
 import { compareValues } from './utils/comparison';
 import { LRUCache } from './utils/lru-cache';
 import { logger } from './utils/logger';
@@ -48,7 +48,7 @@ interface ComponentSnapshot {
   props: any;
   state: any;
   hooks: ExtractedHook[];
-  contexts: Array<{ name: string; value: any }>;
+  contexts: ExtractedContext[];
   timestamp: number;
 }
 
@@ -230,6 +230,16 @@ export class RenderTracker {
         reRenderReason = 'parent';
       }
 
+      // Calculate if component could benefit from React.memo()
+      // A component is a memo candidate if:
+      // 1. It rendered due to parent (reRenderReason === 'parent'), OR
+      // 2. All prop changes are unstable references (no actual value changes)
+      const propChanges = changes.filter((c) => c.type === 'props');
+      const hasOnlyUnstableProps = propChanges.length > 0 && propChanges.every((c) => c.isUnstableReference);
+      const isMemoCandidate = didWork && (reRenderReason === 'parent' || hasOnlyUnstableProps);
+
+      logger.debug(`${componentName}: isMemoCandidate=${isMemoCandidate} (propChanges=${propChanges.length}, allUnstable=${hasOnlyUnstableProps})`);
+
       const info: ComponentRenderInfo = {
         fiber,
         componentName: getComponentDisplayName(fiber),
@@ -238,6 +248,7 @@ export class RenderTracker {
         timestamp: Date.now(),
         didWork,
         reRenderReason,
+        isMemoCandidate,
       };
 
       // Notify listeners
@@ -291,17 +302,37 @@ export class RenderTracker {
       if (prev.memoizedProps !== next.memoizedProps) {
         logger.debug(`${componentName}: Props reference changed`);
 
+        // Get props that changed by value (deep comparison)
         const changedProps = this.getChangedProps(prev.memoizedProps, next.memoizedProps);
         logger.debug(`${componentName}: ${changedProps.length} props changed`, changedProps);
 
+        // Get props that changed only by reference (unstable references)
+        const unstableProps = this.getUnstableReferenceProps(prev.memoizedProps, next.memoizedProps);
+        logger.debug(`${componentName}: ${unstableProps.length} unstable reference props`, unstableProps);
+
+        // Add props that changed by value
         changedProps.forEach((propName) => {
           changes.push({
             type: 'props',
             propName,
             prevValue: prev.memoizedProps?.[propName],
             nextValue: next.memoizedProps?.[propName],
+            isUnstableReference: false,
           });
         });
+
+        // Add props that ONLY changed by reference (not value)
+        unstableProps
+          .filter((p) => !changedProps.includes(p))
+          .forEach((propName) => {
+            changes.push({
+              type: 'props',
+              propName,
+              prevValue: prev.memoizedProps?.[propName],
+              nextValue: next.memoizedProps?.[propName],
+              isUnstableReference: true,
+            });
+          });
       }
     } catch (error) {
       logger.warn(`Props comparison failed for ${componentName}`, error);
@@ -359,12 +390,15 @@ export class RenderTracker {
       nextContexts.forEach((ctx) => {
         const prevCtx = prevContexts.find((p) => p.name === ctx.name);
         if (!prevCtx || compareValues(prevCtx.value, ctx.value)) {
-          logger.debug(`${componentName}: Context "${ctx.name}" changed`);
+          logger.debug(`${componentName}: Context "${ctx.name}" changed (isUserContext: ${ctx.isUserContext})`);
           changes.push({
             type: 'context',
             contextName: ctx.name,
             prevValue: prevCtx?.value,
             nextValue: ctx.value,
+            isUserContext: ctx.isUserContext,
+            fileName: ctx.sourceLocation?.fileName,
+            lineNumber: ctx.sourceLocation?.lineNumber,
           });
         }
       });
@@ -477,6 +511,9 @@ export class RenderTracker {
             contextName: ctx.name,
             prevValue: prevCtx?.value,
             nextValue: ctx.value,
+            isUserContext: ctx.isUserContext,
+            fileName: ctx.sourceLocation?.fileName,
+            lineNumber: ctx.sourceLocation?.lineNumber,
           });
         }
       });
@@ -548,6 +585,34 @@ export class RenderTracker {
     });
 
     return changed;
+  }
+
+  /**
+   * Get props that changed by reference but not by value
+   * These indicate unstable references (new object/array/function each render with same content)
+   *
+   * @param prevProps - Previous props object
+   * @param nextProps - Next props object
+   * @returns Array of prop names with unstable references
+   */
+  private getUnstableReferenceProps(prevProps: any, nextProps: any): string[] {
+    const unstable: string[] = [];
+    const allKeys = new Set([...Object.keys(prevProps || {}), ...Object.keys(nextProps || {})]);
+
+    allKeys.forEach((key) => {
+      if (key === 'children') return;
+
+      const prevValue = prevProps?.[key];
+      const nextValue = nextProps?.[key];
+
+      // Reference changed but values are deeply equal = unstable reference
+      // compareValues returns true if values are DIFFERENT, false if same
+      if (prevValue !== nextValue && !compareValues(prevValue, nextValue)) {
+        unstable.push(key);
+      }
+    });
+
+    return unstable;
   }
 
   /**

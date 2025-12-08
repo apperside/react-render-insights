@@ -313,6 +313,17 @@ class ReactRenderInsights {
 
           logger.debug(`Registered component "${componentName}" at ${fileName}:${lineNumber}`);
         },
+        registerContext: (contextObj: object, name: string, fileName: string, lineNumber: number) => {
+          // Store context in registry with its actual object reference as key
+          // This allows O(1) lookup when walking fiber.dependencies at runtime
+          storage.contextRegistry.set(contextObj, {
+            name,
+            fileName,
+            lineNumber,
+          });
+
+          logger.debug(`Registered context "${name}" at ${fileName}:${lineNumber}`);
+        },
       });
     }
   }

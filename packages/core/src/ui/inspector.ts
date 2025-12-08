@@ -1,5 +1,6 @@
 import type { ComponentRenderInfo, Fiber } from '../types';
 import { extractHooks } from '../hook-tracker';
+import { getPrivateStorage } from '../private-storage';
 import { DebugToolbar } from './toolbar';
 import { ComponentOverlay } from './overlay';
 import { VirtualList } from './virtual-list';
@@ -51,6 +52,8 @@ export class HookInspector {
   private savedRenderCycle: ComponentRenderInfo[] = []; // Saved render cycle before picking
   private savedCurrentInfo: ComponentRenderInfo | null = null; // Saved selection before picking
   private showBailedOut = false; // Toggle for showing bailed-out components
+  private showInternalHooks = false; // Toggle for showing library/internal hooks (those without source info)
+  private showInternalContexts = false; // Toggle for showing library/internal contexts
   private bailedOutComponents: ComponentRenderInfo[] = []; // Components that bailed out
   private bailedOutHistory: ComponentRenderInfo[][] = []; // History of bailed-out components per cycle
 
@@ -296,6 +299,16 @@ export class HookInspector {
     this.render();
   }
 
+  private toggleInternalHooks(): void {
+    this.showInternalHooks = !this.showInternalHooks;
+    this.render();
+  }
+
+  private toggleInternalContexts(): void {
+    this.showInternalContexts = !this.showInternalContexts;
+    this.render();
+  }
+
   private switchViewMode(mode: 'list' | 'tree'): void {
     if (this.viewMode === mode) return;
     this.viewMode = mode;
@@ -391,6 +404,12 @@ export class HookInspector {
       case 'toggle-bailout':
         this.toggleBailedOut();
         break;
+      case 'toggle-internal-hooks':
+        this.toggleInternalHooks();
+        break;
+      case 'toggle-internal-contexts':
+        this.toggleInternalContexts();
+        break;
       case 'switch-view-list':
         this.switchViewMode('list');
         break;
@@ -435,6 +454,10 @@ export class HookInspector {
         if (cycleIdx >= 0) {
           this.navigateToCycle(cycleIdx);
         }
+        break;
+      }
+      case 'dump-component': {
+        this.dumpComponentInfo();
         break;
       }
     }
@@ -1023,11 +1046,202 @@ export class HookInspector {
 
   private buildComponentDetailsHtmlWrapper(info: ComponentRenderInfo, hooks: any[]): string {
     // Delegate to extracted pure function
-    return buildComponentDetailsHtml(info, hooks, this.pickedMode);
+    return buildComponentDetailsHtml(info, hooks, this.pickedMode, this.showInternalHooks, this.showInternalContexts);
   }
 
   // Extracted methods are now in ./inspector/renderers/ComponentDetailsRenderer.ts
   // and ./inspector/renderers/ValueInspector.ts
+
+  /**
+   * Dump component debug info to clipboard in a format suitable for AI analysis
+   */
+  private dumpComponentInfo(): void {
+    const info = this.currentInfo;
+    if (!info) {
+      console.log('[RRI] No component selected to dump');
+      return;
+    }
+
+    const hooks = extractHooks(info.fiber);
+    const dump = this.buildComponentDump(info, hooks);
+    const dumpText = JSON.stringify(dump, null, 2);
+
+    navigator.clipboard.writeText(dumpText).then(() => {
+      // Show brief feedback
+      const btn = this.container?.querySelector('[data-action="dump-component"]');
+      if (btn) {
+        const originalText = btn.textContent;
+        btn.textContent = '✓ Copied!';
+        setTimeout(() => {
+          btn.textContent = originalText;
+        }, 1500);
+      }
+      console.log('[RRI] Component info dumped to clipboard');
+    }).catch(err => {
+      console.error('[RRI] Failed to copy to clipboard:', err);
+    });
+  }
+
+  /**
+   * Build a clean, serializable representation of component info for debugging
+   */
+  private buildComponentDump(info: ComponentRenderInfo, hooks: any[]): object {
+    // Helper to safely serialize a value, handling circular references and React internals
+    const safeSerialize = (value: any, depth = 0, seen = new WeakSet()): any => {
+      if (depth > 10) return '[max depth]';
+      if (value === null) return null;
+      if (value === undefined) return undefined;
+
+      const type = typeof value;
+
+      if (type === 'function') {
+        return `[Function: ${value.name || 'anonymous'}]`;
+      }
+
+      if (type !== 'object') {
+        return value;
+      }
+
+      // Handle circular references
+      if (seen.has(value)) {
+        return '[Circular]';
+      }
+      seen.add(value);
+
+      // Handle arrays
+      if (Array.isArray(value)) {
+        return value.map(item => safeSerialize(item, depth + 1, seen));
+      }
+
+      // Handle special objects
+      if (value instanceof Date) {
+        return value.toISOString();
+      }
+      if (value instanceof RegExp) {
+        return value.toString();
+      }
+      if (value instanceof Error) {
+        return { error: value.message, stack: value.stack };
+      }
+
+      // Skip React internal properties
+      const skipKeys = new Set([
+        '__reactFiber$', '__reactProps$', '__reactContainer$',
+        '_owner', '_store', '_self', '_source',
+        'stateNode', 'alternate', 'child', 'sibling', 'return',
+        'memoizedState', 'memoizedProps', 'pendingProps',
+        'dependencies', 'updateQueue', 'ref', 'key'
+      ]);
+
+      const result: Record<string, any> = {};
+      for (const key of Object.keys(value)) {
+        // Skip React internals and keys that start with __reactFiber
+        if (skipKeys.has(key) || key.startsWith('__reactFiber') || key.startsWith('__reactProps')) {
+          continue;
+        }
+        try {
+          result[key] = safeSerialize(value[key], depth + 1, seen);
+        } catch {
+          result[key] = '[Error serializing]';
+        }
+      }
+      return result;
+    };
+
+    // Get source location
+    const componentName = info.componentName;
+    const baseComponentName = componentName.split(' (')[0];
+    const storage = getPrivateStorage();
+    const componentSource = storage.componentSources.get(baseComponentName);
+    const debugSource = info.fiber._debugSource;
+
+    let sourceLocation: { fileName: string; lineNumber: number } | null = null;
+    if (componentSource) {
+      sourceLocation = {
+        fileName: componentSource.fileName,
+        lineNumber: componentSource.lineNumber,
+      };
+    } else if (debugSource) {
+      sourceLocation = {
+        fileName: debugSource.fileName,
+        lineNumber: debugSource.lineNumber || 1,
+      };
+    }
+
+    // Get props (excluding children)
+    const rawProps = info.fiber.memoizedProps || {};
+    const props: Record<string, any> = {};
+    for (const [key, value] of Object.entries(rawProps)) {
+      if (key !== 'children') {
+        props[key] = safeSerialize(value);
+      }
+    }
+
+    // Process hooks
+    const processedHooks = hooks.map(hook => {
+      const hookInfo: Record<string, any> = {
+        index: hook.index,
+        type: hook.type,
+      };
+      if (hook.name) {
+        hookInfo.name = hook.name;
+      }
+      if (hook.fileName) {
+        hookInfo.source = {
+          fileName: hook.fileName,
+          lineNumber: hook.lineNumber || 1,
+        };
+      }
+      hookInfo.value = safeSerialize(hook.value);
+      if (hook.dependencies) {
+        hookInfo.dependencies = safeSerialize(hook.dependencies);
+      }
+      return hookInfo;
+    });
+
+    // Process changes
+    const changes = info.changes.map(change => {
+      const changeInfo: Record<string, any> = {
+        type: change.type,
+      };
+      if (change.hookName) changeInfo.hookName = change.hookName;
+      if (change.hookType) changeInfo.hookType = change.hookType;
+      if (change.hookIndex !== undefined) changeInfo.hookIndex = change.hookIndex;
+      if (change.propName) changeInfo.propName = change.propName;
+      if (change.contextName) changeInfo.contextName = change.contextName;
+      if (change.prevValue !== undefined) changeInfo.prevValue = safeSerialize(change.prevValue);
+      if (change.nextValue !== undefined) changeInfo.nextValue = safeSerialize(change.nextValue);
+      if (change.fileName) {
+        changeInfo.source = {
+          fileName: change.fileName,
+          lineNumber: change.lineNumber || 1,
+        };
+      }
+      if (change.changedDependencies) {
+        changeInfo.changedDependencies = change.changedDependencies.map(dep => ({
+          index: dep.index,
+          prevValue: safeSerialize(dep.prevValue),
+          nextValue: safeSerialize(dep.nextValue),
+        }));
+      }
+      return changeInfo;
+    });
+
+    // Build the dump object
+    return {
+      _rriVersion: '1.0',
+      _dumpedAt: new Date().toISOString(),
+      componentName,
+      sourceLocation,
+      renderCount: info.renderCount,
+      didWork: info.didWork,
+      reRenderReason: info.reRenderReason,
+      isBailedOut: info.isBailedOut,
+      props: Object.keys(props).length > 0 ? props : undefined,
+      hooks: processedHooks,
+      changes: changes.length > 0 ? changes : undefined,
+    };
+  }
 
   private openInIDE(fileName: string, lineNumber: number): void {
     const toolbarIDE = this.toolbar?.getSelectedIDE();

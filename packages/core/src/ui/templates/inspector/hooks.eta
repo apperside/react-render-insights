@@ -1,8 +1,21 @@
 <div class="rri-section">
-  <div class="rri-section-title">🔗 Hooks (<%= it.hooks.length %>)</div>
-  <% if (it.hooks.length === 0) { %>
+  <div class="rri-section-header">
+    <div class="rri-section-title">🔗 Hooks (<%= it.userHookCount %><% if (it.internalHookCount > 0) { %> + <%= it.internalHookCount %> internal<% } %>)</div>
+    <% if (it.internalHookCount > 0) { %>
+      <label class="rri-internal-hooks-toggle">
+        <input type="checkbox" data-action="toggle-internal-hooks" <%= it.showInternalHooks ? 'checked' : '' %> />
+        <span>Show library hooks</span>
+      </label>
+    <% } %>
+  </div>
+  <% if (it.hooks.length === 0 && it.internalHookCount === 0) { %>
     <div style="text-align: center; padding: 20px; color: #a0aec0; font-size: 12px;">
       No hooks detected
+    </div>
+  <% } else if (it.hooks.length === 0 && it.internalHookCount > 0) { %>
+    <div style="text-align: center; padding: 20px; color: #a0aec0; font-size: 12px;">
+      <%= it.internalHookCount %> library hook<%= it.internalHookCount !== 1 ? 's' : '' %> hidden
+      <div style="margin-top: 4px; font-size: 11px;">Enable "Show library hooks" to view</div>
     </div>
   <% } else { %>
     <% if (it.changedHooks.length > 0) { %>

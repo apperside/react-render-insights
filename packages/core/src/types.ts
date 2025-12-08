@@ -75,10 +75,14 @@ export interface RenderChange {
   contextName?: string;
   fileName?: string;
   lineNumber?: number;
+  /** For context changes: true if from user code (via Babel plugin), false if third-party */
+  isUserContext?: boolean;
   /** For hooks with dependencies (useMemo, useCallback, useEffect), tracks which deps changed */
   prevDependencies?: any[];
   nextDependencies?: any[];
   changedDependencies?: DependencyChange[];
+  /** True if prop changed by reference but not by value (unstable reference) */
+  isUnstableReference?: boolean;
 }
 
 export interface ComponentRenderInfo {
@@ -95,6 +99,8 @@ export interface ComponentRenderInfo {
   immediateComponent?: string;
   /** Full hierarchy from user component to the picked element */
   componentPath?: string[];
+  /** True if component could benefit from React.memo() */
+  isMemoCandidate?: boolean;
 }
 
 export interface ReactDebugOptions {

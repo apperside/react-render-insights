@@ -89,9 +89,21 @@ module.exports = function({ types: babelTypes }) {
         }
       },
 
-      // Detect hook calls and inject tracking
+      // Detect hook calls and createContext calls, inject tracking
       CallExpression(path, state) {
         const { node } = path;
+
+        // Check for createContext calls first (module-level, not inside components)
+        if (isCreateContextCall(node)) {
+          const contextVarName = extractContextVariableName(path);
+          if (contextVarName) {
+            const loc = node.loc;
+            const fileName = state.file.opts.filename || 'unknown';
+            const lineNumber = loc ? loc.start.line : 0;
+            injectContextRegistration(path, contextVarName, fileName, lineNumber);
+          }
+          return;
+        }
 
         // Check if this is a hook call
         if (!isHookCall(node)) {
@@ -246,6 +258,44 @@ function isHookCall(node) {
   }
 
   return false;
+}
+
+// Check if a node is a createContext call
+function isCreateContextCall(node) {
+  if (!t.isCallExpression(node)) {
+    return false;
+  }
+
+  const { callee } = node;
+
+  // Direct call: createContext(...)
+  if (t.isIdentifier(callee) && callee.name === 'createContext') {
+    return true;
+  }
+
+  // Member expression: React.createContext(...)
+  if (t.isMemberExpression(callee)) {
+    const { object, property } = callee;
+    if (t.isIdentifier(object) && object.name === 'React' &&
+        t.isIdentifier(property) && property.name === 'createContext') {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+// Extract context variable name from createContext assignment
+// e.g., const ThemeContext = createContext(...) => 'ThemeContext'
+function extractContextVariableName(path) {
+  const parent = path.parentPath;
+
+  // const ThemeContext = createContext(...)
+  if (parent.isVariableDeclarator() && t.isIdentifier(parent.node.id)) {
+    return parent.node.id.name;
+  }
+
+  return null;
 }
 
 // Extract variable name from hook assignment
@@ -427,5 +477,45 @@ function injectComponentRegistration(path, componentName, fileName, lineNumber) 
     // Mark as tracked to avoid duplicates
     path.setData(`componentTracked_${componentName}`, true);
     program.unshiftContainer('body', trackingCall);
+  }
+}
+
+// Inject context registration call after the createContext call
+// This passes the actual context object reference (not just the name string)
+// so we can match it at runtime when walking fiber.dependencies
+function injectContextRegistration(path, contextVarName, fileName, lineNumber) {
+  // Create: window[Symbol.for('react-render-insights')]?.registerContext?.(ThemeContext, 'ThemeContext', fileName, lineNumber)
+  // Note: First argument is the identifier (actual object), second is the string name
+  const trackingCall = t.expressionStatement(
+    t.optionalCallExpression(
+      t.optionalMemberExpression(
+        t.memberExpression(
+          t.identifier('window'),
+          t.callExpression(
+            t.memberExpression(t.identifier('Symbol'), t.identifier('for')),
+            [t.stringLiteral('react-render-insights')]
+          ),
+          true // computed
+        ),
+        t.identifier('registerContext'),
+        false,
+        true  // optional chaining
+      ),
+      [
+        t.identifier(contextVarName),      // The actual context object reference
+        t.stringLiteral(contextVarName),   // The string name for display
+        t.stringLiteral(fileName),
+        t.numericLiteral(lineNumber)
+      ],
+      false
+    )
+  );
+
+  // Insert AFTER the createContext statement (so the variable exists)
+  const parentStatement = path.getStatementParent();
+  if (parentStatement && !path.getData(`contextTracked_${contextVarName}`)) {
+    // Mark as tracked to avoid duplicates
+    path.setData(`contextTracked_${contextVarName}`, true);
+    parentStatement.insertAfter(trackingCall);
   }
 }

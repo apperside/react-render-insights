@@ -8,7 +8,7 @@ import { isValidFiber, isHookLike } from './utils/type-guards';
 import { compareValues } from './utils/comparison';
 import { HookExtractionError } from './errors';
 import { logger } from './utils/logger';
-import { getPrivateStorage } from './private-storage';
+import { getPrivateStorage, getRegisteredContextInfo } from './private-storage';
 import { getComponentName } from './fiber-utils';
 import { getReactVersion, isReact18OrNewer } from './react-version';
 import {
@@ -359,10 +359,22 @@ export function compareHooks(prevHooks: ExtractedHook[], nextHooks: ExtractedHoo
 }
 
 /**
+ * Extracted context info including user/third-party classification
+ */
+export interface ExtractedContext {
+  name: string;
+  value: any;
+  /** True if this context was created in user code (registered via Babel plugin) */
+  isUserContext: boolean;
+  /** Source location if this is a user context */
+  sourceLocation?: { fileName: string; lineNumber: number };
+}
+
+/**
  * Extract context values consumed by a component
  *
  * @param fiber - Fiber node
- * @returns Array of context name/value pairs. Returns empty array if:
+ * @returns Array of context info including user/third-party classification. Returns empty array if:
  *   - Fiber is invalid
  *   - Component consumes no contexts
  *   - Context extraction fails
@@ -373,18 +385,25 @@ export function compareHooks(prevHooks: ExtractedHook[], nextHooks: ExtractedHoo
  * - Failures shouldn't affect core render tracking functionality
  * - Context structures vary across React versions
  *
+ * User vs Third-Party Detection:
+ * - User contexts are registered at compile time by the Babel plugin
+ * - If a context is in the registry, it's user code; otherwise it's third-party
+ * - This allows reliable filtering without heuristics
+ *
  * Logs warnings when extraction encounters unexpected structures.
  *
  * @example
  * ```typescript
  * const contexts = extractContextValues(fiber);
  * contexts.forEach(ctx => {
- *   console.log(`Context ${ctx.name}: ${JSON.stringify(ctx.value)}`);
+ *   if (ctx.isUserContext) {
+ *     console.log(`User context ${ctx.name}: ${JSON.stringify(ctx.value)}`);
+ *   }
  * });
  * ```
  */
-export function extractContextValues(fiber: Fiber): Array<{ name: string; value: any }> {
-  const contexts: Array<{ name: string; value: any }> = [];
+export function extractContextValues(fiber: Fiber): ExtractedContext[] {
+  const contexts: ExtractedContext[] = [];
 
   try {
     if (!isValidFiber(fiber)) {
@@ -401,23 +420,43 @@ export function extractContextValues(fiber: Fiber): Array<{ name: string; value:
           const context = dependency.context;
 
           if (context && context._currentValue !== undefined) {
-            // Try to get a meaningful name for the context
-            let contextName = 'Context';
+            // Check if this is a user-registered context (from Babel plugin)
+            const registryInfo = getRegisteredContextInfo(context);
 
-            // Check if context has a displayName
-            if (context.displayName) {
-              contextName = context.displayName;
-            } else if (context._currentValue && typeof context._currentValue === 'object') {
-              // Try to infer name from the value shape
-              const keys = Object.keys(context._currentValue);
-              if (keys.length > 0) {
-                contextName = `Context (${keys.slice(0, MAX_CONTEXT_KEYS_IN_NAME).join(', ')})`;
+            let contextName: string;
+            let isUserCtx: boolean;
+            let sourceLocation: { fileName: string; lineNumber: number } | undefined;
+
+            if (registryInfo) {
+              // User context - use registered name
+              contextName = registryInfo.name;
+              isUserCtx = true;
+              sourceLocation = { fileName: registryInfo.fileName, lineNumber: registryInfo.lineNumber };
+            } else {
+              // Third-party context - use existing heuristics for name
+              isUserCtx = false;
+
+              // Try to get a meaningful name for the context
+              if (context.displayName) {
+                contextName = context.displayName;
+              } else if (context._currentValue && typeof context._currentValue === 'object') {
+                // Try to infer name from the value shape
+                const keys = Object.keys(context._currentValue);
+                if (keys.length > 0) {
+                  contextName = `Context (${keys.slice(0, MAX_CONTEXT_KEYS_IN_NAME).join(', ')})`;
+                } else {
+                  contextName = 'Context';
+                }
+              } else {
+                contextName = 'Context';
               }
             }
 
             contexts.push({
               name: contextName,
               value: context._currentValue,
+              isUserContext: isUserCtx,
+              sourceLocation,
             });
           }
 

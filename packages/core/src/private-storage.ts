@@ -18,6 +18,15 @@
 export const INSIGHTS_SYMBOL = Symbol.for('react-render-insights');
 
 /**
+ * Registered context metadata from Babel plugin
+ */
+export interface RegisteredContextInfo {
+  name: string;
+  fileName: string;
+  lineNumber: number;
+}
+
+/**
  * Private storage structure
  */
 export interface PrivateStorageType {
@@ -30,6 +39,13 @@ export interface PrivateStorageType {
    * Enables O(1) lookup by component name instead of O(n) iteration
    */
   componentNameIndex: Map<string, Set<string>>;
+  /**
+   * Registry of user-created contexts (from Babel plugin).
+   * Uses WeakMap keyed by actual context objects for O(1) lookup.
+   * WeakMap allows GC of unused contexts.
+   * If a context is in this registry, it's user code; otherwise it's third-party.
+   */
+  contextRegistry: WeakMap<object, RegisteredContextInfo>;
 }
 
 /**
@@ -42,6 +58,7 @@ const privateStorage: PrivateStorageType = {
   componentPropSources: new Map(),
   componentSources: new Map(),
   componentNameIndex: new Map(),
+  contextRegistry: new WeakMap(),
 };
 
 /**
@@ -71,4 +88,22 @@ export function clearPrivateStorage(): void {
  */
 export function getComponentSource(componentName: string): { fileName: string; lineNumber: number } | undefined {
   return privateStorage.componentSources.get(componentName);
+}
+
+/**
+ * Get registered context info if this is a user-created context
+ * @param contextObj - The context object from fiber.dependencies
+ * @returns Context info if registered (user code), undefined if not (third-party)
+ */
+export function getRegisteredContextInfo(contextObj: object): RegisteredContextInfo | undefined {
+  return privateStorage.contextRegistry.get(contextObj);
+}
+
+/**
+ * Check if a context is user-created (registered via Babel plugin)
+ * @param contextObj - The context object from fiber.dependencies
+ * @returns true if this is a user context, false if third-party
+ */
+export function isUserContext(contextObj: object): boolean {
+  return privateStorage.contextRegistry.has(contextObj);
 }

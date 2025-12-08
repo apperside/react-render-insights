@@ -1,5 +1,5 @@
 <div
-  class="rri-hook-item <%= it.isChanged ? 'rri-hook-changed' : '' %> <%= it.hasSource ? 'rri-hook-clickable' : '' %>"
+  class="rri-hook-item <%= it.isChanged ? 'rri-hook-changed' : '' %> <%= it.hasSource ? 'rri-hook-clickable' : '' %> <%= it.isInternal ? 'rri-hook-internal' : '' %>"
   <% if (it.hasSource) { %>
     data-action="open-source"
     data-file="<%= it.fileName %>"
@@ -10,6 +10,7 @@
     <div class="rri-hook-index"><%= it.index %></div>
     <div class="rri-hook-name"><%= it.name %></div>
     <div class="rri-hook-type"><%= it.type %></div>
+    <% if (it.isInternal) { %><div class="rri-hook-internal-badge">Library</div><% } %>
     <% if (it.isChanged) { %><div class="rri-hook-changed-badge"><%= it.isChangedSection ? 'CHANGED' : '✨ CHANGED' %></div><% } %>
   </div>
   <% if (it.isChanged && it.change && !it.isEffectHook) { %>
@@ -24,13 +25,26 @@
       </div>
     </div>
   <% } else if (!it.isEffectHook) { %>
-    <div class="rri-hook-value">
-      <%= it.formattedValue %>
-    </div>
+    <% if (it.isLargeValue) { %>
+      <details class="rri-value-collapsed">
+        <summary class="rri-value-summary"><%= it.valueSummary %></summary>
+        <div class="rri-hook-value rri-value-expanded">
+          <%= it.formattedValue %>
+        </div>
+      </details>
+    <% } else { %>
+      <div class="rri-hook-value">
+        <%= it.formattedValue %>
+      </div>
+    <% } %>
   <% } %>
   <% if (it.hasSource) { %>
     <div class="rri-hook-location" title="Click to open in IDE">
       📍 <%= it.shortFileName %>:<%= it.lineNumber %>
+    </div>
+  <% } else if (it.isInternal) { %>
+    <div class="rri-hook-location rri-hook-location-internal">
+      📦 Library hook (no source info)
     </div>
   <% } %>
   <% if (it.isChanged && it.changedDependencies && it.changedDependencies.length > 0) { %>
@@ -48,8 +62,17 @@
       <% }) %>
     </div>
   <% } else if (it.dependencies) { %>
-    <div class="rri-deps-info">
-      <strong>Dependencies:</strong> <%= it.dependencies %>
-    </div>
+    <% if (it.isLargeDeps) { %>
+      <details class="rri-value-collapsed rri-deps-info">
+        <summary class="rri-value-summary"><strong>Dependencies:</strong> <%= it.depsSummary %></summary>
+        <div class="rri-value-expanded">
+          <%= it.dependencies %>
+        </div>
+      </details>
+    <% } else { %>
+      <div class="rri-deps-info">
+        <strong>Dependencies:</strong> <%= it.dependencies %>
+      </div>
+    <% } %>
   <% } %>
 </div>

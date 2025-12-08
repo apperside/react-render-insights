@@ -1,5 +1,11 @@
 <div class="rri-subsection">
   <div class="rri-subsection-title">What Changed</div>
+  <% if (it.isMemoCandidate) { %>
+    <div class="rri-memo-suggestion">
+      <span class="rri-memo-icon">💡</span>
+      <span class="rri-memo-text">This component could benefit from <code>React.memo()</code></span>
+    </div>
+  <% } %>
   <% if (it.changes.length === 0) { %>
     <div class="rri-change-item <%= it.didWork === false ? 'rri-parent-change' : 'rri-no-changes' %>">
       <div class="rri-change-type">
@@ -42,6 +48,11 @@
               <span class="rri-diff-new"><%= dep.nextValue %></span>
             </div>
           <% }) %>
+        </div>
+      <% } %>
+      <% if (change.isUnstableReference) { %>
+        <div class="rri-unstable-hint">
+          Same value, new reference. Consider <code>useMemo()</code> or <code>useCallback()</code>
         </div>
       <% } %>
       <% if (change.hasSource) { %>

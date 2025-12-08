@@ -1,8 +1,20 @@
 <div class="rri-subsection">
-  <div class="rri-subsection-title">🌐 Context<% if (it.contexts.length > 0) { %> (<%= it.contexts.length %>)<% } %></div>
-  <% if (it.contexts.length === 0) { %>
+  <div class="rri-section-header">
+    <div class="rri-section-title">🌐 Context (<%= it.userContextCount %><% if (it.internalContextCount > 0) { %> + <%= it.internalContextCount %> internal<% } %>)</div>
+    <% if (it.internalContextCount > 0) { %>
+      <label class="rri-internal-contexts-toggle">
+        <input type="checkbox" data-action="toggle-internal-contexts" <%= it.showInternalContexts ? 'checked' : '' %> />
+        <span>Show library contexts</span>
+      </label>
+    <% } %>
+  </div>
+  <% if (it.contexts.length === 0 && it.userContextCount === 0) { %>
     <div style="text-align: center; padding: 12px; color: #a0aec0; font-size: 11px; background: #f7fafc; border-radius: 4px; border: 1px solid #e2e8f0;">
       No context consumers detected in this component.
+    </div>
+  <% } else if (it.contexts.length === 0 && it.internalContextCount > 0) { %>
+    <div style="text-align: center; padding: 12px; color: #a0aec0; font-size: 11px; background: #f7fafc; border-radius: 4px; border: 1px solid #e2e8f0;">
+      Only library contexts detected. Toggle above to show them.
     </div>
   <% } else { %>
     <% if (it.changedContexts && it.changedContexts.length > 0) { %>
@@ -22,11 +34,23 @@
     <% } %>
     <div class="rri-mini-title" style="font-size: 10px; color: #718096; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">📋 Current State (<%= it.contexts.length %>)</div>
     <% it.contexts.forEach(ctx => { %>
-      <div class="rri-context-item">
-        <div class="rri-context-name"><%= ctx.name %></div>
-        <div class="rri-context-value">
-          <%= ctx.value %>
+      <div class="rri-context-item <%= ctx.isInternal ? 'rri-context-internal' : '' %>">
+        <div class="rri-context-name">
+          <%= ctx.name %>
+          <% if (ctx.isInternal) { %><span class="rri-context-internal-badge">Library</span><% } %>
         </div>
+        <% if (ctx.isLargeValue) { %>
+          <details class="rri-value-collapsed">
+            <summary class="rri-value-summary"><%= ctx.valueSummary %></summary>
+            <div class="rri-context-value rri-value-expanded">
+              <%= ctx.value %>
+            </div>
+          </details>
+        <% } else { %>
+          <div class="rri-context-value">
+            <%= ctx.value %>
+          </div>
+        <% } %>
       </div>
     <% }) %>
   <% } %>

@@ -3,6 +3,9 @@
     <div class="rri-component-title">
       <span class="rri-component-label">Component:</span>
       <span class="rri-component-name-display"><%= it.componentName %></span>
+      <button class="rri-dump-btn" data-action="dump-component" title="Copy component debug info to clipboard">
+        📋 Dump
+      </button>
     </div>
     <% if (it.sourceLocation) { %>
       <div

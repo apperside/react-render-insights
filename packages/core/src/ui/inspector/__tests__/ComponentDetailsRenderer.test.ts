@@ -40,6 +40,9 @@ vi.mock('../../template-engine', () => ({
   renderDiffDetail: vi.fn((data) => JSON.stringify(data)),
   formatValue: vi.fn((v) => (typeof v === 'string' ? `"${v}"` : String(v))),
   formatShortValue: vi.fn((v) => (typeof v === 'string' ? `"${v}"` : String(v))),
+  isLargeValue: vi.fn(() => false),
+  getValueSummary: vi.fn((v) => String(v)),
+  isLibraryContext: vi.fn(() => false),
 }));
 
 import { getPrivateStorage } from '../../../private-storage';
@@ -385,22 +388,33 @@ describe('buildHooksHtml', () => {
   it('renders empty hooks', () => {
     buildHooksHtml([], []);
 
-    expect(renderHooks).toHaveBeenCalledWith({ hooks: [], changedHooks: [] });
+    expect(renderHooks).toHaveBeenCalledWith({
+      hooks: [],
+      changedHooks: [],
+      showInternalHooks: false,
+      internalHookCount: 0,
+      userHookCount: 0,
+    });
   });
 
-  it('renders hooks with data', () => {
-    const hooks = [{ index: 0, name: 'count', type: 'useState', value: 5 }];
+  it('renders hooks with data (user hooks with source)', () => {
+    // Hooks with fileName are considered user hooks
+    const hooks = [{ index: 0, name: 'count', type: 'useState', value: 5, fileName: '/src/App.tsx', lineNumber: 10 }];
 
     buildHooksHtml(hooks, []);
 
     expect(renderHookItem).toHaveBeenCalled();
     expect(renderHooks).toHaveBeenCalled();
+    const callArgs = vi.mocked(renderHooks).mock.calls[0][0];
+    expect(callArgs.userHookCount).toBe(1);
+    expect(callArgs.internalHookCount).toBe(0);
   });
 
   it('separates changed hooks', () => {
+    // Add fileName to make them user hooks (visible by default)
     const hooks = [
-      { index: 0, name: 'count', type: 'useState', value: 5 },
-      { index: 1, name: 'name', type: 'useState', value: 'test' },
+      { index: 0, name: 'count', type: 'useState', value: 5, fileName: '/src/App.tsx', lineNumber: 1 },
+      { index: 1, name: 'name', type: 'useState', value: 'test', fileName: '/src/App.tsx', lineNumber: 2 },
     ];
     const changes = [{ type: 'hook', hookIndex: 0, prevValue: 4, nextValue: 5 }];
 
@@ -424,12 +438,39 @@ describe('buildHooksHtml', () => {
   });
 
   it('marks effect hooks correctly', () => {
-    const hooks = [{ index: 0, name: 'effect', type: 'useEffect', value: undefined }];
+    // Add fileName to make it a user hook
+    const hooks = [{ index: 0, name: 'effect', type: 'useEffect', value: undefined, fileName: '/src/App.tsx', lineNumber: 5 }];
 
     buildHooksHtml(hooks, []);
 
     const callArgs = vi.mocked(renderHookItem).mock.calls[0][0];
     expect(callArgs.isEffectHook).toBe(true);
+  });
+
+  it('filters internal hooks by default', () => {
+    // Hooks without fileName are considered internal
+    const hooks = [
+      { index: 0, name: 'count', type: 'useState', value: 5 }, // no fileName = internal
+    ];
+
+    buildHooksHtml(hooks, []);
+
+    const callArgs = vi.mocked(renderHooks).mock.calls[0][0];
+    expect(callArgs.hooks).toHaveLength(0); // filtered out
+    expect(callArgs.internalHookCount).toBe(1);
+    expect(callArgs.userHookCount).toBe(0);
+  });
+
+  it('shows internal hooks when showInternalHooks is true', () => {
+    const hooks = [
+      { index: 0, name: 'count', type: 'useState', value: 5 }, // no fileName = internal
+    ];
+
+    buildHooksHtml(hooks, [], true); // showInternalHooks = true
+
+    const callArgs = vi.mocked(renderHooks).mock.calls[0][0];
+    expect(callArgs.hooks).toHaveLength(1); // visible now
+    expect(callArgs.showInternalHooks).toBe(true);
   });
 });
 
@@ -448,7 +489,13 @@ describe('buildContextHtml', () => {
 
     buildContextHtml(info);
 
-    expect(renderContext).toHaveBeenCalledWith({ contexts: [], changedContexts: [] });
+    expect(renderContext).toHaveBeenCalledWith({
+      contexts: [],
+      changedContexts: [],
+      showInternalContexts: false,
+      internalContextCount: 0,
+      userContextCount: 0,
+    });
   });
 
   it('renders contexts with values', () => {
@@ -461,12 +508,17 @@ describe('buildContextHtml', () => {
     buildContextHtml(info);
 
     // formatValue mock returns String(v) for objects
+    // isLibraryContext mock returns false, so both are user contexts
+    // getValueSummary mock returns String(v), so 'dark' not '"dark"'
     expect(renderContext).toHaveBeenCalledWith({
       contexts: [
-        { name: 'ThemeContext', value: '"dark"' },
-        { name: 'UserContext', value: '[object Object]' },
+        { name: 'ThemeContext', value: '"dark"', isInternal: false, isLargeValue: false, valueSummary: 'dark' },
+        { name: 'UserContext', value: '[object Object]', isInternal: false, isLargeValue: false, valueSummary: '[object Object]' },
       ],
       changedContexts: [],
+      showInternalContexts: false,
+      internalContextCount: 0,
+      userContextCount: 2,
     });
   });
 
@@ -491,7 +543,12 @@ describe('buildContextHtml', () => {
 
     buildContextHtml(info);
 
-    expect(renderContext).toHaveBeenCalledWith({ contexts: [] });
+    expect(renderContext).toHaveBeenCalledWith({
+      contexts: [],
+      showInternalContexts: false,
+      internalContextCount: 0,
+      userContextCount: 0,
+    });
   });
 });
 

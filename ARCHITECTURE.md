@@ -435,6 +435,85 @@ Context tracking is notoriously difficult. The popular library [why-did-you-rend
 
 ---
 
+## Internal/Library Filtering
+
+When debugging React applications, you often encounter internal hooks and contexts from libraries (React Router, Framer Motion, Redux, etc.) that clutter the inspector view. The library provides filtering to focus on your application code.
+
+### Hooks Filtering: Source-Based Detection
+
+The Babel plugin tracks source file locations for each hook call. Library hooks (from `node_modules`) don't get processed by the plugin, so they lack this metadata:
+
+- **User hooks**: Have `fileName` and `lineNumber` from the Babel plugin
+- **Library hooks**: No source info (internal)
+
+Detection is straightforward:
+
+```typescript
+const isInternal = !hook.fileName;
+```
+
+See `packages/core/src/ui/inspector/renderers/ComponentDetailsRenderer.ts:348-353` for implementation.
+
+### Context Filtering: Heuristic-Based Detection
+
+Unlike hooks, contexts don't have source file metadata from the Babel plugin. We use heuristics to detect library contexts.
+
+#### Detection Strategy
+
+**PRIMARY: Value Structure (Most Reliable)**
+
+Library contexts often contain React internals in their values:
+
+```typescript
+if (formattedValue.includes('__reactFiber') ||
+    formattedValue.includes('__react') ||
+    formattedValue.includes('[Circular]') ||
+    formattedValue.includes('stateNode') ||
+    formattedValue.includes('_currentValue') ||
+    formattedValue.includes('$$typeof')) {
+  return true;  // Library context
+}
+```
+
+User code rarely contains these patterns - they're React internal properties that libraries expose accidentally.
+
+**SECONDARY: Exact Library Names**
+
+Known library context names with distinctive patterns:
+
+- **Framer Motion**: `MotionContext`, `PresenceContext`, `LazyContext`
+- **React Router**: `__RouterContext`, `LocationContext`, `NavigationContext`
+- **Redux**: `ReactReduxContext`, `StoreContext`
+
+#### Why We Avoid Generic Patterns
+
+We intentionally don't match patterns like `/Theme/i` or `/Provider/i` because they would match user code:
+
+- User's `ThemeContext` ≠ styled-components' internal theme
+- User's `AppProvider` ≠ library provider
+- User's `AppStore` ≠ Redux store
+
+**False positives (hiding user contexts) are worse than false negatives.**
+
+#### Trade-offs
+
+Some library contexts with clean values and generic names may pass through. This is acceptable - users can:
+1. Manually collapse large values with the `<details>` toggle
+2. Enable "Show library contexts" to see everything
+
+See `packages/core/src/ui/template-engine.ts:288-313` for the `isLibraryContext()` implementation.
+
+### UI Behavior
+
+- **Default**: Hide internal hooks and library contexts
+- **Toggle**: "Show library hooks" / "Show library contexts" checkboxes
+- **Visual indicators**:
+  - "Library" badge on internal items
+  - Muted opacity (0.75) for visual de-emphasis
+  - Gray left border instead of accent color
+
+---
+
 ## Known Limitations & Future Work
 
 ### Current Limitations

@@ -170,9 +170,11 @@ export interface ChangesData {
       nextValue: string;
     }>;
     nextDependenciesLength?: number;
+    isUnstableReference?: boolean;
   }>;
   didWork: boolean | undefined;
   reRenderReason: string | undefined;
+  isMemoCandidate?: boolean;
 }
 
 export function renderChanges(data: ChangesData): string {
@@ -208,6 +210,9 @@ export interface HooksData {
   changedHooks: Array<{
     html: string;
   }>;
+  showInternalHooks: boolean;
+  internalHookCount: number;
+  userHookCount: number;
 }
 
 export function renderHooks(data: HooksData): string {
@@ -222,12 +227,18 @@ export interface HookItemData {
   isChanged: boolean;
   isChangedSection: boolean;
   hasSource: boolean;
+  /** True if this hook is from a library (no source file info from Babel plugin) */
+  isInternal: boolean;
   /** True for useEffect/useLayoutEffect - these hooks don't have meaningful before/after values */
   isEffectHook: boolean;
   fileName?: string;
   lineNumber?: number;
   shortFileName?: string;
   formattedValue: string;
+  /** True if the formatted value exceeds the threshold and should be collapsed */
+  isLargeValue: boolean;
+  /** Human-readable summary for large values */
+  valueSummary: string;
   change?: {
     prevValue: string;
     nextValue: string;
@@ -239,6 +250,10 @@ export interface HookItemData {
   }>;
   nextDependenciesLength?: number;
   dependencies?: string;
+  /** True if dependencies value is large and should be collapsed */
+  isLargeDeps?: boolean;
+  /** Summary for large dependencies */
+  depsSummary?: string;
 }
 
 export function renderHookItem(data: HookItemData): string {
@@ -250,16 +265,53 @@ export interface ContextData {
   contexts: Array<{
     name: string;
     value: string;
+    isInternal: boolean;
+    isLargeValue: boolean;
+    valueSummary: string;
   }>;
   changedContexts?: Array<{
     name: string;
     prevValue: string;
     nextValue: string;
   }>;
+  showInternalContexts: boolean;
+  internalContextCount: number;
+  userContextCount: number;
 }
 
 export function renderContext(data: ContextData): string {
   return renderTemplate('inspector/context', data);
+}
+
+/**
+ * Detect if a context is likely from a library (not user code).
+ * Uses heuristics based on value structure (primary) and known library names (secondary).
+ */
+export function isLibraryContext(name: string, formattedValue: string): boolean {
+  // PRIMARY: Value contains React/library internals (most reliable detection)
+  // User code rarely contains these internal properties
+  if (formattedValue.includes('__reactFiber') ||
+      formattedValue.includes('__react') ||
+      formattedValue.includes('[Circular]') ||
+      formattedValue.includes('stateNode') ||
+      formattedValue.includes('_currentValue') ||
+      formattedValue.includes('$$typeof')) {
+    return true;
+  }
+
+  // SECONDARY: Very specific library context names (avoid false positives)
+  // Only match exact known library patterns, not generic words like "Theme" or "Provider"
+  const exactLibraryNames = [
+    'MotionContext', 'PresenceContext', 'LazyContext', 'MotionConfigContext',
+    'SwitchTransitionContext', 'AnimateSharedLayout',
+    '__RouterContext', 'LocationContext', 'NavigationContext',
+    'ReactReduxContext', 'StoreContext'
+  ];
+  if (exactLibraryNames.some(n => name.includes(n))) {
+    return true;
+  }
+
+  return false;
 }
 
 export interface DiffData {
@@ -403,4 +455,46 @@ export function formatShortValue(value: unknown): string {
   if (Array.isArray(value)) return `[${value.length} items]`;
   if (typeof value === 'object') return '{...}';
   return String(value);
+}
+
+/** Threshold for considering a value "large" (in characters) */
+const LARGE_VALUE_THRESHOLD = 200;
+
+/**
+ * Check if a formatted value should be collapsed
+ */
+export function isLargeValue(formattedValue: string): boolean {
+  return formattedValue.length > LARGE_VALUE_THRESHOLD;
+}
+
+/**
+ * Generate a human-readable summary for a value
+ */
+export function getValueSummary(value: unknown, formattedValue: string): string {
+  // Check for React internals indicators
+  if (formattedValue.includes('__reactFiber') || formattedValue.includes('[Circular]')) {
+    return '{ React internals - click to expand }';
+  }
+
+  if (value === undefined) return 'undefined';
+  if (value === null) return 'null';
+  if (typeof value === 'function') return '[Function]';
+
+  if (Array.isArray(value)) {
+    return `[ Array with ${value.length} item${value.length !== 1 ? 's' : ''} ]`;
+  }
+
+  if (typeof value === 'object' && value !== null) {
+    const keys = Object.keys(value);
+    if (keys.length <= 3) {
+      return `{ ${keys.join(', ')} }`;
+    }
+    return `{ Object with ${keys.length} keys }`;
+  }
+
+  if (typeof value === 'string' && value.length > 50) {
+    return `"${value.slice(0, 50)}..." (${value.length} chars)`;
+  }
+
+  return formatShortValue(value);
 }

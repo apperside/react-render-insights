@@ -26,6 +26,9 @@ import {
   renderDiffDetail,
   formatValue,
   formatShortValue,
+  isLargeValue,
+  getValueSummary,
+  isLibraryContext,
   type ComponentDetailsData,
   type ChangesData,
   type PropsData,
@@ -40,13 +43,15 @@ import {
 export function buildComponentDetailsHtml(
   info: ComponentRenderInfo,
   hooks: any[],
-  pickedMode: boolean
+  pickedMode: boolean,
+  showInternalHooks: boolean = false,
+  showInternalContexts: boolean = false
 ): string {
   const sourceLocation = getSourceLocation(info);
   const changesHtml = pickedMode ? '' : buildChangesHtml(info);
   const propsHtml = buildPropsHtml(info);
-  const hooksHtml = buildHooksHtml(hooks, pickedMode ? [] : info.changes);
-  const contextHtml = buildContextHtml(info);
+  const hooksHtml = buildHooksHtml(hooks, pickedMode ? [] : info.changes, showInternalHooks);
+  const contextHtml = buildContextHtml(info, showInternalContexts);
 
   const data: ComponentDetailsData = {
     componentName: info.componentName,
@@ -108,8 +113,14 @@ export function buildChangesHtml(info: ComponentRenderInfo): string {
       label = `🔄 State: ${change.hookName}`;
       changeClass = 'rri-hook-change';
     } else if (change.type === 'props' && change.propName) {
-      label = `📦 Prop: ${change.propName}`;
-      changeClass = 'rri-prop-change';
+      // Add warning for unstable references
+      if (change.isUnstableReference) {
+        label = `⚠️ Prop: ${change.propName} (unstable ref)`;
+        changeClass = 'rri-prop-change rri-unstable-ref';
+      } else {
+        label = `📦 Prop: ${change.propName}`;
+        changeClass = 'rri-prop-change';
+      }
     } else if (change.type === 'state') {
       label = `🔄 State: (class component)`;
       changeClass = 'rri-state-change';
@@ -148,6 +159,7 @@ export function buildChangesHtml(info: ComponentRenderInfo): string {
       diffHtml,
       changedDependencies,
       nextDependenciesLength: change.nextDependencies?.length || 0,
+      isUnstableReference: change.isUnstableReference,
     };
   });
 
@@ -155,6 +167,7 @@ export function buildChangesHtml(info: ComponentRenderInfo): string {
     changes,
     didWork: info.didWork,
     reRenderReason: info.reRenderReason,
+    isMemoCandidate: info.isMemoCandidate,
   };
 
   return renderChanges(data);
@@ -322,9 +335,19 @@ export function buildPropsHtml(info: ComponentRenderInfo): string {
 /**
  * Build hooks section HTML
  */
-export function buildHooksHtml(hooks: any[], changes: any[]): string {
+export function buildHooksHtml(hooks: any[], changes: any[], showInternalHooks: boolean = false): string {
+  // Count internal vs user hooks
+  const internalHookCount = hooks.filter((h) => !h.fileName).length;
+  const userHookCount = hooks.length - internalHookCount;
+
   if (hooks.length === 0) {
-    return renderHooks({ hooks: [], changedHooks: [] });
+    return renderHooks({
+      hooks: [],
+      changedHooks: [],
+      showInternalHooks,
+      internalHookCount: 0,
+      userHookCount: 0,
+    });
   }
 
   const changedHookIndices = new Set(
@@ -335,6 +358,7 @@ export function buildHooksHtml(hooks: any[], changes: any[]): string {
     const isChanged = changedHookIndices.has(hook.index);
     const change = changes.find((c) => c.type === 'hook' && c.hookIndex === hook.index);
     const hasSource = !!hook.fileName;
+    const isInternal = !hasSource;
     const isEffectHook = hook.type === 'useEffect' || hook.type === 'useLayoutEffect';
 
     const changedDependencies = change?.changedDependencies?.map(
@@ -345,6 +369,16 @@ export function buildHooksHtml(hooks: any[], changes: any[]): string {
       })
     );
 
+    // Format value and check if it's large
+    const formattedValue = formatValue(hook.value);
+    const valueLarge = isLargeValue(formattedValue);
+    const valueSummary = getValueSummary(hook.value, formattedValue);
+
+    // Format dependencies and check if large
+    const formattedDeps = hook.dependencies ? formatValue(hook.dependencies) : undefined;
+    const depsLarge = formattedDeps ? isLargeValue(formattedDeps) : false;
+    const depsSummary = hook.dependencies ? getValueSummary(hook.dependencies, formattedDeps || '') : undefined;
+
     const data: HookItemData = {
       index: hook.index,
       name: hook.name || `Hook ${hook.index}`,
@@ -352,11 +386,14 @@ export function buildHooksHtml(hooks: any[], changes: any[]): string {
       isChanged,
       isChangedSection,
       hasSource,
+      isInternal,
       isEffectHook,
       fileName: hook.fileName,
       lineNumber: hook.lineNumber || 1,
       shortFileName: hook.fileName?.split('/').pop(),
-      formattedValue: formatValue(hook.value),
+      formattedValue,
+      isLargeValue: valueLarge,
+      valueSummary,
       change: change
         ? {
             prevValue: formatValue(change.prevValue),
@@ -365,21 +402,29 @@ export function buildHooksHtml(hooks: any[], changes: any[]): string {
         : undefined,
       changedDependencies,
       nextDependenciesLength: change?.nextDependencies?.length || 0,
-      dependencies: hook.dependencies ? formatValue(hook.dependencies) : undefined,
+      dependencies: formattedDeps,
+      isLargeDeps: depsLarge,
+      depsSummary,
     };
 
     return renderHookItem(data);
   };
 
-  const changedHooks = hooks
+  // Filter hooks based on showInternalHooks toggle
+  const displayHooks = showInternalHooks ? hooks : hooks.filter((h) => !!h.fileName);
+
+  const changedHooks = displayHooks
     .filter((hook) => changedHookIndices.has(hook.index))
     .map((hook) => ({ html: buildHookHtml(hook, true) }));
 
-  const allHooks = hooks.map((hook) => ({ html: buildHookHtml(hook, false) }));
+  const allHooks = displayHooks.map((hook) => ({ html: buildHookHtml(hook, false) }));
 
   const data: HooksData = {
     hooks: allHooks,
     changedHooks,
+    showInternalHooks,
+    internalHookCount,
+    userHookCount,
   };
 
   return renderHooks(data);
@@ -388,28 +433,69 @@ export function buildHooksHtml(hooks: any[], changes: any[]): string {
 /**
  * Build context section HTML
  */
-export function buildContextHtml(info: ComponentRenderInfo): string {
+export function buildContextHtml(info: ComponentRenderInfo, showInternalContexts: boolean = false): string {
   try {
     const contexts = extractContextValues(info.fiber);
 
     // Find context changes from the render changes
     const contextChanges = info.changes.filter((c) => c.type === 'context');
 
-    const data: ContextData = {
-      contexts: contexts.map((ctx) => ({
+    // Process contexts with user/third-party classification
+    // isUserContext comes from Babel plugin registration (reliable)
+    // Fall back to isLibraryContext heuristic for unregistered contexts
+    const processedContexts = contexts.map((ctx) => {
+      const formattedValue = formatValue(ctx.value);
+      // Use Babel plugin registration as primary source of truth
+      // If not registered (isUserContext undefined), fall back to heuristic
+      const isInternal = ctx.isUserContext === false ||
+        (ctx.isUserContext === undefined && isLibraryContext(ctx.name, formattedValue));
+      const valueLarge = isLargeValue(formattedValue);
+      const valueSummary = getValueSummary(ctx.value, formattedValue);
+
+      return {
         name: ctx.name,
-        value: formatValue(ctx.value),
-      })),
-      changedContexts: contextChanges.map((c) => ({
+        value: formattedValue,
+        isInternal,
+        isLargeValue: valueLarge,
+        valueSummary,
+      };
+    });
+
+    // Count internal vs user contexts
+    const internalContextCount = processedContexts.filter((c) => c.isInternal).length;
+    const userContextCount = processedContexts.length - internalContextCount;
+
+    // Filter contexts based on showInternalContexts toggle
+    const displayContexts = showInternalContexts
+      ? processedContexts
+      : processedContexts.filter((c) => !c.isInternal);
+
+    // Also filter changed contexts based on isUserContext
+    // Show if: toggle is on, OR it's a user context, OR isUserContext is undefined (backwards compat)
+    const filteredChanges = showInternalContexts
+      ? contextChanges
+      : contextChanges.filter((c) => c.isUserContext !== false);
+
+    const data: ContextData = {
+      contexts: displayContexts,
+      changedContexts: filteredChanges.map((c) => ({
         name: c.contextName || 'Unknown',
         prevValue: formatValue(c.prevValue),
         nextValue: formatValue(c.nextValue),
       })),
+      showInternalContexts,
+      internalContextCount,
+      userContextCount,
     };
 
     return renderContext(data);
   } catch {
-    return renderContext({ contexts: [] });
+    return renderContext({
+      contexts: [],
+      showInternalContexts: false,
+      internalContextCount: 0,
+      userContextCount: 0,
+    });
   }
 }
 
