@@ -170,66 +170,95 @@ module.exports = function({ types: babelTypes }) {
         }
       },
 
-      // Track JSX prop definitions for click-to-source
+      // Track JSX elements by injecting data-rri-source attribute
+      // This provides reliable source location tracking that bypasses fiber._debugSource issues
       JSXElement(path, state) {
         const { node } = path;
         const openingElement = node.openingElement;
 
-        if (!t.isJSXIdentifier(openingElement.name)) {
+        // Get source location
+        const loc = openingElement.loc;
+        const fileName = state.file.opts.filename || 'unknown';
+        const lineNumber = loc ? loc.start.line : 0;
+
+        // Skip if no valid location or if in node_modules
+        if (!lineNumber || fileName.includes('/node_modules/')) {
           return;
         }
 
-        const componentName = openingElement.name.name;
+        // Check if data-rri-source already exists (avoid duplicates)
+        const hasSourceAttr = openingElement.attributes.some(
+          attr => t.isJSXAttribute(attr) &&
+                  t.isJSXIdentifier(attr.name) &&
+                  attr.name.name === 'data-rri-source'
+        );
 
-        // Only track if it's a component (starts with capital letter)
-        if (!/^[A-Z]/.test(componentName)) {
+        if (hasSourceAttr) {
           return;
         }
 
-        // Track each prop with its source location
-        openingElement.attributes.forEach(attr => {
-          if (t.isJSXAttribute(attr) && t.isJSXIdentifier(attr.name)) {
-            const propName = attr.name.name;
-            const loc = attr.loc;
-            const fileName = state.file.opts.filename || 'unknown';
-            const lineNumber = loc ? loc.start.line : 0;
+        // Create data-rri-source attribute with "fullpath:line" format
+        // The full path is needed for IDE integration to open the file
+        const sourceValue = `${fileName}:${lineNumber}`;
+        const sourceAttr = t.jsxAttribute(
+          t.jsxIdentifier('data-rri-source'),
+          t.stringLiteral(sourceValue)
+        );
 
-            // Inject tracking call for this prop
-            // window[Symbol.for('react-render-insights')]?.registerProp?.(...)
-            const trackingCall = t.expressionStatement(
-              t.optionalCallExpression(
-                t.optionalMemberExpression(
-                  t.memberExpression(
-                    t.identifier('window'),
-                    t.callExpression(
-                      t.memberExpression(t.identifier('Symbol'), t.identifier('for')),
-                      [t.stringLiteral('react-render-insights')]
+        // Add the attribute to the opening element
+        openingElement.attributes.push(sourceAttr);
+
+        // Also track props for components (existing functionality)
+        if (t.isJSXIdentifier(openingElement.name)) {
+          const componentName = openingElement.name.name;
+
+          // Only track props if it's a component (starts with capital letter)
+          if (/^[A-Z]/.test(componentName)) {
+            openingElement.attributes.forEach(attr => {
+              if (t.isJSXAttribute(attr) && t.isJSXIdentifier(attr.name)) {
+                const propName = attr.name.name;
+                // Skip the data-rri-source we just added
+                if (propName === 'data-rri-source') return;
+
+                const propLoc = attr.loc;
+                const propLineNumber = propLoc ? propLoc.start.line : 0;
+
+                // Inject tracking call for this prop
+                const trackingCall = t.expressionStatement(
+                  t.optionalCallExpression(
+                    t.optionalMemberExpression(
+                      t.memberExpression(
+                        t.identifier('window'),
+                        t.callExpression(
+                          t.memberExpression(t.identifier('Symbol'), t.identifier('for')),
+                          [t.stringLiteral('react-render-insights')]
+                        ),
+                        true // computed
+                      ),
+                      t.identifier('registerProp'),
+                      false,
+                      true  // optional chaining
                     ),
-                    true // computed
-                  ),
-                  t.identifier('registerProp'),
-                  false,
-                  true  // optional chaining
-                ),
-                [
-                  t.stringLiteral(componentName),
-                  t.stringLiteral(propName),
-                  t.stringLiteral(fileName),
-                  t.numericLiteral(lineNumber)
-                ],
-                false
-              )
-            );
+                    [
+                      t.stringLiteral(componentName),
+                      t.stringLiteral(propName),
+                      t.stringLiteral(fileName),
+                      t.numericLiteral(propLineNumber)
+                    ],
+                    false
+                  )
+                );
 
-            // Insert at the beginning of the program (executed once)
-            const program = path.findParent(p => p.isProgram());
-            if (program && !path.getData('propTracked')) {
-              // Mark as tracked to avoid duplicates
-              path.setData('propTracked', true);
-              program.unshiftContainer('body', trackingCall);
-            }
+                // Insert at the beginning of the program (executed once)
+                const program = path.findParent(p => p.isProgram());
+                if (program && !path.getData(`propTracked_${componentName}_${propName}`)) {
+                  path.setData(`propTracked_${componentName}_${propName}`, true);
+                  program.unshiftContainer('body', trackingCall);
+                }
+              }
+            });
           }
-        });
+        }
       }
     }
   };

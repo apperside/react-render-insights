@@ -459,9 +459,17 @@ export class HookInspector implements InspectorActions {
       const fiberIndex = parseInt(treeNode.getAttribute('data-fiber-index') || '-1', 10);
       if (fiberIndex >= 0 && this.overlay) {
         const fiber = this.fiberIndexMap.get(fiberIndex);
+        // [RRI Debug] Diagnostic logging for hover highlighting
+        console.log('[RRI Debug] handleMouseEnter - fiberIndex:', fiberIndex);
+        console.log('[RRI Debug] handleMouseEnter - fiber found:', !!fiber);
         if (fiber) {
+          console.log('[RRI Debug] handleMouseEnter - fiber type:', (fiber.type as any)?.name || fiber.type);
+          console.log('[RRI Debug] handleMouseEnter - fiber._debugSource:', (fiber as any)._debugSource);
+          console.log('[RRI Debug] handleMouseEnter - fiber.child:', fiber.child);
+          console.log('[RRI Debug] handleMouseEnter - fiber.stateNode:', fiber.stateNode);
           const displayComponents = this.getDisplayComponents();
           const info = displayComponents.find(c => c.fiber === fiber);
+          console.log('[RRI Debug] handleMouseEnter - info found:', !!info, info?.componentName);
           if (info) {
             this.overlay.hoverHighlight(info);
           }

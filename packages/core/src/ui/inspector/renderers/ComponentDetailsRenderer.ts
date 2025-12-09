@@ -13,6 +13,7 @@
 import type { ComponentRenderInfo } from '../../../types';
 import { getPrivateStorage } from '../../../private-storage';
 import { extractContextValues } from '../../../hook-tracker';
+import { getDOMNode } from '../../../fiber-utils';
 import { escapeHtml } from '../../shared-utils';
 import { getObjectSchema, buildInspectionTree } from './ValueInspector';
 import {
@@ -68,6 +69,11 @@ export function buildComponentDetailsHtml(
 
 /**
  * Get source location for a component
+ *
+ * Priority:
+ * 1. DOM data-rri-source attribute (most reliable - injected by babel plugin)
+ * 2. Babel plugin registration (component definition location)
+ * 3. React's _debugSource (fallback - can be unreliable for wrapped components)
  */
 export function getSourceLocation(
   info: ComponentRenderInfo
@@ -75,8 +81,33 @@ export function getSourceLocation(
   const componentName = info.componentName;
   const baseComponentName = componentName.split(' (')[0];
   const storage = getPrivateStorage();
-  const componentSource = storage.componentSources.get(baseComponentName);
 
+  // Strategy 1: Read from DOM data-rri-source attribute (most reliable)
+  // This attribute is injected by our babel plugin at compile time
+  const domNode = getDOMNode(info.fiber);
+  if (domNode) {
+    const sourceAttr = domNode.getAttribute('data-rri-source');
+    if (sourceAttr) {
+      // Format: "/full/path/to/file.tsx:line"
+      // Use lastIndexOf to handle paths that may contain colons (Windows paths)
+      const lastColonIndex = sourceAttr.lastIndexOf(':');
+      if (lastColonIndex > 0) {
+        const fileName = sourceAttr.substring(0, lastColonIndex);
+        const lineNumber = parseInt(sourceAttr.substring(lastColonIndex + 1), 10) || 1;
+        const shortFileName = fileName.split('/').pop() || fileName;
+        return {
+          fileName,
+          lineNumber,
+          shortFileName,
+          title: 'Click to open JSX source in IDE',
+          isDefinition: false,
+        };
+      }
+    }
+  }
+
+  // Strategy 2: Check Babel plugin registration (component definition)
+  const componentSource = storage.componentSources.get(baseComponentName);
   if (componentSource) {
     return {
       fileName: componentSource.fileName,
@@ -87,13 +118,14 @@ export function getSourceLocation(
     };
   }
 
+  // Strategy 3: Fallback to React's _debugSource (less reliable)
   const debugSource = info.fiber._debugSource;
   if (debugSource && debugSource.fileName) {
     return {
       fileName: debugSource.fileName,
       lineNumber: debugSource.lineNumber || 1,
       shortFileName: debugSource.fileName.split('/').pop() || debugSource.fileName,
-      title: 'JSX usage location (component definition not tracked)',
+      title: 'JSX usage location (may be approximate)',
       isDefinition: false,
     };
   }

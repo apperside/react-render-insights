@@ -9,7 +9,7 @@ import { DebugToolbar } from './ui/toolbar';
 import { ComponentOverlay } from './ui/overlay';
 import { HookInspector } from './ui/inspector';
 import { DOMPicker } from './ui/picker';
-import { collectFibers, getDOMNode } from './fiber-utils';
+import { collectFibers, getDirectDOMNode } from './fiber-utils';
 import { registerHookName } from './hook-tracker';
 import { logger } from './utils/logger';
 import { isValidConfig } from './utils/type-guards';
@@ -404,17 +404,20 @@ class ReactRenderInsights {
             if (componentInfo) {
               if (componentInfo.didWork) {
                 // Component actually rendered
-                const domNode = getDOMNode(fiber);
+                // Use getDirectDOMNode for deduplication - only checks the fiber's own stateNode
+                // This prevents different components from being filtered out as "duplicates"
+                // just because they have the same child DOM element
+                const domNode = getDirectDOMNode(fiber);
                 if (domNode && !seenDOMNodes.has(domNode)) {
                   seenDOMNodes.add(domNode);
                   localRenderCycle.push(componentInfo);
                 } else if (!domNode) {
-                  // No DOM node - include anyway (might be a wrapper component)
+                  // No DOM node - include anyway (most components don't have direct DOM nodes)
                   localRenderCycle.push(componentInfo);
                 }
               } else {
                 // Component bailed out - track separately
-                const domNode = getDOMNode(fiber);
+                const domNode = getDirectDOMNode(fiber);
                 if (domNode && !seenBailedOutDOMNodes.has(domNode)) {
                   seenBailedOutDOMNodes.add(domNode);
                   localBailedOut.push({ ...componentInfo, isBailedOut: true });

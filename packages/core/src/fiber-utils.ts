@@ -387,22 +387,58 @@ export function findOwningComponentFiber(
  * }
  * ```
  */
-export function getDOMNode(fiber: Fiber): HTMLElement | null {
+/**
+ * Get the direct stateNode of a fiber if it's an HTMLElement.
+ * Used for deduplication to avoid counting the same component twice in StrictMode.
+ * Does NOT traverse children - only returns the fiber's own stateNode.
+ *
+ * @param fiber - Fiber to get stateNode from
+ * @returns HTMLElement if the fiber has one, null otherwise
+ */
+export function getDirectDOMNode(fiber: Fiber): HTMLElement | null {
   try {
-    // For function/class components, traverse down to find actual DOM
-    if (isComponent(fiber)) {
-      let child = fiber.child;
-      while (child) {
-        const node = getDOMNode(child);
-        if (node) return node;
-        child = child.sibling;
+    if (fiber.stateNode instanceof HTMLElement) {
+      return fiber.stateNode;
+    }
+    return null;
+  } catch (error) {
+    return null;
+  }
+}
+
+/**
+ * Get the DOM node associated with a fiber by traversing the fiber tree.
+ * Used for hover highlighting where we need to find the actual rendered element.
+ * Traverses children for components, providers, fragments, etc. to find the first host element.
+ *
+ * @param fiber - Fiber to get DOM node from
+ * @param depth - Current traversal depth (for logging)
+ * @returns HTMLElement or null
+ */
+export function getDOMNode(fiber: Fiber, depth: number = 0): HTMLElement | null {
+  try {
+    // Only HostComponent (tag 5) and HostText (tag 6) have actual DOM nodes
+    // Everything else (components, providers, fragments, etc.) must traverse children
+    if (fiber.tag === FiberTag.HostComponent || fiber.tag === FiberTag.HostText) {
+      if (fiber.stateNode instanceof HTMLElement) {
+        return fiber.stateNode;
       }
       return null;
     }
 
-    // For host components, return stateNode
-    if (fiber.stateNode instanceof HTMLElement) {
-      return fiber.stateNode;
+    // For all other fiber types (components, providers, fragments, etc.), traverse children
+    let child = fiber.child;
+    while (child) {
+      const node = getDOMNode(child, depth + 1);
+      if (node) {
+        return node;
+      }
+      child = child.sibling;
+    }
+
+    // If no DOM node found in children, try alternate fiber (can help with stale fibers)
+    if (depth === 0 && fiber.alternate) {
+      return getDOMNode(fiber.alternate, depth + 1);
     }
 
     return null;

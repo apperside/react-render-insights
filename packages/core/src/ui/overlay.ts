@@ -57,11 +57,25 @@ export class ComponentOverlay {
     // Remove existing hover overlay
     this.removeHoverHighlight();
 
+    // [RRI Debug] Diagnostic logging for hover highlight
+    console.log('[RRI Debug] hoverHighlight - component:', info.componentName);
+    console.log('[RRI Debug] hoverHighlight - fiber:', info.fiber);
+
     const domNode = getDOMNode(info.fiber);
-    if (!domNode) return;
+    console.log('[RRI Debug] hoverHighlight - domNode:', domNode);
+
+    if (!domNode) {
+      console.log('[RRI Debug] hoverHighlight - no DOM node found, returning early');
+      return;
+    }
 
     const rect = domNode.getBoundingClientRect();
-    if (hasZeroDimensions(rect)) return;
+    console.log('[RRI Debug] hoverHighlight - rect:', rect);
+
+    if (hasZeroDimensions(rect)) {
+      console.log('[RRI Debug] hoverHighlight - zero dimensions, returning early');
+      return;
+    }
 
     const overlay = document.createElement('div');
     overlay.className = 'rri-hover-overlay';
