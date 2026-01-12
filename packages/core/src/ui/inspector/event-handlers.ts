@@ -20,6 +20,7 @@ export interface InspectorActions {
   expandAllTreeNodes(): void;
   collapseAllTreeNodes(): void;
   dumpComponentInfo(): void;
+  inspectParentComponent(): void;
 }
 
 /**
@@ -45,6 +46,7 @@ const simpleActionHandlers: Record<string, ActionHandler> = {
   'expand-all': (inspector) => inspector.expandAllTreeNodes(),
   'collapse-all': (inspector) => inspector.collapseAllTreeNodes(),
   'dump-component': (inspector) => inspector.dumpComponentInfo(),
+  'inspect-parent': (inspector) => inspector.inspectParentComponent(),
 };
 
 /**

@@ -7,6 +7,7 @@ import type { Fiber, FiberRoot, ComponentRenderInfo } from '../types';
 import { findOwningComponentFiber, getComponentDisplayName, getComponentName, getDOMNode, isComponent, isUserComponent, type OwningComponentResult } from '../fiber-utils';
 import { getComponentSource } from '../private-storage';
 import { logger } from '../utils/logger';
+import { FiberTag } from '../constants/fiber';
 
 export interface PickerOptions {
   onPick?: (info: ComponentRenderInfo) => void;
@@ -244,8 +245,25 @@ export class DOMPicker {
         return;
       }
 
-      const componentInfo = this.createComponentInfo(result.userComponent, result.immediateComponent);
-      logger.info(`DOM Picker: Selected component ${componentInfo.componentName}`);
+      // Check if this is a native element (hostFiber is HostComponent and no intermediate component)
+      const isNativeElement = result.hostFiber &&
+        result.hostFiber.tag === FiberTag.HostComponent &&
+        result.immediateComponent === result.userComponent;
+
+      let nativeElementInfo: { type: string; source: string | null } | undefined;
+      if (isNativeElement && result.hostFiber) {
+        // Get native element info from the DOM element
+        const elementType = result.hostFiber.type as string || target.tagName.toLowerCase();
+        const sourceAttr = target.getAttribute('data-rri-source');
+        nativeElementInfo = {
+          type: elementType,
+          source: sourceAttr,
+        };
+        logger.info(`DOM Picker: Native element <${elementType}> with source: ${sourceAttr || 'none'}`);
+      }
+
+      const componentInfo = this.createComponentInfo(result.userComponent, result.immediateComponent, nativeElementInfo);
+      logger.info(`DOM Picker: Selected ${isNativeElement ? 'native element' : 'component'} ${componentInfo.componentName}`);
 
       // Deactivate picker mode
       this.deactivate();
@@ -399,7 +417,11 @@ export class DOMPicker {
     window.open(url, '_blank');
   }
 
-  private createComponentInfo(userFiber: Fiber, immediateFiber?: Fiber | null): ComponentRenderInfo {
+  private createComponentInfo(
+    userFiber: Fiber,
+    immediateFiber?: Fiber | null,
+    nativeElementInfo?: { type: string; source: string | null }
+  ): ComponentRenderInfo {
     return {
       fiber: userFiber,
       componentName: getComponentDisplayName(userFiber),
@@ -410,6 +432,10 @@ export class DOMPicker {
       reRenderReason: undefined,
       immediateComponent: immediateFiber ? getComponentDisplayName(immediateFiber) : undefined,
       componentPath: this.buildComponentPath(userFiber, immediateFiber),
+      // Native element info (if picked element is a native DOM element)
+      isNativeElement: !!nativeElementInfo,
+      nativeElementType: nativeElementInfo?.type,
+      nativeElementSource: nativeElementInfo?.source ?? undefined,
     };
   }
 

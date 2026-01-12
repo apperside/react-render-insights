@@ -292,6 +292,8 @@ export interface OwningComponentResult {
   userComponent: Fiber | null;
   /** The immediate component directly above the DOM element */
   immediateComponent: Fiber | null;
+  /** The host fiber for the DOM element that was clicked (tag 5 = HostComponent) */
+  hostFiber: Fiber | null;
 }
 
 /**
@@ -324,7 +326,7 @@ export function findOwningComponentFiber(
   const hostFiber = findFiberByDOMNode(root, domNode);
   if (!hostFiber) {
     logger.debug('findOwningComponentFiber: No host fiber found for DOM node');
-    return options?.preferUserComponent ? { userComponent: null, immediateComponent: null } : null;
+    return options?.preferUserComponent ? { userComponent: null, immediateComponent: null, hostFiber: null } : null;
   }
 
   // Walk up the fiber tree to find components
@@ -365,6 +367,7 @@ export function findOwningComponentFiber(
     return {
       userComponent: userComponent || firstComponent, // Fall back to first if no user component
       immediateComponent: firstComponent,
+      hostFiber,
     };
   }
 

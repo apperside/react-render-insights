@@ -1068,6 +1068,26 @@ export class HookInspector implements InspectorActions {
   }
 
   /**
+   * Switch from native element view to full parent component inspection
+   */
+  public inspectParentComponent(): void {
+    const info = this.currentInfo;
+    if (!info || !info.isNativeElement) {
+      console.log('[RRI] No native element selected');
+      return;
+    }
+
+    // Clear native element flags to show full component details
+    info.isNativeElement = false;
+    info.nativeElementType = undefined;
+    info.nativeElementSource = undefined;
+
+    // Re-render to show full component details
+    this.render();
+    console.log('[RRI] Switched to parent component inspection:', info.componentName);
+  }
+
+  /**
    * Build a clean, serializable representation of component info for debugging
    */
   private buildComponentDump(info: ComponentRenderInfo, hooks: any[]): object {

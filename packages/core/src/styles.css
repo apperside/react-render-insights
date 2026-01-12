@@ -329,6 +329,52 @@
   margin-left: 4px;
 }
 
+.rri-parent-component-section {
+  margin-top: 12px;
+  padding: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.rri-parent-component-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.rri-parent-component-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rri-source-link-small {
+  font-size: 11px;
+  padding: 4px 8px;
+}
+
+.rri-inspect-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #fff;
+  background: #667eea;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.rri-inspect-btn:hover {
+  background: #5a67d8;
+}
+
 /* Picked mode header */
 .rri-picked-header {
   display: flex;

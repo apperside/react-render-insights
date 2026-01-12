@@ -48,11 +48,17 @@ export function buildComponentDetailsHtml(
   showInternalHooks: boolean = false,
   showInternalContexts: boolean = false
 ): string {
-  const sourceLocation = getSourceLocation(info);
+  // For native elements, use the native element source location
+  const sourceLocation = info.isNativeElement
+    ? getNativeElementSourceLocation(info)
+    : getSourceLocation(info);
   const changesHtml = pickedMode ? '' : buildChangesHtml(info, showInternalHooks);
   const propsHtml = buildPropsHtml(info);
   const hooksHtml = buildHooksHtml(hooks, pickedMode ? [] : info.changes, showInternalHooks);
   const contextHtml = buildContextHtml(info, showInternalContexts);
+
+  // For native elements, get the parent component's source location
+  const parentSourceLocation = info.isNativeElement ? getSourceLocation(info) : null;
 
   const data: ComponentDetailsData = {
     componentName: info.componentName,
@@ -62,18 +68,58 @@ export function buildComponentDetailsHtml(
     hooksHtml,
     contextHtml,
     pickedMode,
+    // Native element info
+    isNativeElement: info.isNativeElement,
+    nativeElementType: info.nativeElementType,
+    parentComponentName: info.isNativeElement ? info.componentName : undefined,
+    parentSourceLocation: parentSourceLocation ? {
+      fileName: parentSourceLocation.fileName,
+      lineNumber: parentSourceLocation.lineNumber,
+      shortFileName: parentSourceLocation.shortFileName,
+      title: 'Click to open component in IDE',
+    } : null,
   };
 
   return renderComponentDetails(data);
 }
 
 /**
+ * Get source location for a native DOM element from its data-rri-source attribute
+ */
+function getNativeElementSourceLocation(
+  info: ComponentRenderInfo
+): ComponentDetailsData['sourceLocation'] {
+  if (!info.nativeElementSource) {
+    return null;
+  }
+
+  // Parse format: "/full/path/to/file.tsx:line"
+  const lastColonIndex = info.nativeElementSource.lastIndexOf(':');
+  if (lastColonIndex <= 0) {
+    return null;
+  }
+
+  const fileName = info.nativeElementSource.substring(0, lastColonIndex);
+  const lineNumber = parseInt(info.nativeElementSource.substring(lastColonIndex + 1), 10) || 1;
+  const shortFileName = fileName.split('/').pop() || fileName;
+
+  return {
+    fileName,
+    lineNumber,
+    shortFileName,
+    title: 'Click to open JSX element location in IDE',
+    isDefinition: false,
+  };
+}
+
+/**
  * Get source location for a component
  *
  * Priority:
- * 1. DOM data-rri-source attribute (most reliable - injected by babel plugin)
- * 2. Babel plugin registration (component definition location)
- * 3. React's _debugSource (fallback - can be unreliable for wrapped components)
+ * 1. DOM data-rri-source attribute (render location - where component's JSX renders)
+ * 2. Fiber props data-rri-source (instantiation location - where component is used)
+ * 3. Babel plugin registration (component definition location)
+ * 4. React's _debugSource (fallback - can be unreliable for wrapped components)
  */
 export function getSourceLocation(
   info: ComponentRenderInfo
@@ -82,8 +128,9 @@ export function getSourceLocation(
   const baseComponentName = componentName.split(' (')[0];
   const storage = getPrivateStorage();
 
-  // Strategy 1: Read from DOM data-rri-source attribute (most reliable)
-  // This attribute is injected by our babel plugin at compile time
+  // Strategy 1: Read from DOM data-rri-source attribute (render location)
+  // This shows where the component's JSX actually renders (e.g., TodoList.tsx:50)
+  // Preferred because it points to the component's internal implementation
   const domNode = getDOMNode(info.fiber);
   if (domNode) {
     const sourceAttr = domNode.getAttribute('data-rri-source');
@@ -99,14 +146,34 @@ export function getSourceLocation(
           fileName,
           lineNumber,
           shortFileName,
-          title: 'Click to open JSX source in IDE',
+          title: 'Click to open JSX render location in IDE',
           isDefinition: false,
         };
       }
     }
   }
 
-  // Strategy 2: Check Babel plugin registration (component definition)
+  // Strategy 2: Fall back to fiber props (instantiation location)
+  // When <TodoList> is used in App.tsx, the babel plugin adds data-rri-source as a prop
+  // This tells us WHERE the component is being used, not where it renders
+  const propsSource = info.fiber.memoizedProps?.['data-rri-source'];
+  if (propsSource && typeof propsSource === 'string') {
+    const lastColonIndex = propsSource.lastIndexOf(':');
+    if (lastColonIndex > 0) {
+      const fileName = propsSource.substring(0, lastColonIndex);
+      const lineNumber = parseInt(propsSource.substring(lastColonIndex + 1), 10) || 1;
+      const shortFileName = fileName.split('/').pop() || fileName;
+      return {
+        fileName,
+        lineNumber,
+        shortFileName,
+        title: 'Click to open JSX usage location in IDE',
+        isDefinition: false,
+      };
+    }
+  }
+
+  // Strategy 3: Check Babel plugin registration (component definition)
   const componentSource = storage.componentSources.get(baseComponentName);
   if (componentSource) {
     return {
@@ -118,7 +185,7 @@ export function getSourceLocation(
     };
   }
 
-  // Strategy 3: Fallback to React's _debugSource (less reliable)
+  // Strategy 4: Fallback to React's _debugSource (less reliable)
   const debugSource = info.fiber._debugSource;
   if (debugSource && debugSource.fileName) {
     return {

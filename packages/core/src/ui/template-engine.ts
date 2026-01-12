@@ -146,6 +146,19 @@ export interface ComponentDetailsData {
   hooksHtml: string;
   contextHtml: string;
   pickedMode: boolean;
+  /** True if the picked item is a native DOM element */
+  isNativeElement?: boolean;
+  /** The tag name of the native element (e.g., 'button', 'div') */
+  nativeElementType?: string;
+  /** Name of the parent React component that renders this native element */
+  parentComponentName?: string;
+  /** Source location of the parent component (for native elements) */
+  parentSourceLocation?: {
+    fileName: string;
+    lineNumber: number;
+    shortFileName: string;
+    title: string;
+  } | null;
 }
 
 export function renderComponentDetails(data: ComponentDetailsData): string {

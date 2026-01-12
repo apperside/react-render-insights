@@ -101,6 +101,12 @@ export interface ComponentRenderInfo {
   componentPath?: string[];
   /** True if component could benefit from React.memo() */
   isMemoCandidate?: boolean;
+  /** True if the picked item is a native DOM element (not a React component) */
+  isNativeElement?: boolean;
+  /** The tag name of the native element (e.g., 'button', 'div') */
+  nativeElementType?: string;
+  /** Source location from data-rri-source attribute (format: "filename:line") */
+  nativeElementSource?: string;
 }
 
 export interface ReactDebugOptions {

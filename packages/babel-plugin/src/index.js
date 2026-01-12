@@ -197,8 +197,18 @@ module.exports = function({ types: babelTypes }) {
           return;
         }
 
-        // Create data-rri-source attribute with "fullpath:line" format
-        // The full path is needed for IDE integration to open the file
+        // Check if element has a spread attribute like {...props} or {...rest}
+        // If so, skip adding data-rri-source - the spread will bring it from props naturally
+        // This allows instantiation location to propagate through component layers
+        const hasSpread = openingElement.attributes.some(
+          attr => t.isJSXSpreadAttribute(attr)
+        );
+
+        if (hasSpread) {
+          return;
+        }
+
+        // Add data-rri-source with static value
         const sourceValue = `${fileName}:${lineNumber}`;
         const sourceAttr = t.jsxAttribute(
           t.jsxIdentifier('data-rri-source'),
