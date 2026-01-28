@@ -17,7 +17,6 @@ import {
   MEMO_VALUE_INDEX,
   MEMO_DEPS_INDEX,
   USE_TRANSITION_STATE_LENGTH,
-  REF_OBJECT_KEY_COUNT,
   MAX_CONTEXT_KEYS_IN_NAME,
   EFFECT_TAGS,
 } from './constants';
@@ -177,7 +176,7 @@ function inferHookType(hook: Hook): string {
     // useRef - object with only 'current' property
     if (state && typeof state === 'object' && 'current' in state) {
       const keys = Object.keys(state);
-      if (keys.length === REF_OBJECT_KEY_COUNT && keys[0] === 'current') {
+      if (keys.length === 1 && keys[0] === 'current') {
         return 'useRef';
       }
     }

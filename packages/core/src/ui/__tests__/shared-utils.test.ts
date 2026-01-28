@@ -257,21 +257,31 @@ describe('buildIDEUrl', () => {
 });
 
 describe('openInIDE', () => {
-  it('sets window.location.href with correct URL', () => {
+  let openSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+  });
+
+  afterEach(() => {
+    openSpy.mockRestore();
+  });
+
+  it('calls window.open with correct URL', () => {
     openInIDE('/src/App.tsx', 25);
-    expect(window.location.href).toBe('vscode://file//src/App.tsx:25:1');
+    expect(openSpy).toHaveBeenCalledWith('vscode://file//src/App.tsx:25:1', '_self');
   });
 
   it('uses stored IDE preference', () => {
     localStorage.setItem(STORAGE_KEYS.SELECTED_IDE, 'cursor');
     openInIDE('/src/App.tsx', 30);
-    expect(window.location.href).toBe('cursor://file//src/App.tsx:30:1');
+    expect(openSpy).toHaveBeenCalledWith('cursor://file//src/App.tsx:30:1', '_self');
   });
 
   it('uses preferredIDE parameter over stored preference', () => {
     localStorage.setItem(STORAGE_KEYS.SELECTED_IDE, 'cursor');
     openInIDE('/src/App.tsx', 30, 'webstorm');
-    expect(window.location.href).toBe('webstorm://open?file=/src/App.tsx&line=30');
+    expect(openSpy).toHaveBeenCalledWith('webstorm://open?file=/src/App.tsx&line=30', '_self');
   });
 });
 

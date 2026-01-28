@@ -1,6 +1,7 @@
 import type { ComponentRenderInfo, Fiber } from '../types';
 import { extractHooks } from '../hook-tracker';
 import { getPrivateStorage } from '../private-storage';
+import { logger } from '../utils/logger';
 import { DebugToolbar } from './toolbar';
 import { ComponentOverlay } from './overlay';
 import { VirtualList } from './virtual-list';
@@ -31,7 +32,7 @@ import {
   buildComponentDetailsHtml,
   getChangeDescription,
 } from './inspector/index';
-import { escapeHtml } from './shared-utils';
+import { escapeHtml, openInIDE } from './shared-utils';
 import { handleSimpleAction, isComplexAction, type InspectorActions } from './inspector/event-handlers';
 import type { FilterKey } from './inspector/state/types';
 
@@ -175,7 +176,7 @@ export class HookInspector implements InspectorActions {
     cycleCount: number,
     bailedOut: ComponentRenderInfo[] = []
   ): void {
-    console.log('[RRI] updateRenderCycle called:', {
+    logger.debug('updateRenderCycle called', {
       cycleLength: cycle.length,
       cycleCount,
       bailedOutLength: bailedOut.length,
@@ -256,13 +257,12 @@ export class HookInspector implements InspectorActions {
   }
 
   public navigateToCycle(index: number): void {
-    console.log('[RRI] navigateToCycle called:', {
+    logger.debug('navigateToCycle called', {
       requestedIndex: index,
       currentCycleIndex: this.currentCycleIndex,
       historyLength: this.renderCycleHistory.length,
     });
     if (index < 0 || index >= this.renderCycleHistory.length || index === this.currentCycleIndex) {
-      console.log('[RRI] navigateToCycle early return - index invalid or same as current');
       return;
     }
     this.currentCycleIndex = index;
@@ -392,7 +392,7 @@ export class HookInspector implements InspectorActions {
     const action = actionElement.getAttribute('data-action');
     if (!action) return;
 
-    console.log('[RRI] handleClick action:', action);
+    logger.debug(`handleClick action: ${action}`);
 
     // Try simple action handlers first (no element data needed)
     if (handleSimpleAction(action, this)) {
@@ -459,17 +459,9 @@ export class HookInspector implements InspectorActions {
       const fiberIndex = parseInt(treeNode.getAttribute('data-fiber-index') || '-1', 10);
       if (fiberIndex >= 0 && this.overlay) {
         const fiber = this.fiberIndexMap.get(fiberIndex);
-        // [RRI Debug] Diagnostic logging for hover highlighting
-        console.log('[RRI Debug] handleMouseEnter - fiberIndex:', fiberIndex);
-        console.log('[RRI Debug] handleMouseEnter - fiber found:', !!fiber);
         if (fiber) {
-          console.log('[RRI Debug] handleMouseEnter - fiber type:', (fiber.type as any)?.name || fiber.type);
-          console.log('[RRI Debug] handleMouseEnter - fiber._debugSource:', (fiber as any)._debugSource);
-          console.log('[RRI Debug] handleMouseEnter - fiber.child:', fiber.child);
-          console.log('[RRI Debug] handleMouseEnter - fiber.stateNode:', fiber.stateNode);
           const displayComponents = this.getDisplayComponents();
           const info = displayComponents.find(c => c.fiber === fiber);
-          console.log('[RRI Debug] handleMouseEnter - info found:', !!info, info?.componentName);
           if (info) {
             this.overlay.hoverHighlight(info);
           }
@@ -1043,7 +1035,7 @@ export class HookInspector implements InspectorActions {
   public dumpComponentInfo(): void {
     const info = this.currentInfo;
     if (!info) {
-      console.log('[RRI] No component selected to dump');
+      logger.info('No component selected to dump');
       return;
     }
 
@@ -1061,9 +1053,9 @@ export class HookInspector implements InspectorActions {
           btn.textContent = originalText;
         }, 1500);
       }
-      console.log('[RRI] Component info dumped to clipboard');
+      logger.info('Component info dumped to clipboard');
     }).catch(err => {
-      console.error('[RRI] Failed to copy to clipboard:', err);
+      logger.error('Failed to copy to clipboard', err);
     });
   }
 
@@ -1073,7 +1065,7 @@ export class HookInspector implements InspectorActions {
   public inspectParentComponent(): void {
     const info = this.currentInfo;
     if (!info || !info.isNativeElement) {
-      console.log('[RRI] No native element selected');
+      logger.info('No native element selected');
       return;
     }
 
@@ -1084,7 +1076,7 @@ export class HookInspector implements InspectorActions {
 
     // Re-render to show full component details
     this.render();
-    console.log('[RRI] Switched to parent component inspection:', info.componentName);
+    logger.info(`Switched to parent component inspection: ${info.componentName}`);
   }
 
   /**
@@ -1249,33 +1241,7 @@ export class HookInspector implements InspectorActions {
   }
 
   private openInIDE(fileName: string, lineNumber: number): void {
-    const toolbarIDE = this.toolbar?.getSelectedIDE();
-    const localStorageIDE = localStorage.getItem('rri-selected-ide');
-    const ide = toolbarIDE || localStorageIDE || 'vscode';
-
-    console.log('[React Render Insights] IDE Selection Debug:', {
-      toolbarIDE,
-      localStorageIDE,
-      finalIDE: ide
-    });
-
-    // Define URL schemes for different IDEs
-    const schemes: { [key: string]: (file: string, line: number) => string } = {
-      vscode: (file, line) => `vscode://file/${file}:${line}:1`,
-      cursor: (file, line) => `cursor://file/${file}:${line}:1`,
-      webstorm: (file, line) => `webstorm://open?file=${file}&line=${line}`,
-      phpstorm: (file, line) => `phpstorm://open?file=${file}&line=${line}`,
-      idea: (file, line) => `idea://open?file=${file}&line=${line}`,
-      sublime: (file, line) => `subl://open?url=file://${file}&line=${line}`
-    };
-
-    const schemeBuilder = schemes[ide] || schemes.vscode;
-    const url = schemeBuilder(fileName, lineNumber);
-
-    // Open the URL (will trigger IDE opening)
-    window.location.href = url;
-
-    console.log(`[React Render Insights] Opening in ${ide}: ${fileName}:${lineNumber}`);
-    console.log(`[React Render Insights] URL: ${url}`);
+    const ide = this.toolbar?.getSelectedIDE();
+    openInIDE(fileName, lineNumber, ide);
   }
 }

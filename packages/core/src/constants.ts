@@ -145,9 +145,6 @@ export const MEMO_DEPS_INDEX = 1;
 /** Length of useTransition state array [isPending, startTransition] */
 export const USE_TRANSITION_STATE_LENGTH = 2;
 
-/** Number of keys expected in useRef object ({ current }) */
-export const REF_OBJECT_KEY_COUNT = 1;
-
 // =============================================================================
 // EFFECT TAGS (React internal flags)
 // These are from react-reconciler/src/ReactHookEffectTags.js

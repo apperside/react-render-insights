@@ -122,17 +122,4 @@ export const HookEffectTag = {
   Passive: 0b1000,
 } as const;
 
-/**
- * Helper to get human-readable fiber tag name
- */
-export function getFiberTagName(tag: number): string {
-  const entry = Object.entries(FiberTag).find(([_, value]) => value === tag);
-  return entry ? entry[0] : `Unknown(${tag})`;
-}
 
-/**
- * Helper to check if flags contain specific flag
- */
-export function hasFlag(flags: number, flag: number): boolean {
-  return (flags & flag) !== 0;
-}

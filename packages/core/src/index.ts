@@ -10,7 +10,6 @@ import { ComponentOverlay } from './ui/overlay';
 import { HookInspector } from './ui/inspector';
 import { DOMPicker } from './ui/picker';
 import { collectFibers, getDirectDOMNode } from './fiber-utils';
-import { registerHookName } from './hook-tracker';
 import { logger } from './utils/logger';
 import { isValidConfig } from './utils/type-guards';
 import { yieldToMain } from './utils/scheduler';
@@ -110,7 +109,8 @@ class ReactRenderInsights {
       // Check if running in production - automatically disable
       if (typeof process !== 'undefined' && process.env?.NODE_ENV === 'production') {
         logger.warn('React Render Insights automatically disabled in production');
-        console.warn('[React Render Insights] Automatically disabled in production environment');
+        // Also log via console.warn since logger may be disabled in production
+        console.warn('[React Render Insights] Disabled in production');
         return;
       }
 
@@ -130,10 +130,10 @@ class ReactRenderInsights {
       this.initialize();
     } catch (error) {
       if (error instanceof ConfigurationError) {
-        console.error('[React Render Insights] Configuration error:', error.message);
+        logger.error('Configuration error', error);
         throw error;
       }
-      console.error('[React Render Insights] Initialization failed:', error);
+      logger.error('Initialization failed', error);
       throw error;
     }
   }
@@ -565,7 +565,7 @@ export function init(options?: ReactDebugOptions): ReactRenderInsights {
   try {
     return new ReactRenderInsights(options);
   } catch (error) {
-    console.error('[React Render Insights] Failed to initialize:', error);
+    logger.error('Failed to initialize', error);
     throw error;
   }
 }

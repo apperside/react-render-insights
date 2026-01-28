@@ -7,6 +7,8 @@ import type { ReactDevToolsGlobalHook, FiberRoot, Fiber } from './types';
 import { logger } from './utils/logger';
 import { InstrumentationError } from './errors';
 
+let nextRendererID = 1;
+
 interface InstrumentHandlers {
   onCommitFiberRoot?: (rendererID: number, root: FiberRoot) => void;
   onCommitFiberUnmount?: (rendererID: number, fiber: Fiber) => void;
@@ -48,7 +50,7 @@ export function instrument(handlers: InstrumentHandlers): void {
         onCommitFiberRoot: null,
         onCommitFiberUnmount: null,
         inject: (renderer: any) => {
-          const id = Math.random();
+          const id = nextRendererID++;
           window.__REACT_DEVTOOLS_GLOBAL_HOOK__!.renderers.set(id, renderer);
           logger.debug(`React renderer injected with ID: ${id}`);
           return id;

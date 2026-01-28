@@ -4,14 +4,14 @@
  */
 
 import type { Fiber, ComponentRenderInfo, RenderChange, ExtractedHook } from './types';
-import { getComponentName, getComponentDisplayName, isComponent } from './fiber-utils';
+import { getComponentName, getComponentDisplayName, isComponent, hasFlag } from './fiber-utils';
 import { extractHooks, compareHooks, extractContextValues, type ExtractedContext } from './hook-tracker';
 import { compareValues } from './utils/comparison';
 import { compareContexts } from './utils/context-comparison';
 import { compareProps } from './utils/prop-comparison';
 import { LRUCache } from './utils/lru-cache';
 import { logger } from './utils/logger';
-import { FiberFlags, hasFlag } from './constants/fiber';
+import { FiberFlags } from './constants/fiber';
 import { DEFAULT_CACHE_SIZE, MAX_PARENT_CONTEXT_DEPTH } from './constants';
 
 /**

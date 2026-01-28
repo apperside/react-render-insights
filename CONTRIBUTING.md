@@ -2,13 +2,13 @@
 
 Thank you for your interest in contributing to React Render Insights! This document provides guidelines and setup instructions for developers.
 
-## 🚀 Quick Setup
+## Quick Setup
 
 ### First Time Setup
 
 ```bash
 # Clone the repository
-git clone <your-repo-url>
+git clone <https://github.com/apperside/react-render-insights>
 cd react-render-insights
 
 # Install dependencies (automatically builds packages)
@@ -22,7 +22,7 @@ The `npm install` command automatically runs `npm run build` via the `postinstal
 
 ---
 
-## 📦 Project Structure
+## Project Structure
 
 This is a **monorepo** using npm workspaces:
 
@@ -45,7 +45,7 @@ react-render-insights/
 
 ---
 
-## 🛠️ Development Commands
+## Development Commands
 
 ### Building
 
@@ -101,7 +101,7 @@ npm install
 
 ---
 
-## 🔧 Common Issues & Solutions
+## Common Issues & Solutions
 
 ### Issue: "Failed to resolve entry for package @react-render-insights/core"
 
@@ -120,7 +120,7 @@ The `postinstall` script should handle this automatically, but if you manually d
 
 **Cause:** The Babel plugin isn't running during development.
 
-**Current Status:** This is a known limitation with Vite + Fast Refresh. We've added `vite-plugin-babel` to force Babel processing.
+**Current Status:** This is a known limitation with Vite + Fast Refresh. We configure Babel via `@vitejs/plugin-react`'s `babel.plugins` option.
 
 **Verification:**
 1. Check `examples/basic/vite.config.ts` includes `vite-plugin-babel`
@@ -138,7 +138,7 @@ The `postinstall` script should handle this automatically, but if you manually d
 
 ---
 
-## 📝 Making Changes
+## Making Changes
 
 ### Workflow
 
@@ -149,13 +149,10 @@ The `postinstall` script should handle this automatically, but if you manually d
 
 ### Code Quality
 
-This project has undergone significant quality improvements (see `IMPROVEMENTS.md`):
-
-- ✅ Professional logger system (no `console.log` spam)
-- ✅ LRU cache for memory leak prevention
-- ✅ Comprehensive error handling
-- ✅ Full JSDoc documentation
-- ✅ Type guards and runtime validation
+- Professional logger system (no raw `console.log`)
+- LRU cache for memory leak prevention
+- Comprehensive error handling
+- Type guards and runtime validation
 
 Please maintain these standards in new code.
 
@@ -176,7 +173,7 @@ npm run dev
 
 ---
 
-## 🎯 Architecture Overview
+## Architecture Overview
 
 ### Core Package (`@react-render-insights/core`)
 
@@ -184,7 +181,7 @@ npm run dev
 
 **Key Files:**
 - `src/index.ts` - Main entry point, initialization
-- `src/render-tracker.ts` - Tracks renders, detects changes (440 lines, LRU cache)
+- `src/render-tracker.ts` - Tracks renders, detects changes (LRU cache)
 - `src/fiber-utils.ts` - React Fiber utilities
 - `src/hook-tracker.ts` - Hook extraction and comparison
 - `src/ui/` - Toolbar and inspector UI components
@@ -200,37 +197,35 @@ npm run dev
 1. Detects React components (functions returning JSX)
 2. Finds hook calls (useState, useEffect, etc.)
 3. Extracts variable names from destructuring: `[count, setCount] = useState(0)`
-4. Injects tracking calls: `window.__REACT_RENDER_INSIGHTS__.registerHook("count", "useState", 0, ...)`
+4. Injects tracking calls: `window[Symbol.for('react-render-insights')].registerHook("count", "useState", 0, ...)`
 
 **Key File:**
 - `src/index.js` - Babel visitor that transforms the AST
 
 ---
 
-## 🎨 Visual Highlight System
+## Visual Highlight System
 
 The library uses color-coded highlights to show why components rendered:
 
 | Color | Meaning | Hex Code |
 |-------|---------|----------|
-| 🔴 Red | Hook changed | `#FF6B6B` |
-| 🔵 Teal | Props changed | `#4ECDC4` |
-| 🟡 Yellow | State changed | `#FFE66D` |
-| 🟢 Green | Parent update | `#95E1D3` |
+| Red | Hook changed | `#FF6B6B` |
+| Teal | Props changed | `#4ECDC4` |
+| Yellow | State changed | `#FFE66D` |
+| Green | Parent update | `#95E1D3` |
 
 See `packages/core/src/ui/overlay.ts` for implementation details.
 
 ---
 
-## 📚 Useful Resources
+## Useful Resources
 
-- **React Fiber Deep Dive:** `FIBER_DEEP_DIVE.md` (if it exists)
-- **Code Quality Improvements:** `IMPROVEMENTS.md`
 - **Main Documentation:** `README.md`
 
 ---
 
-## 🐛 Reporting Issues
+## Reporting Issues
 
 When reporting issues, please include:
 
@@ -250,7 +245,7 @@ When reporting issues, please include:
 
 ---
 
-## 💡 Tips for Contributors
+## Tips for Contributors
 
 1. **Use the logger:** Don't add `console.log` - use the `logger` from `utils/logger.ts`
 2. **Add JSDoc comments:** Document public APIs with JSDoc
@@ -260,12 +255,12 @@ When reporting issues, please include:
 
 ---
 
-## 📄 License
+## License
 
 MIT License - see LICENSE file for details.
 
 ---
 
-## 🙏 Thank You
+## Thank You
 
 Your contributions help make React debugging better for everyone! If you have questions, feel free to open an issue or start a discussion.

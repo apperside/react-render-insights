@@ -8,6 +8,7 @@
 import { getComponentName } from '../fiber-utils';
 import { getComponentSource } from '../private-storage';
 import type { Fiber } from '../types';
+import { logger } from '../utils/logger';
 import {
   IDE_URL_SCHEMES,
   DEFAULT_IDE,
@@ -149,10 +150,9 @@ export function openInIDE(
   const ide = preferredIDE || getSelectedIDE();
   const url = buildIDEUrl(ide, fileName, lineNumber);
 
-  // Use location.href for better compatibility with IDE protocol handlers
-  window.location.href = url;
+  window.open(url, '_self');
 
-  console.log(`[React Render Insights] Opening in ${ide}: ${fileName}:${lineNumber}`);
+  logger.debug(`Opening in ${ide}: ${fileName}:${lineNumber}`);
 }
 
 // =============================================================================
@@ -361,7 +361,7 @@ export function createCleanup(): {
         try {
           fn();
         } catch (e) {
-          console.error('[React Render Insights] Cleanup error:', e);
+          logger.error('Cleanup error', e);
         }
       });
       cleanupFns.length = 0;

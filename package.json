@@ -18,6 +18,6 @@
     "build:website": "npm run build -w apps/website"
   },
   "keywords": ["react", "debug", "hooks", "performance", "devtools"],
-  "author": "Your Name",
+  "author": "Simone Gaspari",
   "license": "MIT"
 }

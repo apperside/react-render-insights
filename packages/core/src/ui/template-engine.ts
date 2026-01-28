@@ -3,6 +3,7 @@
  * Templates are imported at build-time via Vite's ?raw suffix
  */
 import { Eta } from 'eta';
+import { logger } from '../utils/logger';
 
 // Import templates at build-time (esbuild loads .eta as text via tsup.config.ts)
 import toolbarTemplate from './templates/toolbar.eta';
@@ -52,13 +53,13 @@ const templates: Record<string, string> = {
 export function renderTemplate<T extends Record<string, unknown>>(name: string, data: T): string {
   const template = templates[name];
   if (!template) {
-    console.error(`[RRI] Template not found: ${name}`);
+    logger.error(`Template not found: ${name}`);
     return '';
   }
   try {
     return eta.renderString(template, data);
   } catch (error) {
-    console.error(`[RRI] Error rendering template ${name}:`, error);
+    logger.error(`Error rendering template ${name}`, error);
     return '';
   }
 }

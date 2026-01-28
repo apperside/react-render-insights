@@ -52,16 +52,16 @@ export interface ExtractedHook {
   type: string;
   /** Hook variable name (null for hooks without assignment like useEffect()) */
   name?: string | null;
-  value: any;
-  dependencies?: any[];
+  value: unknown;
+  dependencies?: unknown[];
   fileName?: string;
   lineNumber?: number;
 }
 
 export interface DependencyChange {
   index: number;
-  prevValue: any;
-  nextValue: any;
+  prevValue: unknown;
+  nextValue: unknown;
 }
 
 export interface RenderChange {
@@ -69,8 +69,8 @@ export interface RenderChange {
   hookName?: string | null;
   hookType?: string;
   hookIndex?: number;
-  prevValue?: any;
-  nextValue?: any;
+  prevValue?: unknown;
+  nextValue?: unknown;
   propName?: string;
   contextName?: string;
   fileName?: string;
@@ -78,8 +78,8 @@ export interface RenderChange {
   /** For context changes: true if from user code (via Babel plugin), false if third-party */
   isUserContext?: boolean;
   /** For hooks with dependencies (useMemo, useCallback, useEffect), tracks which deps changed */
-  prevDependencies?: any[];
-  nextDependencies?: any[];
+  prevDependencies?: unknown[];
+  nextDependencies?: unknown[];
   changedDependencies?: DependencyChange[];
   /** True if prop changed by reference but not by value (unstable reference) */
   isUnstableReference?: boolean;

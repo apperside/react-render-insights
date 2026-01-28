@@ -4,9 +4,8 @@
  */
 
 import type { Fiber } from './types';
-import { FiberTag, COMPONENT_TAGS, FiberFlags, hasFlag, getFiberTagName } from './constants/fiber';
+import { FiberTag, COMPONENT_TAGS, FiberFlags } from './constants/fiber';
 import { isValidFiber } from './utils/type-guards';
-import { shallowEqual } from './utils/comparison';
 import { InvalidFiberError } from './errors';
 import { logger } from './utils/logger';
 import { getComponentSource } from './private-storage';
@@ -96,6 +95,16 @@ export function traverseFiberTree(
     // Don't throw - continue with other fibers
   }
 }
+
+
+/**
+ * Helper to get human-readable fiber tag name
+ */
+function getFiberTagName(tag: number): string {
+  const entry = Object.entries(FiberTag).find(([_, value]) => value === tag);
+  return entry ? entry[0] : `Unknown(${tag})`;
+}
+
 
 /**
  * Get the display name of a component from its fiber
@@ -452,10 +461,12 @@ export function getDOMNode(fiber: Fiber, depth: number = 0): HTMLElement | null 
 }
 
 /**
- * Legacy shallow equality check
- * @deprecated Use shallowEqual from utils/comparison.ts
+ * Helper to check if flags contain specific flag
  */
-export { shallowEqual };
+export function hasFlag(flags: number, flag: number): boolean {
+  return (flags & flag) !== 0;
+}
+
 
 /**
  * Check if a fiber has been updated

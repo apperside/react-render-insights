@@ -1,4 +1,5 @@
 import { renderToolbar, type ToolbarData } from './template-engine';
+import { logger } from '../utils/logger';
 import { STORAGE_KEYS, DEFAULT_IDE } from '../constants';
 import {
   getStoredBoolean,
@@ -159,7 +160,7 @@ export class DebugToolbar {
   private handleIDEChange = (e: Event): void => {
     this.selectedIDE = (e.target as HTMLSelectElement).value;
     setStoredString(STORAGE_KEYS.SELECTED_IDE, this.selectedIDE);
-    console.log(`[React Render Insights] IDE changed to: ${this.selectedIDE}`);
+    logger.debug(`IDE changed to: ${this.selectedIDE}`);
   };
 
   private handleHighlightClick = (): void => {

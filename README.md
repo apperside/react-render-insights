@@ -1,17 +1,17 @@
-# React Render Insights 🔍
+# React Render Insights
 
-A powerful React debugging library that shows **exact hook names** and provides visual insights into component renders.
+A React debugging library that shows **exact hook names** and provides visual insights into component renders.
 
-## ✨ Features
+## Features
 
-- 🎯 **Hook Name Preservation** - See actual variable names, not just "Hook 0", "Hook 1"
-- 👁️ **Visual Render Highlights** - Components flash when they render, color-coded by reason
-- 🔬 **Hook Inspector** - Detailed view of all hooks with their current values
-- 📍 **Source Location** - Jump directly to component source in your IDE
-- ⚡ **Minimal Performance Impact** - Automatic production mode detection
-- 🎨 **Clean UX** - Draggable toolbar, intuitive inspector panel
+- **Hook Name Preservation** — See actual variable names, not just "Hook 0", "Hook 1"
+- **Visual Render Highlights** — Components flash when they render, color-coded by reason
+- **Hook Inspector** — Detailed view of all hooks with their current values
+- **Source Location** — Jump directly to component source in your IDE
+- **Minimal Performance Impact** — Automatic production mode detection
+- **Clean UX** — Draggable toolbar, intuitive inspector panel
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Installation
 
@@ -47,7 +47,7 @@ init({
 });
 ```
 
-## 🔧 Build Tool Integration
+## Build Tool Integration
 
 ### Vite
 
@@ -156,7 +156,7 @@ Open http://localhost:5173 and interact with the demo app!
 If you've just cloned the repo:
 
 ```bash
-git clone <your-repo-url>
+git clone <https://github.com/apperside/react-render-insights>
 cd react-render-insights
 npm install    # Automatically builds packages
 npm run dev    # Start development server
@@ -164,7 +164,7 @@ npm run dev    # Start development server
 
 > ⚠️ **Important:** The packages must be built before running the dev server. If you see errors about missing `@react-render-insights/core`, run `npm run build` manually.
 
-## ⚙️ Configuration
+## Configuration
 
 ```typescript
 interface ReactDebugOptions {
@@ -177,19 +177,18 @@ interface ReactDebugOptions {
 }
 ```
 
-## 📖 Documentation
+## Documentation
 
-- **[Architecture Deep Dive](./ARCHITECTURE.md)** - How the library works under the hood (Babel plugin, Fiber internals, design decisions)
 - See the example app in `examples/basic` for usage examples
-- Read [IMPROVEMENTS.md](./IMPROVEMENTS.md) for code quality improvements
+- See [CONTRIBUTING.md](./CONTRIBUTING.md) for architecture overview and development guide
 
-## 🛠️ Development
+## Development
 
 - `npm run build` - Build all packages
-- `npm run test` - Run all tests (80 tests)
+- `npm run test` - Run all tests
 - `npm run dev` - Start demo app
 - `npm run clean` - Clean all dependencies
 
-## 📄 License
+## License
 
 MIT
