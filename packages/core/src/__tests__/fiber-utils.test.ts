@@ -207,7 +207,7 @@ describe('fiber-utils', () => {
         const rootFiber = createMockFiber({ child: userComponentFiber });
         userComponentFiber.return = rootFiber;
 
-        const result = findOwningComponentFiber(rootFiber, element);
+        const result = findOwningComponentFiber(rootFiber, element) as Fiber;
 
         expect(result).toBe(muiStackFiber);
         expect(getComponentName(result!)).toBe('MuiStack');

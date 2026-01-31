@@ -302,6 +302,26 @@ describe('extractHooks', () => {
     });
   });
 
+  describe('no Babel plugin metadata', () => {
+    it('getCustomHookData returns undefined when storage is empty — name is undefined on every hook', () => {
+      const fiber = createMockFiber({
+        memoizedState: createHookChain([
+          { memoizedState: 0, queue: { dispatch: vi.fn() } },
+          { memoizedState: { current: null } },
+          { memoizedState: [42, [1, 2]], },
+        ]),
+      });
+
+      const hooks = extractHooks(fiber);
+      expect(hooks).toHaveLength(3);
+      for (const hook of hooks) {
+        expect(hook.name).toBeUndefined();
+        expect(hook.fileName).toBeUndefined();
+        expect(hook.lineNumber).toBeUndefined();
+      }
+    });
+  });
+
   describe('edge cases', () => {
     it('handles null fiber gracefully', () => {
       const hooks = extractHooks(null as any);

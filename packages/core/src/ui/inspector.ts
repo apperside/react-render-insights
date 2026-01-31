@@ -10,15 +10,18 @@ import {
   renderInspectorMain,
   renderTreeView,
   renderTreeNode,
+  renderFlamegraphView,
   renderCommitBarChart,
   formatShortValue,
   type InspectorMainData,
   type TreeViewData,
   type TreeNodeData,
+  type FlamegraphViewData,
   type CommitBarData,
 } from './template-engine';
 import {
   buildRenderTree,
+  buildFullFiberTree,
   flattenTree,
   countTreeNodes,
   toggleNodeExpansion,
@@ -49,7 +52,7 @@ export class HookInspector implements InspectorActions {
   private renderCycleCount = 0;
   private renderCycleHistory: ComponentRenderInfo[][] = [];
   private currentCycleIndex = 0;
-  private readonly MAX_HISTORY_SIZE = 10;
+
   private pickedMode = false; // True when showing a single picked component
   private pickedComponentInfo: ComponentRenderInfo | null = null; // Stored picked component
   private savedRenderCycle: ComponentRenderInfo[] = []; // Saved render cycle before picking
@@ -57,6 +60,7 @@ export class HookInspector implements InspectorActions {
   private showBailedOut = false; // Toggle for showing bailed-out components
   private showInternalHooks = false; // Toggle for showing library/internal hooks (those without source info)
   private showInternalContexts = false; // Toggle for showing library/internal contexts
+  private showFullTree = false; // Toggle for showing full fiber tree (all components, not just rendered)
   private bailedOutComponents: ComponentRenderInfo[] = []; // Components that bailed out
   private bailedOutHistory: ComponentRenderInfo[][] = []; // History of bailed-out components per cycle
 
@@ -66,11 +70,13 @@ export class HookInspector implements InspectorActions {
   private detailsContainerEl: HTMLElement | null = null;
   private lastPickedMode: boolean | null = null;
 
-  // View mode: 'list' or 'tree'
-  private viewMode: 'list' | 'tree' = 'tree'; // Default to tree view
-  private lastViewMode: 'list' | 'tree' | null = null; // Track view mode changes
+  // View mode: 'list', 'tree', or 'flamegraph'
+  private viewMode: 'list' | 'tree' | 'flamegraph' = 'tree'; // Default to tree view
+  private lastViewMode: 'list' | 'tree' | 'flamegraph' | null = null; // Track view mode changes
   private treeRoots: TreeNode[] = [];
   private fiberIndexMap: Map<number, Fiber> = new Map(); // Map index to fiber for tree node actions
+  private flamegraphZoomNodeIndex: number | null = null; // Zoomed node in flamegraph (null = full tree)
+  private isMaximized = false; // Whether inspector is maximized
 
   public setToolbar(toolbar: DebugToolbar): void {
     this.toolbar = toolbar;
@@ -195,10 +201,6 @@ export class HookInspector implements InspectorActions {
         // Update history and saved state
         this.renderCycleHistory.push([...cycle]);
         this.bailedOutHistory.push([...bailedOut]);
-        if (this.renderCycleHistory.length > this.MAX_HISTORY_SIZE) {
-          this.renderCycleHistory.shift();
-          this.bailedOutHistory.shift();
-        }
         this.savedRenderCycle = cycle;
         this.currentCycleIndex = this.renderCycleHistory.length - 1;
         // Auto-select first component in saved state if none selected
@@ -233,10 +235,6 @@ export class HookInspector implements InspectorActions {
     // Users want to see each individual render, even if same components
     this.renderCycleHistory.push([...cycle]);
     this.bailedOutHistory.push([...bailedOut]);
-    if (this.renderCycleHistory.length > this.MAX_HISTORY_SIZE) {
-      this.renderCycleHistory.shift(); // Remove oldest
-      this.bailedOutHistory.shift();
-    }
     this.currentCycleIndex = this.renderCycleHistory.length - 1;
 
     this.renderCycle = cycle;
@@ -305,10 +303,20 @@ export class HookInspector implements InspectorActions {
     this.render();
   }
 
-  public switchViewMode(mode: 'list' | 'tree'): void {
+  public switchViewMode(mode: 'list' | 'tree' | 'flamegraph'): void {
     if (this.viewMode === mode) return;
     this.viewMode = mode;
+    if (mode !== 'flamegraph') {
+      this.flamegraphZoomNodeIndex = null;
+    }
     this.render();
+  }
+
+  public toggleMaximize(): void {
+    this.isMaximized = !this.isMaximized;
+    if (this.container) {
+      this.container.classList.toggle('rri-inspector-maximized', this.isMaximized);
+    }
   }
 
   private selectTreeNode(fiberIndex: number): void {
@@ -319,9 +327,16 @@ export class HookInspector implements InspectorActions {
     const treeScroll = this.container?.querySelector('.rri-tree-scroll');
     const scrollTop = treeScroll?.scrollTop || 0;
 
-    // Find component info for this fiber
+    // Find component info for this fiber — check rendered components first,
+    // then fall back to the tree node's info (for full tree mode non-rendered nodes)
     const displayComponents = this.getDisplayComponents();
-    const info = displayComponents.find(c => c.fiber === fiber);
+    let info = displayComponents.find(c => c.fiber === fiber);
+    if (!info && this.showFullTree) {
+      const node = findNodeByFiber(this.treeRoots, fiber);
+      if (node) {
+        info = node.info;
+      }
+    }
     if (info) {
       this.currentInfo = info;
       this.render();
@@ -436,6 +451,11 @@ export class HookInspector implements InspectorActions {
           }
           break;
         }
+        case 'select-flamegraph-node': {
+          const fiberIdx = parseInt(actionElement.getAttribute('data-fiber-index') || '-1', 10);
+          this.handleFlamegraphNodeClick(fiberIdx);
+          break;
+        }
       }
     }
   };
@@ -449,6 +469,23 @@ export class HookInspector implements InspectorActions {
       const index = parseInt(componentItem.getAttribute('data-index') || '-1', 10);
       if (index >= 0 && this.overlay) {
         this.overlay.hoverHighlight(this.renderCycle[index]);
+      }
+      return;
+    }
+
+    // Handle flamegraph bars
+    const flameBar = target.closest('.rri-flame-bar');
+    if (flameBar) {
+      const fiberIndex = parseInt(flameBar.getAttribute('data-fiber-index') || '-1', 10);
+      if (fiberIndex >= 0 && this.overlay) {
+        const fiber = this.fiberIndexMap.get(fiberIndex);
+        if (fiber) {
+          const displayComponents = this.getDisplayComponents();
+          const info = displayComponents.find(c => c.fiber === fiber);
+          if (info) {
+            this.overlay.hoverHighlight(info);
+          }
+        }
       }
       return;
     }
@@ -474,7 +511,8 @@ export class HookInspector implements InspectorActions {
     const target = e.target as HTMLElement;
     const componentItem = target.closest('.rri-component-item');
     const treeNode = target.closest('.rri-tree-node');
-    if (!componentItem && !treeNode) return;
+    const flameBar = target.closest('.rri-flame-bar');
+    if (!componentItem && !treeNode && !flameBar) return;
 
     this.overlay?.removeHoverHighlight();
   };
@@ -508,8 +546,8 @@ export class HookInspector implements InspectorActions {
     if (this.lastViewMode === null || this.viewMode !== this.lastViewMode) {
       return true;
     }
-    // Tree view always needs full render when data changes (tree structure must be rebuilt)
-    if (this.viewMode === 'tree') {
+    // Tree/flamegraph view always needs full render when data changes (structure must be rebuilt)
+    if (this.viewMode === 'tree' || this.viewMode === 'flamegraph') {
       return true;
     }
     // Structure doesn't exist yet
@@ -584,6 +622,8 @@ export class HookInspector implements InspectorActions {
     let componentListHtml: string;
     if (this.viewMode === 'tree') {
       componentListHtml = this.buildTreeViewHtml(displayComponents, selectedInfo);
+    } else if (this.viewMode === 'flamegraph') {
+      componentListHtml = this.buildFlamegraphViewHtml(displayComponents, selectedInfo);
     } else {
       componentListHtml = `<div class="rri-virtual-list-container" data-component-count="${displayComponents.length}"></div>`;
     }
@@ -713,7 +753,9 @@ export class HookInspector implements InspectorActions {
     selectedInfo: ComponentRenderInfo | null
   ): string {
     // Build tree structure
-    this.treeRoots = buildRenderTree(components);
+    this.treeRoots = this.showFullTree
+      ? buildFullFiberTree(components)
+      : buildRenderTree(components);
     const nodeCount = countTreeNodes(this.treeRoots);
 
     // Build fiber index map for event handling
@@ -736,9 +778,239 @@ export class HookInspector implements InspectorActions {
     const data: TreeViewData = {
       nodeCount,
       treeNodesHtml,
+      showFullTree: this.showFullTree,
     };
 
     return renderTreeView(data);
+  }
+
+  /**
+   * Handle clicking a node in the flamegraph
+   */
+  private handleFlamegraphNodeClick(fiberIndex: number): void {
+    if (fiberIndex === -1) {
+      // Reset zoom
+      this.flamegraphZoomNodeIndex = null;
+    } else if (this.flamegraphZoomNodeIndex === fiberIndex) {
+      // Click same node: zoom out to parent
+      const fiber = this.fiberIndexMap.get(fiberIndex);
+      if (fiber) {
+        const parentNode = this.findParentInTree(this.treeRoots, fiber);
+        if (parentNode) {
+          this.flamegraphZoomNodeIndex = this.getFiberIndex(parentNode.info.fiber);
+        } else {
+          this.flamegraphZoomNodeIndex = null;
+        }
+      }
+    } else {
+      this.flamegraphZoomNodeIndex = fiberIndex;
+    }
+
+    // Also select the component for details
+    const fiber = fiberIndex >= 0 ? this.fiberIndexMap.get(fiberIndex) : null;
+    if (fiber) {
+      const displayComponents = this.getDisplayComponents();
+      const info = displayComponents.find(c => c.fiber === fiber);
+      if (info) {
+        this.currentInfo = info;
+      }
+    }
+
+    this.renderFull();
+  }
+
+  /**
+   * Build flamegraph view HTML
+   */
+  private buildFlamegraphViewHtml(
+    components: ComponentRenderInfo[],
+    selectedInfo: ComponentRenderInfo | null
+  ): string {
+    // Build tree structure (reuse tree builder)
+    this.treeRoots = buildRenderTree(components);
+    const nodeCount = countTreeNodes(this.treeRoots);
+
+    // Build fiber index map
+    this.fiberIndexMap.clear();
+    let fiberIndex = 0;
+    const assignFiberIndices = (nodes: TreeNode[]): void => {
+      for (const node of nodes) {
+        this.fiberIndexMap.set(fiberIndex++, node.info.fiber);
+        assignFiberIndices(node.children);
+      }
+    };
+    assignFiberIndices(this.treeRoots);
+
+    // Determine zoom node
+    let zoomNode: TreeNode | null = null;
+    if (this.flamegraphZoomNodeIndex !== null) {
+      const zoomFiber = this.fiberIndexMap.get(this.flamegraphZoomNodeIndex);
+      if (zoomFiber) {
+        zoomNode = findNodeByFiber(this.treeRoots, zoomFiber);
+      }
+    }
+
+    // Build rows
+    const rowsHtml = this.buildFlamegraphRows(zoomNode, selectedInfo);
+
+    const data: FlamegraphViewData = {
+      nodeCount,
+      isZoomed: zoomNode !== null,
+      rowsHtml,
+    };
+
+    return renderFlamegraphView(data);
+  }
+
+  /**
+   * Build flamegraph rows HTML using BFS level-by-level layout.
+   * Each row is a flex container. Nodes get flex proportional to the number of
+   * leaf descendants (self-time weight), so wider bars = more descendants.
+   * Spacers fill gaps where a parent has no children but siblings do.
+   */
+  private buildFlamegraphRows(
+    zoomNode: TreeNode | null,
+    selectedInfo: ComponentRenderInfo | null
+  ): string {
+    const MAX_DEPTH = 20; // cap visible depth to keep it readable
+    let html = '';
+
+    // If zoomed, show ancestor context bars
+    if (zoomNode) {
+      const ancestors = this.collectAncestors(zoomNode);
+      for (const ancestor of ancestors) {
+        const fi = this.getFiberIndex(ancestor.info.fiber);
+        const name = ancestor.info.componentName.split(' (')[0];
+        html += `<div class="rri-flame-row rri-flame-ancestor-row">`;
+        html += this.renderFlameBar(ancestor, fi, name, selectedInfo, true);
+        html += `</div>`;
+      }
+    }
+
+    // BFS from roots or zoomed node
+    const roots = zoomNode ? [zoomNode] : this.treeRoots;
+
+    // Pre-compute leaf-descendant weight for each node so wider bars = bigger subtrees
+    const weightCache = new Map<TreeNode, number>();
+    const getWeight = (node: TreeNode): number => {
+      const cached = weightCache.get(node);
+      if (cached !== undefined) return cached;
+      if (node.children.length === 0) {
+        weightCache.set(node, 1);
+        return 1;
+      }
+      let w = 0;
+      for (const child of node.children) {
+        w += getWeight(child);
+      }
+      weightCache.set(node, w);
+      return w;
+    };
+
+    // Each queue item is either a real node or a spacer (null) with a flex weight
+    interface QueueItem { node: TreeNode | null; weight: number; }
+    let currentLevel: QueueItem[] = roots.map(r => ({ node: r, weight: getWeight(r) }));
+    let depth = 0;
+
+    while (currentLevel.some(item => item.node !== null) && depth < MAX_DEPTH) {
+      html += `<div class="rri-flame-row">`;
+      const nextLevel: QueueItem[] = [];
+      let hasRealChildren = false;
+
+      for (const item of currentLevel) {
+        if (item.node === null) {
+          // Spacer preserves alignment
+          html += `<div class="rri-flame-spacer" style="flex:${item.weight}"></div>`;
+          nextLevel.push({ node: null, weight: item.weight });
+          continue;
+        }
+
+        const node = item.node;
+        const fi = this.getFiberIndex(node.info.fiber);
+        const name = node.info.componentName.split(' (')[0];
+
+        html += this.renderFlameBar(node, fi, name, selectedInfo, false, item.weight);
+
+        // Queue children or a spacer for the next level
+        if (node.children.length > 0) {
+          hasRealChildren = true;
+          for (const child of node.children) {
+            nextLevel.push({ node: child, weight: getWeight(child) });
+          }
+        } else {
+          // Leaf: push spacer so sibling subtrees stay aligned
+          nextLevel.push({ node: null, weight: item.weight });
+        }
+      }
+
+      html += `</div>`;
+      depth++;
+
+      // Stop if no real children remain (all spacers)
+      if (!hasRealChildren) break;
+      currentLevel = nextLevel;
+    }
+
+    // If we hit the depth cap, show a truncation indicator
+    if (depth >= MAX_DEPTH && currentLevel.some(item => item.node !== null)) {
+      const remaining = currentLevel.filter(item => item.node !== null).length;
+      html += `<div class="rri-flame-row rri-flame-truncated">`;
+      html += `<div class="rri-flame-truncated-label">${remaining} more component${remaining !== 1 ? 's' : ''} (depth limit)</div>`;
+      html += `</div>`;
+    }
+
+    return html;
+  }
+
+  /**
+   * Render a single flamegraph bar
+   */
+  private renderFlameBar(
+    node: TreeNode,
+    fiberIndex: number,
+    name: string,
+    selectedInfo: ComponentRenderInfo | null,
+    isAncestor: boolean,
+    weight: number = 1
+  ): string {
+    const isSelected = node.info === selectedInfo;
+    const isBailedOut = node.info.isBailedOut === true;
+    const hasOwnChanges = node.info.changes.length > 0 && node.info.reRenderReason === 'self';
+    const changeCount = node.info.changes.length;
+
+    let colorClass = 'rri-flame-parent'; // default: parent update (yellow/orange)
+    if (isBailedOut) {
+      colorClass = 'rri-flame-bailed';
+    } else if (hasOwnChanges) {
+      colorClass = 'rri-flame-self';
+    }
+
+    const selectedClass = isSelected ? 'rri-flame-selected' : '';
+    const ancestorClass = isAncestor ? 'rri-flame-ancestor' : '';
+
+    let bar = `<div class="rri-flame-bar ${colorClass} ${selectedClass} ${ancestorClass}" `;
+    bar += `style="flex:${weight}" `;
+    bar += `data-action="select-flamegraph-node" data-fiber-index="${fiberIndex}" `;
+    bar += `title="${escapeHtml(name)}${changeCount > 0 ? ` (${changeCount} change${changeCount !== 1 ? 's' : ''})` : ''}">`;
+    bar += `<span class="rri-flame-name">${escapeHtml(name)}</span>`;
+    if (changeCount > 0 && !isBailedOut) {
+      bar += `<span class="rri-flame-badge">${changeCount}</span>`;
+    }
+    bar += `</div>`;
+    return bar;
+  }
+
+  /**
+   * Collect ancestors of a tree node (from root down to parent)
+   */
+  private collectAncestors(node: TreeNode): TreeNode[] {
+    const ancestors: TreeNode[] = [];
+    let current = this.findParentInTree(this.treeRoots, node.info.fiber);
+    while (current) {
+      ancestors.unshift(current);
+      current = this.findParentInTree(this.treeRoots, current.info.fiber);
+    }
+    return ancestors;
   }
 
   /**
@@ -797,6 +1069,8 @@ export class HookInspector implements InspectorActions {
         ? 'Skipped (memoized)'
         : this.getShortChangeDescription(node.info);
 
+      const didRender = node.didRender !== false; // undefined or true means rendered
+
       const data: TreeNodeData = {
         fiberIndex,
         componentName: node.info.componentName.split(' (')[0], // Strip parent context
@@ -807,9 +1081,10 @@ export class HookInspector implements InspectorActions {
         hasChildren: node.children.length > 0,
         childCount,
         guides,
-        changeBadges,
-        changeCount: node.info.changes.length,
-        changeSummary,
+        changeBadges: didRender ? changeBadges : [],
+        changeCount: didRender ? node.info.changes.length : 0,
+        changeSummary: didRender ? changeSummary : '',
+        didRender,
       };
 
       return renderTreeNode(data);
@@ -947,13 +1222,15 @@ export class HookInspector implements InspectorActions {
     const canGoNext = this.renderCycleHistory.length > 1 && this.currentCycleIndex < this.renderCycleHistory.length - 1;
     const isViewingHistory = this.renderCycleHistory.length > 1;
 
-    // Update cycle title
-    const cycleTitle = this.container.querySelector('.rri-cycle-navigation h3');
-    if (cycleTitle) {
-      const titleText = isViewingHistory
-        ? `Cycle ${this.currentCycleIndex + 1}/${this.renderCycleHistory.length}`
-        : `Render Cycle #${this.renderCycleCount}`;
-      cycleTitle.textContent = `🔄 ${titleText}`;
+    // Update cycle label below chart
+    const cycleLabel = this.container.querySelector('.rri-cycle-label');
+    if (cycleLabel) {
+      if (isViewingHistory) {
+        cycleLabel.textContent = `Cycle ${this.currentCycleIndex + 1} of ${this.renderCycleHistory.length}`;
+        (cycleLabel as HTMLElement).style.display = '';
+      } else {
+        (cycleLabel as HTMLElement).style.display = 'none';
+      }
     }
 
     // Update prev button
@@ -1057,6 +1334,91 @@ export class HookInspector implements InspectorActions {
     }).catch(err => {
       logger.error('Failed to copy to clipboard', err);
     });
+  }
+
+  /**
+   * Extract wasted render info across all cycles for AI analysis
+   */
+  public fixWithAI(): void {
+    if (this.renderCycleHistory.length === 0) {
+      alert('No render cycles recorded yet.');
+      return;
+    }
+
+    if (this.renderCycleHistory.length > 10) {
+      const proceed = confirm(
+        `There are ${this.renderCycleHistory.length} render cycles in history. ` +
+        `Extracting all of them may produce a large output. Continue?`
+      );
+      if (!proceed) return;
+    }
+
+    const storage = getPrivateStorage();
+
+    const getSourceLocation = (info: ComponentRenderInfo): { fileName: string; lineNumber: number } | null => {
+      const baseName = info.componentName.split(' (')[0];
+      const src = storage.componentSources.get(baseName);
+      if (src) return { fileName: src.fileName, lineNumber: src.lineNumber };
+      const dbg = info.fiber._debugSource;
+      if (dbg) return { fileName: dbg.fileName, lineNumber: dbg.lineNumber || 1 };
+      return null;
+    };
+
+    const extractFlaggedComponent = (info: ComponentRenderInfo) => {
+      const changes = info.changes.map(c => {
+        const entry: Record<string, any> = { type: c.type };
+        if (c.propName) entry.propName = c.propName;
+        if (c.hookName) entry.hookName = c.hookName;
+        if (c.hookType) entry.hookType = c.hookType;
+        if (c.contextName) entry.contextName = c.contextName;
+        if (c.isUnstableReference) entry.isUnstableReference = true;
+        return entry;
+      });
+
+      return {
+        componentName: info.componentName.split(' (')[0],
+        sourceLocation: getSourceLocation(info),
+        reRenderReason: info.reRenderReason,
+        isMemoCandidate: info.isMemoCandidate || false,
+        renderCount: info.renderCount,
+        changes,
+      };
+    };
+
+    const isFlagged = (info: ComponentRenderInfo): boolean => {
+      return (
+        info.reRenderReason === 'parent' ||
+        info.isMemoCandidate === true ||
+        info.changes.some(c => c.isUnstableReference === true)
+      );
+    };
+
+    const cycles = this.renderCycleHistory.map((cycle, idx) => {
+      const bailed = this.bailedOutHistory[idx] || [];
+      const allComponents = [...cycle, ...bailed];
+      const flagged = allComponents.filter(isFlagged).map(extractFlaggedComponent);
+      return {
+        cycleIndex: idx,
+        totalComponents: cycle.length,
+        bailedOutCount: bailed.length,
+        flaggedComponents: flagged,
+      };
+    }).filter(c => c.flaggedComponents.length > 0);
+
+    const result = {
+      _context: 'React Render Insights: wasted render analysis. ' +
+        'Each entry shows a component that re-rendered unnecessarily. ' +
+        'reRenderReason="parent" means it re-rendered only because its parent did. ' +
+        'isMemoCandidate=true means wrapping with React.memo would likely help. ' +
+        'isUnstableReference=true on a change means the prop/hook value changed by reference but not by value (e.g. inline object/function).',
+      totalCyclesAnalyzed: this.renderCycleHistory.length,
+      cyclesWithIssues: cycles.length,
+      cycles,
+    };
+
+    const jsonOutput = JSON.stringify(result, null, 2);
+    console.log('[React Render Insights] Fix with AI data:', result);
+    alert(jsonOutput);
   }
 
   /**

@@ -13,6 +13,7 @@ export interface FilterState {
   showBailedOut: boolean;
   showInternalHooks: boolean;
   showInternalContexts: boolean;
+  showFullTree: boolean;
 }
 
 /**
@@ -39,10 +40,11 @@ export interface PickedModeState {
  * View mode state (list vs tree view)
  */
 export interface ViewModeState {
-  viewMode: 'list' | 'tree';
-  lastViewMode: 'list' | 'tree' | null;
+  viewMode: 'list' | 'tree' | 'flamegraph';
+  lastViewMode: 'list' | 'tree' | 'flamegraph' | null;
   treeRoots: TreeNode[];
   fiberIndexMap: Map<number, Fiber>;
+  flamegraphZoomNodeIndex: number | null;
 }
 
 /**

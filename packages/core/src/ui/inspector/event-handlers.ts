@@ -16,11 +16,13 @@ export interface InspectorActions {
   navigateToLatestCycle(): void;
   exitPickedMode(): void;
   toggleFilter(key: FilterKey): void;
-  switchViewMode(mode: 'list' | 'tree'): void;
+  switchViewMode(mode: 'list' | 'tree' | 'flamegraph'): void;
   expandAllTreeNodes(): void;
   collapseAllTreeNodes(): void;
   dumpComponentInfo(): void;
+  fixWithAI(): void;
   inspectParentComponent(): void;
+  toggleMaximize(): void;
 }
 
 /**
@@ -41,12 +43,16 @@ const simpleActionHandlers: Record<string, ActionHandler> = {
   'toggle-bailout': (inspector) => inspector.toggleFilter('showBailedOut'),
   'toggle-internal-hooks': (inspector) => inspector.toggleFilter('showInternalHooks'),
   'toggle-internal-contexts': (inspector) => inspector.toggleFilter('showInternalContexts'),
+  'toggle-full-tree': (inspector) => inspector.toggleFilter('showFullTree'),
   'switch-view-list': (inspector) => inspector.switchViewMode('list'),
   'switch-view-tree': (inspector) => inspector.switchViewMode('tree'),
+  'switch-view-flamegraph': (inspector) => inspector.switchViewMode('flamegraph'),
   'expand-all': (inspector) => inspector.expandAllTreeNodes(),
   'collapse-all': (inspector) => inspector.collapseAllTreeNodes(),
   'dump-component': (inspector) => inspector.dumpComponentInfo(),
+  'fix-with-ai': (inspector) => inspector.fixWithAI(),
   'inspect-parent': (inspector) => inspector.inspectParentComponent(),
+  'toggle-maximize': (inspector) => inspector.toggleMaximize(),
 };
 
 /**
@@ -79,6 +85,7 @@ export const complexActions = [
   'select-component',
   'open-source',
   'select-cycle',
+  'select-flamegraph-node',
 ] as const;
 
 export type ComplexAction = typeof complexActions[number];

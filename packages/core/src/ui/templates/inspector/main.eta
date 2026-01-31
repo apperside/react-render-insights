@@ -12,9 +12,6 @@
   <% } else { %>
     <div class="rri-header-row">
       <div class="rri-header-left">
-        <h3>🔄 Cycle <%= it.isViewingHistory
-          ? `${it.currentCycleIndex + 1}/${it.historyLength}`
-          : `#${it.renderCycleCount}` %></h3>
         <% if (it.bailedOutCount > 0) { %>
           <label class="rri-bailout-toggle" title="Show components that bailed out (memoized/optimized)">
             <input
@@ -34,7 +31,12 @@
           <button class="rri-view-btn <%= it.viewMode === 'tree' ? 'active' : '' %>" data-action="switch-view-tree" title="Tree view">
             🌲
           </button>
+          <button class="rri-view-btn <%= it.viewMode === 'flamegraph' ? 'active' : '' %>" data-action="switch-view-flamegraph" title="Flamegraph view">
+            🔥
+          </button>
         </div>
+        <button class="rri-dump-btn" data-action="fix-with-ai" title="Extract wasted render info for AI analysis">🤖 Fix with AI</button>
+        <button class="rri-maximize-btn" data-action="toggle-maximize" title="Toggle maximize">⛶</button>
         <button class="rri-close-btn" data-action="close">×</button>
       </div>
     </div>
@@ -67,6 +69,9 @@
           </button>
         <% } %>
       </div>
+      <% if (it.isViewingHistory) { %>
+        <div class="rri-cycle-label">Cycle <%= it.currentCycleIndex + 1 %> of <%= it.historyLength %></div>
+      <% } %>
     <% } %>
   <% } %>
 </div>

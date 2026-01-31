@@ -12,6 +12,8 @@ export interface TreeNode {
   isExpanded: boolean;
   /** True if this component triggered the render cascade */
   isRenderRoot: boolean;
+  /** True if this component actually rendered in the current cycle (for full tree mode) */
+  didRender?: boolean;
 }
 
 /**
@@ -195,4 +197,136 @@ export function getMaxDepth(roots: TreeNode[]): number {
   }
   traverse(roots);
   return maxDepth;
+}
+
+/**
+ * React fiber tags for function and class components.
+ * These are the only fiber types we want to show in the full tree.
+ * See: https://github.com/facebook/react/blob/main/packages/react-reconciler/src/ReactWorkTags.js
+ */
+const FUNCTION_COMPONENT = 0;
+const CLASS_COMPONENT = 1;
+const FORWARD_REF = 11;
+const SIMPLE_MEMO_COMPONENT = 15;
+const MEMO_COMPONENT = 14;
+
+const COMPONENT_FIBER_TAGS = new Set([
+  FUNCTION_COMPONENT,
+  CLASS_COMPONENT,
+  FORWARD_REF,
+  SIMPLE_MEMO_COMPONENT,
+  MEMO_COMPONENT,
+]);
+
+/**
+ * Check if a fiber represents a user-visible component (function/class/memo/forwardRef)
+ */
+function isComponentFiber(fiber: Fiber): boolean {
+  return COMPONENT_FIBER_TAGS.has(fiber.tag);
+}
+
+/**
+ * Get a display name for a fiber
+ */
+function getFiberDisplayName(fiber: Fiber): string {
+  const type = fiber.type;
+  if (!type) return 'Unknown';
+
+  if (typeof type === 'string') return type;
+  if (typeof type === 'function') return type.displayName || type.name || 'Anonymous';
+  // ForwardRef / Memo wrappers
+  if (type.displayName) return type.displayName;
+  if (type.render?.displayName || type.render?.name) {
+    return type.render.displayName || type.render.name;
+  }
+  if (type.type?.displayName || type.type?.name) {
+    return type.type.displayName || type.type.name;
+  }
+  return 'Anonymous';
+}
+
+/**
+ * Walk up the fiber tree from any fiber to find the fiber root
+ */
+export function findFiberRoot(fiber: Fiber): Fiber {
+  let current = fiber;
+  while (current.return) {
+    current = current.return;
+  }
+  return current;
+}
+
+/**
+ * Create a placeholder ComponentRenderInfo for fibers that didn't render
+ */
+function createPlaceholderInfo(fiber: Fiber): ComponentRenderInfo {
+  return {
+    fiber,
+    componentName: getFiberDisplayName(fiber),
+    changes: [],
+    renderCount: 0,
+    timestamp: 0,
+  };
+}
+
+/**
+ * Build the full fiber tree starting from root, showing all components.
+ * Components that rendered in the current cycle are marked with didRender: true.
+ * Non-rendered components get placeholder info and didRender: false.
+ */
+export function buildFullFiberTree(components: ComponentRenderInfo[]): TreeNode[] {
+  if (components.length === 0) return [];
+
+  // Build lookup set of rendered fibers
+  const renderedFiberMap = new Map<Fiber, ComponentRenderInfo>();
+  for (const comp of components) {
+    renderedFiberMap.set(comp.fiber, comp);
+  }
+
+  // Find the fiber root by walking up from the first rendered component
+  const rootFiber = findFiberRoot(components[0].fiber);
+
+  // Walk the fiber tree using child/sibling, collecting only component fibers
+  const roots: TreeNode[] = [];
+
+  function walkFiber(fiber: Fiber | null, parentNode: TreeNode | null): void {
+    if (!fiber) return;
+
+    if (isComponentFiber(fiber)) {
+      const renderedInfo = renderedFiberMap.get(fiber);
+      const info = renderedInfo || createPlaceholderInfo(fiber);
+      const didRender = renderedFiberMap.has(fiber);
+
+      const node: TreeNode = {
+        info,
+        children: [],
+        depth: 0,
+        isExpanded: true,
+        isRenderRoot: didRender && info.changes.length > 0 && info.reRenderReason === 'self',
+        didRender,
+      };
+
+      if (parentNode) {
+        parentNode.children.push(node);
+      } else {
+        roots.push(node);
+      }
+
+      // Walk children with this node as parent
+      walkFiber(fiber.child, node);
+    } else {
+      // Not a component fiber — walk children but keep same parent
+      walkFiber(fiber.child, parentNode);
+    }
+
+    // Always walk siblings at the same parent level
+    walkFiber(fiber.sibling, parentNode);
+  }
+
+  walkFiber(rootFiber.child || rootFiber, null);
+
+  // Calculate depths
+  calculateDepths(roots, 0);
+
+  return roots;
 }

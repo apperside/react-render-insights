@@ -1,0 +1,11 @@
+<div class="rri-flamegraph-container">
+  <div class="rri-flamegraph-header">
+    <div class="rri-section-title"><%= it.nodeCount %> component<%= it.nodeCount !== 1 ? 's' : '' %> in flamegraph</div>
+    <% if (it.isZoomed) { %>
+      <button class="rri-tree-action-btn" data-action="select-flamegraph-node" data-fiber-index="-1" title="Reset zoom">Reset zoom</button>
+    <% } %>
+  </div>
+  <div class="rri-flamegraph-scroll">
+    <%~ it.rowsHtml %>
+  </div>
+</div>

@@ -367,13 +367,6 @@ class ReactRenderInsights {
       this.currentFiberRoot = root;
       this.picker?.setRoot(root);
 
-      // Increment counters immediately (they always increment per commit)
-      this.renderCycleCount++;
-      this.renderCount++;
-
-      // Update toolbar render count
-      this.toolbar?.incrementRenderCount();
-
       // Use LOCAL arrays during processing to avoid race conditions
       // Only assign to class properties atomically when complete
       const localRenderCycle: ComponentRenderInfo[] = [];
@@ -456,6 +449,11 @@ class ReactRenderInsights {
 
       this.pendingUIUpdate = requestAnimationFrame(() => {
         if (this.currentRenderCycle.length > 0 || this.bailedOutComponents.length > 0) {
+          // Only increment counters when we actually have a cycle to report
+          // This keeps the toolbar count and inspector history in sync
+          this.renderCycleCount++;
+          this.renderCount++;
+          this.toolbar?.incrementRenderCount();
           this.inspector?.updateRenderCycle(this.currentRenderCycle, this.renderCycleCount, this.bailedOutComponents);
           logger.debug(`Render cycle #${this.renderCycleCount}: ${this.currentRenderCycle.length} components rendered, ${this.bailedOutComponents.length} bailed out`);
         }

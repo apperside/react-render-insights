@@ -2034,6 +2034,15 @@
   max-width: none;
 }
 
+/* Cycle label below chart */
+.rri-cycle-label {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.7);
+  text-align: center;
+  padding: 0;
+  letter-spacing: 0.3px;
+}
+
 /* Responsive adjustments for commit chart */
 @media screen and (max-width: 768px) {
   .rri-commit-chart {
@@ -2311,11 +2320,214 @@
   text-overflow: ellipsis;
 }
 
+/* Inactive tree node (didn't render in current cycle) */
+.rri-tree-node-inactive {
+  opacity: 0.4;
+}
+
+.rri-tree-node-inactive:hover {
+  opacity: 0.6;
+}
+
+.rri-tree-node-inactive .rri-tree-name {
+  color: #718096;
+}
+
+/* Active state for tree action buttons (e.g., Full Tree toggle) */
+.rri-tree-action-btn-active {
+  background: #667eea;
+  color: white !important;
+  border-color: #667eea;
+}
+
+.rri-tree-action-btn-active:hover {
+  background: #5a67d8;
+}
+
 /* Tree Node Children Count */
 .rri-tree-children-count {
   font-size: 9px;
   color: #a0aec0;
   margin-left: 4px;
+}
+
+/* ============================================
+   Flamegraph View Styles
+   ============================================ */
+
+.rri-flamegraph-container {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.rri-flamegraph-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.rri-flamegraph-scroll {
+  max-height: 400px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #1a1a2e;
+  padding: 2px;
+}
+
+.rri-flame-row {
+  display: flex;
+  width: 100%;
+}
+
+.rri-flame-ancestor-row .rri-flame-bar {
+  min-height: 20px;
+  padding: 1px 6px;
+  opacity: 0.65;
+}
+
+.rri-flame-ancestor-row .rri-flame-name {
+  font-size: 10px;
+}
+
+.rri-flame-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  min-height: 22px;
+  border-radius: 2px;
+  cursor: pointer;
+  overflow: hidden;
+  min-width: 0;
+  transition: filter 0.15s;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  box-sizing: border-box;
+}
+
+.rri-flame-bar:hover {
+  filter: brightness(1.2);
+  z-index: 1;
+}
+
+.rri-flame-name {
+  font-size: 10px;
+  font-weight: 500;
+  color: white;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+
+.rri-flame-badge {
+  background: rgba(255, 255, 255, 0.3);
+  color: white;
+  font-size: 8px;
+  font-weight: 700;
+  padding: 0 3px;
+  border-radius: 2px;
+  flex-shrink: 0;
+  line-height: 1.4;
+}
+
+/* Flamegraph bar colors */
+.rri-flame-self {
+  background: #667eea;
+}
+
+.rri-flame-parent {
+  background: #e8913a;
+}
+
+.rri-flame-bailed {
+  background: #5a6577;
+}
+
+.rri-flame-selected {
+  border-color: #fff !important;
+  box-shadow: 0 0 0 1px #fff;
+  z-index: 2;
+}
+
+.rri-flame-spacer {
+  /* invisible spacer to preserve alignment */
+}
+
+.rri-flame-truncated {
+  justify-content: center;
+  padding: 4px 0;
+}
+
+.rri-flame-truncated-label {
+  font-size: 10px;
+  color: #94a3b8;
+  text-align: center;
+  padding: 2px 8px;
+}
+
+/* ============================================
+   Maximize Button & State
+   ============================================ */
+
+.rri-maximize-btn {
+  background: rgba(255, 255, 255, 0.2);
+  border: none;
+  color: white;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  transition: background 0.2s;
+}
+
+.rri-maximize-btn:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+#rri-inspector.rri-inspector-maximized {
+  top: 10px !important;
+  left: 10px !important;
+  right: 10px !important;
+  width: auto !important;
+  max-height: calc(100vh - 20px) !important;
+}
+
+/* Side-by-side layout when maximized in tree/list view */
+#rri-inspector.rri-inspector-maximized .rri-inspector-content {
+  flex-direction: row;
+  display: flex;
+}
+
+#rri-inspector.rri-inspector-maximized .rri-inspector-content > .rri-tree-container,
+#rri-inspector.rri-inspector-maximized .rri-inspector-content > .rri-virtual-list-container {
+  width: 40%;
+  flex-shrink: 0;
+  overflow-y: auto;
+}
+
+#rri-inspector.rri-inspector-maximized .rri-inspector-content > .rri-tree-container .rri-tree-scroll {
+  height: auto;
+  max-height: none;
+  flex: 1;
+}
+
+#rri-inspector.rri-inspector-maximized .rri-inspector-content > .rri-divider {
+  display: none;
+}
+
+#rri-inspector.rri-inspector-maximized .rri-inspector-content > .rri-details-container {
+  flex: 1;
+  overflow-y: auto;
+  border-left: 1px solid #e2e8f0;
+  padding-left: 16px;
 }
 
 /* Responsive Tree */

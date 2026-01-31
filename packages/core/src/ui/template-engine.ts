@@ -20,6 +20,7 @@ import diffTemplate from './templates/inspector/diff.eta';
 import diffDetailTemplate from './templates/inspector/diff-detail.eta';
 import treeViewTemplate from './templates/inspector/tree-view.eta';
 import treeNodeTemplate from './templates/inspector/tree-node.eta';
+import flamegraphViewTemplate from './templates/inspector/flamegraph-view.eta';
 import commitBarChartTemplate from './templates/inspector/commit-bar-chart.eta';
 
 // Initialize Eta
@@ -44,6 +45,7 @@ const templates: Record<string, string> = {
   'inspector/diff-detail': diffDetailTemplate,
   'inspector/tree-view': treeViewTemplate,
   'inspector/tree-node': treeNodeTemplate,
+  'inspector/flamegraph-view': flamegraphViewTemplate,
   'inspector/commit-bar-chart': commitBarChartTemplate,
 };
 
@@ -106,7 +108,7 @@ export interface InspectorMainData {
   pickedMode: boolean;
   showBailedOut: boolean;
   bailedOutCount: number;
-  viewMode: 'list' | 'tree';
+  viewMode: 'list' | 'tree' | 'flamegraph';
 }
 
 export function renderInspectorMain(data: InspectorMainData): string {
@@ -364,6 +366,7 @@ export interface TreeViewData {
   [key: string]: unknown;
   nodeCount: number;
   treeNodesHtml: string;
+  showFullTree?: boolean;
 }
 
 export function renderTreeView(data: TreeViewData): string {
@@ -384,10 +387,27 @@ export interface TreeNodeData {
   changeBadges: Array<{ class: string; label: string }>;
   changeCount: number;
   changeSummary: string;
+  /** Whether this component rendered in the current cycle (for full tree mode) */
+  didRender?: boolean;
 }
 
 export function renderTreeNode(data: TreeNodeData): string {
   return renderTemplate('inspector/tree-node', data);
+}
+
+// ============================================================================
+// Flamegraph View Types and Render Functions
+// ============================================================================
+
+export interface FlamegraphViewData {
+  [key: string]: unknown;
+  nodeCount: number;
+  isZoomed: boolean;
+  rowsHtml: string;
+}
+
+export function renderFlamegraphView(data: FlamegraphViewData): string {
+  return renderTemplate('inspector/flamegraph-view', data);
 }
 
 // ============================================================================

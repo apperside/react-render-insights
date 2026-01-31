@@ -1,6 +1,19 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  plugins: [
+    {
+      name: 'eta-raw-loader',
+      transform(code, id) {
+        if (id.endsWith('.eta')) {
+          return {
+            code: `export default ${JSON.stringify(code)};`,
+            map: null,
+          };
+        }
+      },
+    },
+  ],
   test: {
     environment: 'jsdom',
     globals: true,

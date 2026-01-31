@@ -1,5 +1,5 @@
 <div
-  class="rri-tree-node <%= it.isSelected ? 'rri-tree-selected' : '' %> <%= it.isRenderRoot ? 'rri-tree-render-root' : '' %> <%= it.isBailedOut ? 'rri-component-bailed-out' : '' %>"
+  class="rri-tree-node <%= it.isSelected ? 'rri-tree-selected' : '' %> <%= it.isRenderRoot ? 'rri-tree-render-root' : '' %> <%= it.isBailedOut ? 'rri-component-bailed-out' : '' %> <%= it.didRender === false ? 'rri-tree-node-inactive' : '' %>"
   data-action="select-tree-node"
   data-fiber-index="<%= it.fiberIndex %>"
 >
