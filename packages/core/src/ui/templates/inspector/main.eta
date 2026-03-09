@@ -31,9 +31,7 @@
           <button class="rri-view-btn <%= it.viewMode === 'tree' ? 'active' : '' %>" data-action="switch-view-tree" title="Tree view">
             🌲
           </button>
-          <button class="rri-view-btn <%= it.viewMode === 'flamegraph' ? 'active' : '' %>" data-action="switch-view-flamegraph" title="Flamegraph view">
-            🔥
-          </button>
+          <%/* Flamegraph view: hidden from UI — needs improvement before it can be used. Business logic is preserved in inspector.ts and flamegraph-view.eta. */%>
         </div>
         <button class="rri-dump-btn" data-action="fix-with-ai" title="Extract wasted render info for AI analysis">🤖 Fix with AI</button>
         <button class="rri-maximize-btn" data-action="toggle-maximize" title="Toggle maximize">⛶</button>
