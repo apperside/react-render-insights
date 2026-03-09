@@ -97,12 +97,13 @@ export function traverseFiberTree(
 }
 
 
-/**
- * Helper to get human-readable fiber tag name
- */
+// Built once at module load — O(1) lookups instead of O(n) scans
+const FIBER_TAG_NAMES: ReadonlyMap<number, string> = new Map(
+  Object.entries(FiberTag).map(([name, value]) => [value as number, name])
+);
+
 function getFiberTagName(tag: number): string {
-  const entry = Object.entries(FiberTag).find(([_, value]) => value === tag);
-  return entry ? entry[0] : `Unknown(${tag})`;
+  return FIBER_TAG_NAMES.get(tag) ?? `Unknown(${tag})`;
 }
 
 
