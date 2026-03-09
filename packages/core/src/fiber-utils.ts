@@ -41,18 +41,16 @@ export function collectFibers(root: Fiber | null): Fiber[] {
     const fiber = stack.pop()!;
     fibers.push(fiber);
 
-    // Collect children into temporary array
+    // Collect siblings into a temporary array so we can push in reverse order,
+    // ensuring the first child is processed first (depth-first traversal).
     let child = fiber.child;
-    const children: Fiber[] = [];
+    const siblings: Fiber[] = [];
     while (child) {
-      children.push(child);
+      siblings.push(child);
       child = child.sibling;
     }
-
-    // Push in reverse order to maintain correct depth-first traversal order
-    // (first child should be processed first, so it needs to be on top of stack)
-    for (let i = children.length - 1; i >= 0; i--) {
-      stack.push(children[i]);
+    for (let i = siblings.length - 1; i >= 0; i--) {
+      stack.push(siblings[i]);
     }
   }
 
