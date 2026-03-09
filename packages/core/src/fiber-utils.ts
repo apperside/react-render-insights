@@ -384,21 +384,6 @@ export function findOwningComponentFiber(
 }
 
 /**
- * Get the DOM node associated with a fiber
- * For components, traverses down to find the actual DOM element
- *
- * @param fiber - Fiber node
- * @returns HTML element or null
- *
- * @example
- * ```typescript
- * const element = getDOMNode(fiber);
- * if (element) {
- *   element.scrollIntoView();
- * }
- * ```
- */
-/**
  * Get the direct stateNode of a fiber if it's an HTMLElement.
  * Used for deduplication to avoid counting the same component twice in StrictMode.
  * Does NOT traverse children - only returns the fiber's own stateNode.
