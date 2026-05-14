@@ -16,6 +16,8 @@ import { positionOverlay, hasZeroDimensions } from './shared-utils';
 export class ComponentOverlay {
   private overlays: HTMLElement[] = [];
   private hoverOverlay: HTMLElement | null = null;
+  private hoverDomNode: HTMLElement | null = null;
+  private hoverScrollHandler: (() => void) | null = null;
 
   public highlight(info: ComponentRenderInfo): void {
     const domNode = getDOMNode(info.fiber);
@@ -94,9 +96,25 @@ export class ComponentOverlay {
 
     document.body.appendChild(overlay);
     this.hoverOverlay = overlay;
+    this.hoverDomNode = domNode;
+
+    this.hoverScrollHandler = () => {
+      if (!this.hoverOverlay || !this.hoverDomNode) return;
+      positionOverlay(this.hoverOverlay, this.hoverDomNode.getBoundingClientRect());
+    };
+    window.addEventListener('scroll', this.hoverScrollHandler, { capture: true, passive: true });
+    window.addEventListener('resize', this.hoverScrollHandler, { passive: true });
+
+    domNode.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
   }
 
   public removeHoverHighlight(): void {
+    if (this.hoverScrollHandler) {
+      window.removeEventListener('scroll', this.hoverScrollHandler, { capture: true } as any);
+      window.removeEventListener('resize', this.hoverScrollHandler);
+      this.hoverScrollHandler = null;
+    }
+    this.hoverDomNode = null;
     if (this.hoverOverlay) {
       this.hoverOverlay.remove();
       this.hoverOverlay = null;
