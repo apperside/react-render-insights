@@ -25,7 +25,6 @@ export function Footer() {
               <li><a href="#features" className="hover:text-white transition-colors">Features</a></li>
               <li><a href="#demo" className="hover:text-white transition-colors">Demo</a></li>
               <li><a href="#installation" className="hover:text-white transition-colors">Installation</a></li>
-              <li><a href="#pricing" className="hover:text-white transition-colors">Pricing</a></li>
             </ul>
           </nav>
 

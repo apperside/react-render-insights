@@ -13,7 +13,6 @@ const UseCases = lazy(() => import('../components/sections/UseCases').then(m => 
 const HowItWorks = lazy(() => import('../components/sections/HowItWorks').then(m => ({ default: m.HowItWorks })));
 const Installation = lazy(() => import('../components/sections/Installation').then(m => ({ default: m.Installation })));
 const Comparison = lazy(() => import('../components/sections/Comparison').then(m => ({ default: m.Comparison })));
-const Pricing = lazy(() => import('../components/sections/Pricing').then(m => ({ default: m.Pricing })));
 const FinalCTA = lazy(() => import('../components/sections/FinalCTA').then(m => ({ default: m.FinalCTA })));
 
 export const Route = createLazyFileRoute('/')({
@@ -103,11 +102,7 @@ function Index() {
       <LazySection>
         <Comparison />
       </LazySection>
-      
-      <LazySection>
-        <Pricing />
-      </LazySection>
-      
+
       <LazySection>
         <FinalCTA />
       </LazySection>
