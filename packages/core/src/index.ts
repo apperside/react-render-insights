@@ -76,10 +76,33 @@ function validateOptions(options: unknown): ReactDebugOptions {
 }
 
 /**
+ * Public interface for a ReactRenderInsights instance.
+ *
+ * @example
+ * ```typescript
+ * import { init, type ReactRenderInsightsInstance } from '@react-render-insights/core';
+ *
+ * const insights: ReactRenderInsightsInstance = init();
+ * // ... later, e.g. on HMR teardown
+ * insights.destroy();
+ * ```
+ */
+export interface ReactRenderInsightsInstance {
+  /** Current tracking statistics */
+  getStats(): {
+    renderCount: number;
+    cycleCount: number;
+    trackerStats: ReturnType<RenderTracker['getStats']> | null;
+  };
+  /** Tear down UI, listeners, and instrumentation */
+  destroy(): void;
+}
+
+/**
  * Main React Render Insights class
  * Manages instrumentation, tracking, and UI
  */
-class ReactRenderInsights {
+class ReactRenderInsights implements ReactRenderInsightsInstance {
   private options: ReactDebugOptions;
   private renderTracker?: RenderTracker;
   private toolbar?: DebugToolbar;
@@ -556,7 +579,7 @@ class ReactRenderInsights {
  * });
  * ```
  */
-export function init(options?: ReactDebugOptions): ReactRenderInsights {
+export function init(options?: ReactDebugOptions): ReactRenderInsightsInstance {
   try {
     return new ReactRenderInsights(options);
   } catch (error) {
