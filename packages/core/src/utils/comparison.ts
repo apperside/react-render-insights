@@ -12,7 +12,7 @@ const MAX_DEPTH = 10;
  * @param prev - Previous value
  * @param next - Next value
  * @param depth - Current recursion depth (internal)
- * @param seen - WeakSet for circular reference detection (internal, created per call)
+ * @param seen - Pairs already being compared, for cycle detection (internal, created per call)
  * @returns true if values changed, false if same
  *
  * @example
@@ -26,7 +26,7 @@ export function compareValues(
   prev: any,
   next: any,
   depth: number = 0,
-  seen: WeakSet<object> = new WeakSet()
+  seen: WeakMap<object, WeakSet<object>> = new WeakMap()
 ): boolean {
   // Same reference - no change
   if (prev === next) return false;
@@ -46,17 +46,24 @@ export function compareValues(
     return prev !== next;
   }
 
-  // Prevent infinite recursion
+  // Depth cap for pathologically deep structures (treated as unchanged)
   if (depth > MAX_DEPTH) {
     return false;
   }
 
-  // Prevent circular reference issues
-  if (seen.has(prev) || seen.has(next)) {
+  // Cycle guard, keyed on the (prev, next) PAIR: re-encountering the same
+  // pair means a circular structure, so treat it as unchanged. Tracking
+  // single objects instead would silently skip a shared reference the
+  // second time it appears — even against a partner that differs.
+  let partners = seen.get(prev);
+  if (partners?.has(next)) {
     return false;
   }
-  seen.add(prev);
-  seen.add(next);
+  if (!partners) {
+    partners = new WeakSet();
+    seen.set(prev, partners);
+  }
+  partners.add(next);
 
   // Special object types
   if (prev instanceof Date && next instanceof Date) {

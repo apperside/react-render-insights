@@ -169,6 +169,46 @@ describe('compareValues', () => {
       expect(compareValues(deep1, deep2)).toBe(false);
     });
   });
+
+  describe('circular and shared references', () => {
+    it('detects a change when a shared reference is compared against different partners', () => {
+      // `shared` appears twice on the prev side; the two next-side partners
+      // differ. A guard keyed on single objects (rather than pairs) marks
+      // `shared` as seen in the first comparison and silently skips the
+      // second, missing the change.
+      const shared = { v: 1 };
+      const prev = { x: shared, y: shared };
+      const next = { x: { v: 1 }, y: { v: 999 } };
+
+      expect(compareValues(prev, next)).toBe(true);
+    });
+
+    it('treats equal shared references consistently across branches', () => {
+      const shared = { v: 1 };
+      const prev = { x: shared, y: shared };
+      const next = { x: { v: 1 }, y: { v: 1 } };
+
+      expect(compareValues(prev, next)).toBe(false);
+    });
+
+    it('handles circular structures without infinite recursion', () => {
+      const prev: any = { name: 'a' };
+      prev.self = prev;
+      const next: any = { name: 'a' };
+      next.self = next;
+
+      expect(compareValues(prev, next)).toBe(false);
+    });
+
+    it('detects changes in circular structures', () => {
+      const prev: any = { name: 'a' };
+      prev.self = prev;
+      const next: any = { name: 'b' };
+      next.self = next;
+
+      expect(compareValues(prev, next)).toBe(true);
+    });
+  });
 });
 
 describe('shallowEqual', () => {
