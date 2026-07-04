@@ -149,20 +149,19 @@ export interface ReactDevToolsGlobalHook {
 }
 
 /**
- * Public API exposed on window via Symbol.for('react-render-insights')
- * Only registration functions are exposed - Maps are kept private
+ * Registration API exposed on globalThis via Symbol.for('react-render-insights')
+ * for code emitted by the babel plugin. Only registration functions are
+ * exposed - the data Maps are kept private.
  */
 export interface ReactRenderInsightsAPI {
   registerHook: (hookName: string | null, hookType: string, hookIndex: number, componentName: string, fileName?: string, lineNumber?: number) => void;
   registerProp: (componentName: string, propName: string, fileName: string, lineNumber: number) => void;
   registerComponent: (componentName: string, fileName: string, lineNumber: number) => void;
+  registerContext: (contextObj: object, name: string, fileName: string, lineNumber: number) => void;
 }
 
 declare global {
   interface Window {
     __REACT_DEVTOOLS_GLOBAL_HOOK__?: ReactDevToolsGlobalHook;
-    // Symbol key for react-render-insights API
-    // Access via: window[Symbol.for('react-render-insights')]
-    [key: symbol]: ReactRenderInsightsAPI | undefined;
   }
 }

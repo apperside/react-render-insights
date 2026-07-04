@@ -15,7 +15,7 @@ import { isValidConfig } from './utils/type-guards';
 import { yieldToMain } from './utils/scheduler';
 import { ConfigurationError } from './errors';
 import { INSIGHTS_SYMBOL, getPrivateStorage, clearPrivateStorage } from './private-storage';
-import type { ReactDebugOptions, FiberRoot, Fiber, ComponentRenderInfo } from './types';
+import type { ReactDebugOptions, FiberRoot, Fiber, ComponentRenderInfo, ReactRenderInsightsAPI } from './types';
 import { DEFAULT_CACHE_SIZE, FIBER_PROCESSING_CHUNK_SIZE } from './constants';
 import { injectStyles, removeStyles } from './ui/inject-styles';
 import inlineStyles from './styles.css?inline';
@@ -300,7 +300,7 @@ class ReactRenderInsights implements ReactRenderInsightsInstance {
     if (!(globalThis as any)[INSIGHTS_SYMBOL]) {
       // Expose only registration functions, not the data Maps
       // This prevents external scripts from reading/modifying component metadata
-      (globalThis as any)[INSIGHTS_SYMBOL] = Object.freeze({
+      const api: ReactRenderInsightsAPI = Object.freeze({
         registerHook: (
           hookName: string | null,
           hookType: string,
@@ -367,6 +367,7 @@ class ReactRenderInsights implements ReactRenderInsightsInstance {
           logger.debug(`Registered context "${name}" at ${fileName}:${lineNumber}`);
         },
       });
+      (globalThis as any)[INSIGHTS_SYMBOL] = api;
     }
   }
 
