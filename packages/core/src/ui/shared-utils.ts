@@ -326,15 +326,6 @@ export function createActionHandler(
 // =============================================================================
 
 /**
- * Remove an element and all its event listeners by replacing it with a clone
- *
- * Note: This is a deep clone approach that removes all listeners
- */
-export function removeWithListeners(element: HTMLElement): void {
-  element.remove();
-}
-
-/**
  * Create a cleanup function that tracks multiple cleanup callbacks
  *
  * @returns Object with add and cleanup methods

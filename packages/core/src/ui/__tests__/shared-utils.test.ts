@@ -35,7 +35,6 @@ import {
   createTemporaryOverlay,
   findActionElement,
   createActionHandler,
-  removeWithListeners,
   createCleanup,
   isRRIElement,
   hasZeroDimensions,
@@ -567,19 +566,6 @@ describe('createActionHandler', () => {
 // =============================================================================
 // CLEANUP UTILITIES
 // =============================================================================
-
-describe('removeWithListeners', () => {
-  it('removes element from DOM', () => {
-    const container = createTestContainer();
-    const element = document.createElement('div');
-    container.appendChild(element);
-
-    removeWithListeners(element);
-
-    expect(container.contains(element)).toBe(false);
-    cleanupTestContainer(container);
-  });
-});
 
 describe('createCleanup', () => {
   it('runs all cleanup functions when run() is called', () => {
