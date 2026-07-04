@@ -116,6 +116,14 @@ export interface ReactDebugOptions {
   logToConsole?: boolean;
   logLevel?: 'error' | 'warn' | 'info' | 'debug' | 'silent';
   maxCacheSize?: number;
+  /**
+   * How the debug UI stylesheet is delivered.
+   * - 'auto' (default): injected into document.head by init()
+   * - 'external': you import the stylesheet yourself
+   */
+  styles?: 'auto' | 'external';
+  /** Called after every tracked component render */
+  onRender?: (info: ComponentRenderInfo) => void;
 }
 
 export interface ReactDevToolsGlobalHook {

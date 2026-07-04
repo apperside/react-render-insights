@@ -17,9 +17,8 @@ import { ConfigurationError } from './errors';
 import { INSIGHTS_SYMBOL, getPrivateStorage, clearPrivateStorage } from './private-storage';
 import type { ReactDebugOptions, FiberRoot, Fiber, ComponentRenderInfo } from './types';
 import { DEFAULT_CACHE_SIZE, FIBER_PROCESSING_CHUNK_SIZE } from './constants';
-
-// Re-export for external use
-export { INSIGHTS_SYMBOL, getPrivateStorage } from './private-storage';
+import { injectStyles, removeStyles } from './ui/inject-styles';
+import inlineStyles from './styles.css?inline';
 
 /**
  * Validate and normalize configuration options
@@ -65,6 +64,10 @@ function validateOptions(options: unknown): ReactDebugOptions {
     }
   }
 
+  if (opts.onRender !== undefined && typeof opts.onRender !== 'function') {
+    throw new ConfigurationError('onRender must be a function', options);
+  }
+
   return {
     enabled: opts.enabled ?? true,
     showToolbar: opts.showToolbar ?? true,
@@ -72,6 +75,8 @@ function validateOptions(options: unknown): ReactDebugOptions {
     logToConsole: opts.logToConsole ?? false,
     logLevel: opts.logLevel ?? 'warn',
     maxCacheSize: opts.maxCacheSize ?? DEFAULT_CACHE_SIZE,
+    styles: opts.styles ?? 'auto',
+    onRender: opts.onRender,
   };
 }
 
@@ -173,6 +178,12 @@ class ReactRenderInsights implements ReactRenderInsightsInstance {
       });
       this.cleanupFunctions.push(uninstrument);
 
+      // Deliver the UI stylesheet unless the consumer opted into external CSS
+      if (this.options.styles !== 'external') {
+        injectStyles(inlineStyles);
+        this.cleanupFunctions.push(removeStyles);
+      }
+
       // Create UI components
       if (this.options.showToolbar) {
         this.overlay = new ComponentOverlay();
@@ -247,6 +258,15 @@ class ReactRenderInsights implements ReactRenderInsightsInstance {
       });
       if (unsubscribeRender) {
         this.cleanupFunctions.push(unsubscribeRender);
+      }
+
+      // Consumer-supplied render listener (individual listener errors are
+      // isolated by the tracker's notify loop)
+      if (this.options.onRender) {
+        const unsubscribeUserRender = this.renderTracker?.onRender(this.options.onRender);
+        if (unsubscribeUserRender) {
+          this.cleanupFunctions.push(unsubscribeUserRender);
+        }
       }
 
       logger.info('React Render Insights ready!');
@@ -590,4 +610,3 @@ export function init(options?: ReactDebugOptions): ReactRenderInsightsInstance {
 
 // Export types
 export type { ReactDebugOptions, ComponentRenderInfo, ExtractedHook, RenderChange } from './types';
-export { logger } from './utils/logger';
