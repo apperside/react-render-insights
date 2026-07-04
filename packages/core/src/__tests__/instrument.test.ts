@@ -85,8 +85,10 @@ describe('instrument', () => {
 
       // React's production bundle calls checkDCE with a function whose
       // dev-only body (marked '^_^') should have been stripped by DCE.
+      // The marker lives in a string so the test transform can't drop it.
       const notEliminated = () => {
-        /* ^_^ */
+        const marker = '^_^';
+        return marker;
       };
       getHook().checkDCE(notEliminated);
 
