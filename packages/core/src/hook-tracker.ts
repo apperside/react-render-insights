@@ -295,23 +295,6 @@ function getCustomHookData(
 }
 
 /**
- * Register a hook name for a component
- * Legacy function for backward compatibility
- *
- * @deprecated Use Babel plugin's registerHook instead
- */
-export function registerHookName(fiber: Fiber, index: number, name: string): void {
-  const storage = getPrivateStorage();
-  const registry = storage.hookRegistry;
-
-  if (!registry.has(fiber)) {
-    registry.set(fiber, new Map());
-  }
-
-  registry.get(fiber)!.set(index, name);
-}
-
-/**
  * Compare two arrays of hooks to find which changed
  *
  * @param prevHooks - Previous hooks array
