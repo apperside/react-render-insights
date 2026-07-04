@@ -57,44 +57,6 @@ export function collectFibers(root: Fiber | null): Fiber[] {
   return fibers;
 }
 
-/**
- * Traverse the fiber tree depth-first
- * Visits parent nodes before their children
- *
- * @param fiber - Root fiber to start traversal
- * @param callback - Function called for each fiber. Return false to stop traversal.
- *
- * @example
- * ```typescript
- * traverseFiberTree(rootFiber, (fiber) => {
- *   console.log(getComponentName(fiber));
- *   return true; // Continue traversal
- * });
- * ```
- */
-export function traverseFiberTree(
-  fiber: Fiber | null,
-  callback: (fiber: Fiber) => void | boolean
-): void {
-  if (!fiber) return;
-
-  try {
-    const shouldContinue = callback(fiber);
-    if (shouldContinue === false) return;
-
-    // Traverse children
-    let child = fiber.child;
-    while (child) {
-      traverseFiberTree(child, callback);
-      child = child.sibling;
-    }
-  } catch (error) {
-    logger.error('Error during fiber tree traversal', error);
-    // Don't throw - continue with other fibers
-  }
-}
-
-
 // Built once at module load — O(1) lookups instead of O(n) scans
 const FIBER_TAG_NAMES: ReadonlyMap<number, string> = new Map(
   Object.entries(FiberTag).map(([name, value]) => [value as number, name])
@@ -271,17 +233,8 @@ export function isUserComponent(fiber: Fiber): boolean {
  * @returns Fiber node or null if not found
  */
 export function findFiberByDOMNode(root: Fiber, node: HTMLElement): Fiber | null {
-  let result: Fiber | null = null;
-
-  traverseFiberTree(root, (fiber) => {
-    if (fiber.stateNode === node) {
-      result = fiber;
-      return false; // Stop traversal
-    }
-    return true;
-  });
-
-  return result;
+  const fibers = collectFibers(root);
+  return fibers.find((fiber) => fiber.stateNode === node) ?? null;
 }
 
 /**
