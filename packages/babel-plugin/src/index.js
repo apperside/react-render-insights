@@ -6,73 +6,63 @@ module.exports = function({ types: babelTypes }) {
 
     // Initialize per-file state to avoid parallel build issues
     pre(file) {
-      file.set('hookIndex', 0);
-      file.set('currentComponentName', null);
+      // Stack of { name, hookIndex } frames for lexically nested components.
+      // A stack (rather than a single "current component") is what lets a
+      // parent's hooks after a nested component stay attributed to the parent.
+      file.set('componentStack', []);
+      // Component:prop pairs that already have a registerProp call emitted.
+      file.set('trackedProps', new Set());
     },
 
     visitor: {
-      // Track the current component being processed
-      FunctionDeclaration(path, state) {
-        if (isReactComponent(path)) {
-          const componentName = path.node.id?.name || 'Anonymous';
-          state.file.set('currentComponentName', componentName);
-          state.file.set('hookIndex', 0);
-
-          // Register component definition location
-          if (componentName !== 'Anonymous') {
-            const loc = path.node.loc;
-            const fileName = state.file.opts.filename || 'unknown';
-            const lineNumber = loc ? loc.start.line : 0;
-            injectComponentRegistration(path, componentName, fileName, lineNumber);
+      // Track the component being processed via enter/exit so the frame is
+      // popped when the function ends instead of leaking into siblings
+      FunctionDeclaration: {
+        enter(path, state) {
+          if (isReactComponent(path)) {
+            const componentName = path.node.id?.name || 'Anonymous';
+            pushComponentFrame(path, state, componentName, path.node.loc);
           }
-        }
+        },
+        exit(path, state) {
+          popComponentFrame(path, state);
+        },
       },
 
-      FunctionExpression(path, state) {
-        if (isReactComponent(path)) {
-          // Try to get name from variable declarator or property
-          const parent = path.parentPath;
-          let componentName;
-          if (parent.isVariableDeclarator()) {
-            componentName = parent.node.id.name;
-          } else if (parent.isObjectProperty()) {
-            componentName = parent.node.key.name;
-          } else {
-            componentName = 'Anonymous';
+      FunctionExpression: {
+        enter(path, state) {
+          if (isReactComponent(path)) {
+            // Try to get name from variable declarator or property
+            const parent = path.parentPath;
+            let componentName;
+            if (parent.isVariableDeclarator()) {
+              componentName = parent.node.id.name;
+            } else if (parent.isObjectProperty()) {
+              componentName = parent.node.key.name;
+            } else {
+              componentName = 'Anonymous';
+            }
+            pushComponentFrame(path, state, componentName, parent.node.loc || path.node.loc);
           }
-          state.file.set('currentComponentName', componentName);
-          state.file.set('hookIndex', 0);
-
-          // Register component definition location
-          if (componentName !== 'Anonymous') {
-            const loc = parent.node.loc || path.node.loc;
-            const fileName = state.file.opts.filename || 'unknown';
-            const lineNumber = loc ? loc.start.line : 0;
-            injectComponentRegistration(path, componentName, fileName, lineNumber);
-          }
-        }
+        },
+        exit(path, state) {
+          popComponentFrame(path, state);
+        },
       },
 
-      ArrowFunctionExpression(path, state) {
-        if (isReactComponent(path)) {
-          const parent = path.parentPath;
-          let componentName;
-          if (parent.isVariableDeclarator()) {
-            componentName = parent.node.id.name;
-          } else {
-            componentName = 'Anonymous';
+      ArrowFunctionExpression: {
+        enter(path, state) {
+          if (isReactComponent(path)) {
+            const parent = path.parentPath;
+            const componentName = parent.isVariableDeclarator()
+              ? parent.node.id.name
+              : 'Anonymous';
+            pushComponentFrame(path, state, componentName, parent.node.loc || path.node.loc);
           }
-          state.file.set('currentComponentName', componentName);
-          state.file.set('hookIndex', 0);
-
-          // Register component definition location
-          if (componentName !== 'Anonymous') {
-            const loc = parent.node.loc || path.node.loc;
-            const fileName = state.file.opts.filename || 'unknown';
-            const lineNumber = loc ? loc.start.line : 0;
-            injectComponentRegistration(path, componentName, fileName, lineNumber);
-          }
-        }
+        },
+        exit(path, state) {
+          popComponentFrame(path, state);
+        },
       },
 
       // Detect hook calls and createContext calls, inject tracking
@@ -99,14 +89,13 @@ module.exports = function({ types: babelTypes }) {
         const hookName = node.callee.name || node.callee.property?.name;
         const variableName = extractVariableName(path);
 
-        // Read per-file state
-        const currentComponentName = state.file.get('currentComponentName');
-        const hookIndex = state.file.get('hookIndex');
-
-        // Only skip if we're not inside a component
-        // We still want to register hooks without variable names (like useEffect())
-        // to capture their line numbers for navigation
-        if (!currentComponentName) {
+        // Attribute the hook to the innermost enclosing component. Hooks
+        // outside any component (e.g. in module-level custom hook bodies)
+        // are skipped: their runtime indices belong to whichever component
+        // calls the custom hook, which static analysis can't know.
+        const componentStack = state.file.get('componentStack');
+        const frame = componentStack[componentStack.length - 1];
+        if (!frame) {
           return;
         }
 
@@ -120,20 +109,20 @@ module.exports = function({ types: babelTypes }) {
         const parentStatement = path.getStatementParent();
 
         if (parentStatement) {
-          // Create: window[Symbol.for('react-render-insights')]?.registerHook?.(...)
+          // Create: globalThis[Symbol.for('react-render-insights')]?.registerHook?.(...)
           // Uses Symbol.for for security - harder to discover than string key
           // variableName can be null for hooks without assignment (like useEffect())
           const trackingCall = t.expressionStatement(
             t.optionalCallExpression(
               t.optionalMemberExpression(
                 t.memberExpression(
-                  t.identifier('window'),
-                  // Computed access: window[Symbol.for('react-render-insights')]
+                  t.identifier('globalThis'),
+                  // Computed access: globalThis[Symbol.for('react-render-insights')]
                   t.callExpression(
                     t.memberExpression(t.identifier('Symbol'), t.identifier('for')),
                     [t.stringLiteral('react-render-insights')]
                   ),
-                  true // computed: window[...]
+                  true // computed: globalThis[...]
                 ),
                 t.identifier('registerHook'),
                 false,
@@ -142,8 +131,8 @@ module.exports = function({ types: babelTypes }) {
               [
                 variableName ? t.stringLiteral(variableName) : t.nullLiteral(),
                 t.stringLiteral(hookName),
-                t.numericLiteral(hookIndex),
-                t.stringLiteral(currentComponentName),
+                t.numericLiteral(frame.hookIndex),
+                t.stringLiteral(frame.name),
                 t.stringLiteral(fileName),
                 t.numericLiteral(lineNumber)
               ],
@@ -152,7 +141,7 @@ module.exports = function({ types: babelTypes }) {
           );
 
           parentStatement.insertAfter(trackingCall);
-          state.file.set('hookIndex', hookIndex + 1);
+          frame.hookIndex += 1;
         }
       },
 
@@ -224,7 +213,7 @@ module.exports = function({ types: babelTypes }) {
                   t.optionalCallExpression(
                     t.optionalMemberExpression(
                       t.memberExpression(
-                        t.identifier('window'),
+                        t.identifier('globalThis'),
                         t.callExpression(
                           t.memberExpression(t.identifier('Symbol'), t.identifier('for')),
                           [t.stringLiteral('react-render-insights')]
@@ -245,10 +234,14 @@ module.exports = function({ types: babelTypes }) {
                   )
                 );
 
-                // Insert at the beginning of the program (executed once)
+                // Insert at the beginning of the program, once per
+                // component/prop pair. Dedup is file-scoped: keying it on
+                // the JSXElement path would emit one call per JSX usage.
+                const trackedProps = state.file.get('trackedProps');
+                const propKey = `${componentName}:${propName}`;
                 const program = path.findParent(p => p.isProgram());
-                if (program && !path.getData(`propTracked_${componentName}_${propName}`)) {
-                  path.setData(`propTracked_${componentName}_${propName}`, true);
+                if (program && !trackedProps.has(propKey)) {
+                  trackedProps.add(propKey);
                   program.unshiftContainer('body', trackingCall);
                 }
               }
@@ -259,6 +252,28 @@ module.exports = function({ types: babelTypes }) {
     }
   };
 };
+
+// Push a frame for a component whose body is being traversed, and register
+// its definition location. Paired with popComponentFrame on the visitor's
+// exit — only paths that pushed a frame (marked via path data) pop one.
+function pushComponentFrame(path, state, componentName, loc) {
+  const stack = state.file.get('componentStack');
+  stack.push({ name: componentName, hookIndex: 0 });
+  path.setData('rriComponentFrame', true);
+
+  if (componentName !== 'Anonymous') {
+    const fileName = state.file.opts.filename || 'unknown';
+    const lineNumber = loc ? loc.start.line : 0;
+    injectComponentRegistration(path, componentName, fileName, lineNumber);
+  }
+}
+
+function popComponentFrame(path, state) {
+  if (!path.getData('rriComponentFrame')) {
+    return;
+  }
+  state.file.get('componentStack').pop();
+}
 
 // A hook name, per the Rules of Hooks convention: `use` followed by an
 // uppercase letter (covers all built-in AND custom hooks, present and
@@ -479,12 +494,12 @@ function isReactComponent(path) {
 
 // Inject component registration call at the top of the program
 function injectComponentRegistration(path, componentName, fileName, lineNumber) {
-  // Create: window[Symbol.for('react-render-insights')]?.registerComponent?.(...)
+  // Create: globalThis[Symbol.for('react-render-insights')]?.registerComponent?.(...)
   const trackingCall = t.expressionStatement(
     t.optionalCallExpression(
       t.optionalMemberExpression(
         t.memberExpression(
-          t.identifier('window'),
+          t.identifier('globalThis'),
           t.callExpression(
             t.memberExpression(t.identifier('Symbol'), t.identifier('for')),
             [t.stringLiteral('react-render-insights')]
@@ -517,13 +532,13 @@ function injectComponentRegistration(path, componentName, fileName, lineNumber) 
 // This passes the actual context object reference (not just the name string)
 // so we can match it at runtime when walking fiber.dependencies
 function injectContextRegistration(path, contextVarName, fileName, lineNumber) {
-  // Create: window[Symbol.for('react-render-insights')]?.registerContext?.(ThemeContext, 'ThemeContext', fileName, lineNumber)
+  // Create: globalThis[Symbol.for('react-render-insights')]?.registerContext?.(ThemeContext, 'ThemeContext', fileName, lineNumber)
   // Note: First argument is the identifier (actual object), second is the string name
   const trackingCall = t.expressionStatement(
     t.optionalCallExpression(
       t.optionalMemberExpression(
         t.memberExpression(
-          t.identifier('window'),
+          t.identifier('globalThis'),
           t.callExpression(
             t.memberExpression(t.identifier('Symbol'), t.identifier('for')),
             [t.stringLiteral('react-render-insights')]

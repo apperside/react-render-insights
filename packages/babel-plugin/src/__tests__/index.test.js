@@ -421,4 +421,77 @@ describe('react-render-insights babel plugin', () => {
       expect(registerCalls[1]).toContain('"count", "useState", 1,');
     });
   });
+
+  describe('component attribution', () => {
+    it('does not attribute hooks in module-level custom hooks to the previous component', () => {
+      const code = `
+        function Profile() {
+          const [user, setUser] = useState(null);
+          return <div>{user}</div>;
+        }
+
+        function useWindowSize() {
+          const [size, setSize] = useState(0);
+          return size;
+        }
+      `;
+      const result = transform(code);
+      const registerCalls = result.match(/registerHook\([^)]*\)/g);
+      expect(registerCalls).toHaveLength(1);
+      expect(registerCalls[0]).toContain('"user", "useState", 0, "Profile"');
+    });
+
+    it('attributes hooks to the enclosing component, restoring the parent after nested components', () => {
+      const code = `
+        function Parent() {
+          const [a, setA] = useState(0);
+
+          function Child() {
+            const [b, setB] = useState(1);
+            return <span>{b}</span>;
+          }
+
+          const [c, setC] = useState(2);
+          return <div><Child /></div>;
+        }
+      `;
+      const result = transform(code);
+      const calls = result.match(/registerHook\([^)]*\)/g);
+      expect(calls).toHaveLength(3);
+      expect(calls[0]).toContain('"a", "useState", 0, "Parent"');
+      expect(calls[1]).toContain('"b", "useState", 0, "Child"');
+      expect(calls[2]).toContain('"c", "useState", 1, "Parent"');
+    });
+  });
+
+  describe('emitted runtime references', () => {
+    it('registers a prop once per component/prop pair regardless of JSX usage count', () => {
+      const code = `
+        function App() {
+          return (
+            <div>
+              <Card title="a" />
+              <Card title="b" />
+              <Card title="c" />
+            </div>
+          );
+        }
+      `;
+      const result = transform(code);
+      const propCalls = result.match(/registerProp\([^)]*\)/g);
+      expect(propCalls).toHaveLength(1);
+    });
+
+    it('emits globalThis (not window) so transformed modules are SSR-safe', () => {
+      const code = `
+        function Counter() {
+          const [count, setCount] = useState(0);
+          return <div>{count}</div>;
+        }
+      `;
+      const result = transform(code);
+      expect(result).toContain('globalThis[Symbol.for("react-render-insights")]');
+      expect(result).not.toContain('window[Symbol.for');
+    });
+  });
 });
