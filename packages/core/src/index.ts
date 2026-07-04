@@ -144,10 +144,7 @@ class ReactRenderInsights implements ReactRenderInsightsInstance {
       // Initialize render tracker with cache size
       this.renderTracker = new RenderTracker(this.options.maxCacheSize ?? DEFAULT_CACHE_SIZE);
 
-      logger.info('React Render Insights initializing...', {
-        version: '0.1.0',
-        options: this.options,
-      });
+      logger.info('React Render Insights initializing...', { options: this.options });
 
       this.initialize();
     } catch (error) {
