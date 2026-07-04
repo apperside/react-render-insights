@@ -38,9 +38,7 @@ import {
 import { escapeHtml, openInIDE } from './shared-utils';
 import { handleSimpleAction, isComplexAction, type InspectorActions } from './inspector/event-handlers';
 import type { FilterKey } from './inspector/state/types';
-
-/** Height of each component item in pixels (used for virtual scroll calculations) */
-const COMPONENT_ITEM_HEIGHT = 52;
+import { COMPONENT_LIST_ITEM_HEIGHT_PX } from '../constants';
 
 export class HookInspector implements InspectorActions {
   private container: HTMLElement | null = null;
@@ -733,7 +731,7 @@ export class HookInspector implements InspectorActions {
 
     this.componentList = new VirtualList<ComponentRenderInfo>({
       container: this.listContainerEl,
-      itemHeight: COMPONENT_ITEM_HEIGHT,
+      itemHeight: COMPONENT_LIST_ITEM_HEIGHT_PX,
       bufferSize: 5,
       headerHtml: `<div class="rri-section-title">${headerText}</div>`,
       renderItem: (comp, index) => this.renderComponentItem(comp, index),
