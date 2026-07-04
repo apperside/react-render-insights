@@ -67,6 +67,7 @@ Extract exactly what the duplication inventory demands, nothing speculative:
 - Dependencies: align `@types/react` / `@types/react-dom` to `^18` (runtime is React 18.3; types are currently v19).
 - `Attributions.md` stays (license attribution, harmless).
 - Record in the gitignored `TODO` file: "Wire Tailwind v4 properly (vite plugin + globals.css as source, drop pre-compiled index.css) with pixel-parity verification."
+- Fix the rendered marketing copy that instructs visitors to use `react-render-insights/babel`: the real plugin path is `react-render-insights/babel-plugin` (`HowItWorks.tsx:17`, `Installation.tsx` babel snippets). Approved exception to the zero-visual-change rule — the site currently gives wrong instructions.
 
 ## Phase 5 — Demos (duplication only)
 
@@ -91,5 +92,4 @@ Feature branch off `main`; one conventional commit per phase (no AI co-author tr
 - Tailwind v4 wiring (recorded follow-up)
 - Any `packages/core` change
 - New unit tests for the website (marketing site; the library's 532 tests are unaffected)
-- Copy/SEO rewrites beyond removing fabricated data
-- The marketing copy's `react-render-insights/babel` vs actual `/babel-plugin` path inconsistency — copy is illustrative; flag to Simone separately rather than silently change rendered text
+- Copy/SEO rewrites beyond removing fabricated data and fixing the `/babel-plugin` path (Phase 4)
