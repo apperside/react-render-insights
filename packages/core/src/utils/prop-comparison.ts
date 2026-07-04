@@ -3,7 +3,7 @@
  * Consolidates duplicate prop comparison logic with strategy pattern
  */
 
-import { compareValues } from './comparison';
+import { compareValues, shallowEqual } from './comparison';
 
 /**
  * Strategy for prop comparison
@@ -45,6 +45,12 @@ export function compareProps(
   strategy: PropComparisonStrategy,
   options: PropComparisonOptions = {}
 ): string[] {
+  // Fast path: if all top-level values are reference-equal, no deep comparison
+  // can find a change and no reference can be unstable
+  if (shallowEqual(prevProps ?? {}, nextProps ?? {})) {
+    return [];
+  }
+
   const { excludeKeys = ['children'] } = options;
   const result: string[] = [];
 
