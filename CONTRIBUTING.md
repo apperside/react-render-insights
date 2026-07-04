@@ -8,7 +8,7 @@ Thank you for your interest in contributing to React Render Insights! This docum
 
 ```bash
 # Clone the repository
-git clone <https://github.com/apperside/react-render-insights>
+git clone https://github.com/apperside/react-render-insights.git
 cd react-render-insights
 
 # Install dependencies (automatically builds packages)
