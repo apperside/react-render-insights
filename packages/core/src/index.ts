@@ -88,7 +88,6 @@ class ReactRenderInsights {
   private picker?: DOMPicker;
   private highlightEnabled = true;
   private isTrackingPaused = false;
-  private renderCount = 0;
   private currentRenderCycle: ComponentRenderInfo[] = [];
   private bailedOutComponents: ComponentRenderInfo[] = [];
   private renderCycleCount = 0;
@@ -204,8 +203,8 @@ class ReactRenderInsights {
         this.inspector.setToolbar(this.toolbar);
         this.inspector.setOverlay(this.overlay!);
 
-        // Initialize toolbar with current render count
-        this.toolbar.updateRenderCount(this.renderCount);
+        // Initialize toolbar render count display
+        this.toolbar.updateRenderCount(0);
       }
 
       // Listen to render events for highlights and logging only
@@ -452,7 +451,6 @@ class ReactRenderInsights {
           // Only increment counters when we actually have a cycle to report
           // This keeps the toolbar count and inspector history in sync
           this.renderCycleCount++;
-          this.renderCount++;
           this.toolbar?.incrementRenderCount();
           this.inspector?.updateRenderCycle(this.currentRenderCycle, this.renderCycleCount, this.bailedOutComponents);
           logger.debug(`Render cycle #${this.renderCycleCount}: ${this.currentRenderCycle.length} components rendered, ${this.bailedOutComponents.length} bailed out`);
@@ -470,7 +468,6 @@ class ReactRenderInsights {
   private clearAll(): void {
     try {
       // Clear in reverse order to ensure proper cleanup
-      this.renderCount = 0;
       this.renderCycleCount = 0;
       this.currentRenderCycle = [];
       this.bailedOutComponents = [];
@@ -502,7 +499,7 @@ class ReactRenderInsights {
     trackerStats: ReturnType<RenderTracker['getStats']> | null;
   } {
     return {
-      renderCount: this.renderCount,
+      renderCount: this.renderCycleCount,
       cycleCount: this.renderCycleCount,
       trackerStats: this.renderTracker?.getStats() || null,
     };
