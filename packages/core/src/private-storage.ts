@@ -41,11 +41,11 @@ export interface PrivateStorageType {
   componentNameIndex: Map<string, Set<string>>;
   /**
    * Registry of user-created contexts (from Babel plugin).
-   * Uses WeakMap keyed by actual context objects for O(1) lookup.
-   * WeakMap allows GC of unused contexts.
+   * Keyed by actual context objects for O(1) lookup.
+   * Cleared when the user resets tracking data.
    * If a context is in this registry, it's user code; otherwise it's third-party.
    */
-  contextRegistry: WeakMap<object, RegisteredContextInfo>;
+  contextRegistry: Map<object, RegisteredContextInfo>;
 }
 
 /**
@@ -58,7 +58,7 @@ const privateStorage: PrivateStorageType = {
   componentPropSources: new Map(),
   componentSources: new Map(),
   componentNameIndex: new Map(),
-  contextRegistry: new WeakMap(),
+  contextRegistry: new Map(),
 };
 
 /**
@@ -79,6 +79,7 @@ export function clearPrivateStorage(): void {
   privateStorage.componentSources.clear();
   privateStorage.componentPropSources.clear();
   privateStorage.componentNameIndex.clear();
+  privateStorage.contextRegistry.clear();
 }
 
 /**
