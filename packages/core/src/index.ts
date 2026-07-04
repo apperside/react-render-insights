@@ -165,12 +165,13 @@ class ReactRenderInsights implements ReactRenderInsightsInstance {
       // Set up runtime tracking for babel plugin
       this.setupBabelRuntime();
 
-      // Set up React Fiber instrumentation
-      instrument({
+      // Set up React Fiber instrumentation; restore the hook on destroy()
+      const uninstrument = instrument({
         onCommitFiberRoot: (rendererID, root) => {
           this.handleCommit(root);
         },
       });
+      this.cleanupFunctions.push(uninstrument);
 
       // Create UI components
       if (this.options.showToolbar) {
