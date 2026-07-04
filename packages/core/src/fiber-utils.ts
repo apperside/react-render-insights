@@ -4,7 +4,7 @@
  */
 
 import type { Fiber } from './types';
-import { FiberTag, COMPONENT_TAGS, FiberFlags } from './constants/fiber';
+import { FiberTag, COMPONENT_TAGS } from './constants/fiber';
 import { isValidFiber } from './utils/type-guards';
 import { InvalidFiberError } from './errors';
 import { logger } from './utils/logger';
@@ -451,63 +451,6 @@ export function hasFlag(flags: number, flag: number): boolean {
   return (flags & flag) !== 0;
 }
 
-
-/**
- * Check if a fiber has been updated
- * Uses alternate fiber and flags to determine if component rendered
- *
- * @param fiber - Fiber to check
- * @returns true if fiber was updated
- */
-export function didFiberUpdate(fiber: Fiber): boolean {
-  const componentName = getComponentName(fiber);
-
-  // React 18+ uses the "alternate" fiber to track what changed
-  const alternate = fiber.alternate;
-
-  if (!alternate) {
-    // No alternate means this is a new/mounting component
-    logger.debug(`didFiberUpdate ${componentName}: NO ALTERNATE (mounting) -> TRUE`);
-    return true;
-  }
-
-  // Check if props changed (different reference means re-render)
-  if (fiber.memoizedProps !== alternate.memoizedProps) {
-    logger.debug(`didFiberUpdate ${componentName}: PROPS CHANGED -> TRUE`);
-    return true;
-  }
-
-  // Check if state changed
-  if (fiber.memoizedState !== alternate.memoizedState) {
-    logger.debug(`didFiberUpdate ${componentName}: STATE CHANGED -> TRUE`);
-    return true;
-  }
-
-  // Check for common React update flags
-  if (fiber.flags) {
-    const hasUpdateFlags =
-      hasFlag(fiber.flags, FiberFlags.PerformedWork) ||
-      hasFlag(fiber.flags, FiberFlags.Update);
-
-    if (hasUpdateFlags) {
-      logger.debug(`didFiberUpdate ${componentName}: HAS UPDATE FLAGS (${fiber.flags}) -> TRUE`);
-      return true;
-    }
-  }
-
-  // Also check legacy effectTag for older React versions
-  if (fiber.effectTag) {
-    // Legacy flags use same values
-    const hasUpdateFlags = (fiber.effectTag & (FiberFlags.PerformedWork | FiberFlags.Update)) > 0;
-    if (hasUpdateFlags) {
-      logger.debug(`didFiberUpdate ${componentName}: HAS EFFECT TAG (${fiber.effectTag}) -> TRUE`);
-      return true;
-    }
-  }
-
-  logger.debug(`didFiberUpdate ${componentName}: NO CHANGES -> FALSE`);
-  return false;
-}
 
 /**
  * Get the type of component (for detailed classification)
