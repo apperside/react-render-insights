@@ -70,7 +70,6 @@ describe('RenderTracker', () => {
     it('initializes with specified cache size', () => {
       const customTracker = new RenderTracker(50);
       const stats = customTracker.getStats();
-      expect(stats.snapshotCacheSize).toBe(0);
       expect(stats.renderCountCacheSize).toBe(0);
     });
 
@@ -227,11 +226,10 @@ describe('RenderTracker', () => {
       const fiber = createMockFiber();
       tracker.trackRender(fiber);
 
-      expect(tracker.getStats().snapshotCacheSize).toBeGreaterThan(0);
+      expect(tracker.getStats().renderCountCacheSize).toBeGreaterThan(0);
 
       tracker.clear();
 
-      expect(tracker.getStats().snapshotCacheSize).toBe(0);
       expect(tracker.getStats().renderCountCacheSize).toBe(0);
     });
   });
@@ -240,7 +238,6 @@ describe('RenderTracker', () => {
     it('returns current statistics', () => {
       const stats = tracker.getStats();
 
-      expect(stats).toHaveProperty('snapshotCacheSize');
       expect(stats).toHaveProperty('renderCountCacheSize');
       expect(stats).toHaveProperty('listenerCount');
     });
@@ -266,7 +263,7 @@ describe('RenderTracker', () => {
       const stats2 = tracker.getStats();
 
       // Should not create new cache entry for same component
-      expect(stats2.snapshotCacheSize).toBe(stats1.snapshotCacheSize);
+      expect(stats2.renderCountCacheSize).toBe(stats1.renderCountCacheSize);
     });
 
     it('generates different IDs for different components', () => {
@@ -278,7 +275,7 @@ describe('RenderTracker', () => {
       tracker.trackRender(fiber1);
       tracker.trackRender(fiber2);
 
-      expect(tracker.getStats().snapshotCacheSize).toBe(2);
+      expect(tracker.getStats().renderCountCacheSize).toBe(2);
     });
   });
 

@@ -3,9 +3,9 @@
  * Tracks component renders, detects what changed, and provides insights
  */
 
-import type { Fiber, ComponentRenderInfo, RenderChange, ExtractedHook } from './types';
+import type { Fiber, ComponentRenderInfo, RenderChange } from './types';
 import { getComponentName, getComponentDisplayName, isComponent, hasFlag } from './fiber-utils';
-import { extractHooks, compareHooks, extractContextValues, type ExtractedContext } from './hook-tracker';
+import { extractHooks, compareHooks, extractContextValues } from './hook-tracker';
 import { compareValues } from './utils/comparison';
 import { compareContexts } from './utils/context-comparison';
 import { compareProps } from './utils/prop-comparison';
@@ -40,18 +40,6 @@ function findChangedDependencies(
   }
 
   return changedDeps;
-}
-
-/**
- * Snapshot of component data at a point in time
- * Used for comparing between renders
- */
-interface ComponentSnapshot {
-  props: any;
-  state: any;
-  hooks: ExtractedHook[];
-  contexts: ExtractedContext[];
-  timestamp: number;
 }
 
 /**
@@ -110,13 +98,11 @@ function getStableComponentId(fiber: Fiber): string {
  * Uses LRU cache to prevent memory leaks
  */
 export class RenderTracker {
-  // Store snapshots keyed by stable component IDs (with size limit)
-  private previousSnapshots: LRUCache<string, ComponentSnapshot>;
+  // Render counts keyed by stable component IDs (with size limit)
   private renderCounts: LRUCache<string, number>;
   private listeners: ((info: ComponentRenderInfo) => void)[] = [];
 
   constructor(maxCacheSize: number = DEFAULT_CACHE_SIZE) {
-    this.previousSnapshots = new LRUCache<string, ComponentSnapshot>(maxCacheSize);
     this.renderCounts = new LRUCache<string, number>(maxCacheSize);
     logger.info(`RenderTracker initialized with cache size ${maxCacheSize}`);
   }
@@ -177,32 +163,13 @@ export class RenderTracker {
         logger.debug(`${componentName}: Has alternate, comparing with previous render`);
         changes.push(...this.detectChanges(alternate, fiber));
       } else {
-        // No alternate - this is a mount
-        logger.debug(`${componentName}: No alternate (mounting)`);
-        // For mount, check if we have a previous snapshot (shouldn't happen, but defensive)
-        const previousSnapshot = this.previousSnapshots.get(componentId);
-        if (previousSnapshot) {
-          logger.warn(`${componentName}: Found previous snapshot during mount (unusual)`);
-          changes.push(...this.detectChangesFromSnapshot(previousSnapshot, fiber));
-        } else {
-          // First render - no changes to detect
-          logger.debug(`${componentName}: First render, no changes to detect`);
-        }
+        // No alternate — this is a mount (first render). No changes to detect.
+        logger.debug(`${componentName}: No alternate (mounting), no changes to detect`);
       }
 
       // Update render count
       const currentCount = this.renderCounts.get(componentId) || 0;
       this.renderCounts.set(componentId, currentCount + 1);
-
-      // Extract and store current snapshot for future comparisons
-      const currentSnapshot: ComponentSnapshot = {
-        props: fiber.memoizedProps,
-        state: fiber.memoizedState,
-        hooks: extractHooks(fiber),
-        contexts: extractContextValues(fiber),
-        timestamp: Date.now(),
-      };
-      this.previousSnapshots.set(componentId, currentSnapshot);
 
       // Determine if component actually did work using React's PerformedWork flag
       // This is the authoritative indicator that React's reconciler actually executed the render function
@@ -429,96 +396,6 @@ export class RenderTracker {
   }
 
   /**
-   * Detect changes from a stored snapshot
-   * Used when alternate fiber isn't available
-   *
-   * @param snapshot - Previous snapshot
-   * @param nextFiber - Current fiber
-   * @returns Array of detected changes
-   */
-  private detectChangesFromSnapshot(snapshot: ComponentSnapshot, nextFiber: Fiber): RenderChange[] {
-    const changes: RenderChange[] = [];
-    const componentName = getComponentName(nextFiber);
-
-    logger.debug(`Detecting changes from snapshot for ${componentName}`);
-
-    // Compare props
-    if (snapshot.props !== nextFiber.memoizedProps) {
-      const changedProps = this.getChangedPropsFromValues(snapshot.props, nextFiber.memoizedProps);
-      changedProps.forEach((propName) => {
-        changes.push({
-          type: 'props',
-          propName,
-          prevValue: snapshot.props?.[propName],
-          nextValue: nextFiber.memoizedProps?.[propName],
-        });
-      });
-    }
-
-    // Compare hooks
-    try {
-      const nextHooks = extractHooks(nextFiber);
-      const changedHooks = compareHooks(snapshot.hooks, nextHooks);
-
-      changedHooks.forEach((hook) => {
-        const prevHook = snapshot.hooks[hook.index];
-        const change: RenderChange = {
-          type: 'hook',
-          hookName: hook.name,
-          hookType: hook.type,
-          hookIndex: hook.index,
-          prevValue: prevHook?.value,
-          nextValue: hook.value,
-          fileName: hook.fileName,
-          lineNumber: hook.lineNumber,
-        };
-
-        // Track which specific dependencies changed for hooks with dependencies
-        if (prevHook?.dependencies && hook.dependencies) {
-          change.prevDependencies = prevHook.dependencies;
-          change.nextDependencies = hook.dependencies;
-
-          const changedDeps = findChangedDependencies(prevHook.dependencies, hook.dependencies);
-          if (changedDeps.length > 0) {
-            change.changedDependencies = changedDeps;
-          }
-        }
-
-        changes.push(change);
-      });
-    } catch (error) {
-      logger.warn(`Hook extraction from snapshot failed for ${componentName}`, error);
-    }
-
-    // Compare contexts (using O(n) Map lookup instead of O(n²) find)
-    try {
-      const nextContexts = extractContextValues(nextFiber);
-      const prevContexts = snapshot.contexts || [];
-
-      const contextChanges = compareContexts(prevContexts, nextContexts);
-      changes.push(...contextChanges);
-    } catch (error) {
-      logger.warn(`Context extraction from snapshot failed for ${componentName}`, error);
-    }
-
-    // Compare state
-    if (snapshot.state !== nextFiber.memoizedState) {
-      changes.push({
-        type: 'state',
-        prevValue: snapshot.state,
-        nextValue: nextFiber.memoizedState,
-      });
-    }
-
-    if (changes.length === 0) {
-      logger.debug(`${componentName}: No changes from snapshot, marking as parent update`);
-      changes.push({ type: 'parent' });
-    }
-
-    return changes;
-  }
-
-  /**
    * Get list of props that changed between two prop objects
    * Uses consolidated compareProps utility
    *
@@ -532,14 +409,6 @@ export class RenderTracker {
       logger.debug(`Prop '${key}' changed`, { prev: prevProps?.[key], next: nextProps?.[key] });
     });
     return changed;
-  }
-
-  /**
-   * Get changed props from raw values (not fibers)
-   * Helper for snapshot comparison
-   */
-  private getChangedPropsFromValues(prevProps: any, nextProps: any): string[] {
-    return compareProps(prevProps, nextProps, 'valueChanged');
   }
 
   /**
@@ -570,7 +439,6 @@ export class RenderTracker {
    * Useful for resetting between test runs or clearing memory
    */
   public clear(): void {
-    this.previousSnapshots.clear();
     this.renderCounts.clear();
     logger.info('RenderTracker cleared');
   }
@@ -579,9 +447,8 @@ export class RenderTracker {
    * Get cache statistics
    * Useful for debugging and monitoring
    */
-  public getStats(): { snapshotCacheSize: number; renderCountCacheSize: number; listenerCount: number } {
+  public getStats(): { renderCountCacheSize: number; listenerCount: number } {
     return {
-      snapshotCacheSize: this.previousSnapshots.size,
       renderCountCacheSize: this.renderCounts.size,
       listenerCount: this.listeners.length,
     };
