@@ -275,10 +275,12 @@ class ReactRenderInsights implements ReactRenderInsightsInstance {
 
     // Only set up if not already initialized
     // Uses Symbol key for obscurity - not easily discoverable via Object.keys(window)
-    if (!(window as any)[INSIGHTS_SYMBOL]) {
+    // The API lives on globalThis (=== window in browsers) because the
+    // babel plugin emits globalThis[Symbol.for(...)] for SSR safety
+    if (!(globalThis as any)[INSIGHTS_SYMBOL]) {
       // Expose only registration functions, not the data Maps
       // This prevents external scripts from reading/modifying component metadata
-      (window as any)[INSIGHTS_SYMBOL] = Object.freeze({
+      (globalThis as any)[INSIGHTS_SYMBOL] = Object.freeze({
         registerHook: (
           hookName: string | null,
           hookType: string,
