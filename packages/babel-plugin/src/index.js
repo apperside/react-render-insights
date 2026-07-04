@@ -1,19 +1,5 @@
 const t = require('@babel/types');
 
-// Known React hook names
-const HOOK_NAMES = new Set([
-  'useState',
-  'useEffect',
-  'useLayoutEffect',
-  'useMemo',
-  'useCallback',
-  'useRef',
-  'useContext',
-  'useReducer',
-  'useImperativeHandle',
-  'useDebugValue'
-]);
-
 module.exports = function({ types: babelTypes }) {
   return {
     name: 'react-render-insights',
@@ -274,6 +260,14 @@ module.exports = function({ types: babelTypes }) {
   };
 };
 
+// A hook name, per the Rules of Hooks convention: `use` followed by an
+// uppercase letter (covers all built-in AND custom hooks, present and
+// future), plus React 19's bare `use`. Matching every hook keeps the
+// injected hook indices aligned with React's internal hook order.
+function isHookName(name) {
+  return /^use[A-Z]/.test(name) || name === 'use';
+}
+
 // Check if a node is a React hook call
 function isHookCall(node) {
   if (!t.isCallExpression(node)) {
@@ -282,8 +276,8 @@ function isHookCall(node) {
 
   const { callee } = node;
 
-  // Direct hook call: useState()
-  if (t.isIdentifier(callee) && HOOK_NAMES.has(callee.name)) {
+  // Direct hook call: useState(), useMyCustomHook()
+  if (t.isIdentifier(callee) && isHookName(callee.name)) {
     return true;
   }
 
@@ -291,7 +285,7 @@ function isHookCall(node) {
   if (t.isMemberExpression(callee)) {
     const { object, property } = callee;
     if (t.isIdentifier(object) && object.name === 'React' &&
-        t.isIdentifier(property) && HOOK_NAMES.has(property.name)) {
+        t.isIdentifier(property) && isHookName(property.name)) {
       return true;
     }
   }

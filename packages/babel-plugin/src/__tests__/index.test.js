@@ -378,4 +378,47 @@ describe('react-render-insights babel plugin', () => {
       expect(hasPattern(result, '"childState"')).toBe(true);
     });
   });
+
+  describe('modern and custom hooks', () => {
+    it('tracks React 18 hooks at the correct indices', () => {
+      const code = `
+        function Counter() {
+          const id = useId();
+          const [count, setCount] = useState(0);
+          return <div id={id}>{count}</div>;
+        }
+      `;
+      const result = transform(code);
+      const registerCalls = result.match(/registerHook\([^)]*\)/g);
+      expect(registerCalls).toHaveLength(2);
+      expect(registerCalls[0]).toContain('"id", "useId", 0,');
+      expect(registerCalls[1]).toContain('"count", "useState", 1,');
+    });
+
+    it('tracks useTransition (React 18)', () => {
+      const code = `
+        function App() {
+          const [isPending, startTransition] = useTransition();
+          return <div />;
+        }
+      `;
+      const result = transform(code);
+      expect(hasPattern(result, '"useTransition"')).toBe(true);
+    });
+
+    it('tracks custom hooks so built-in hook indices do not drift', () => {
+      const code = `
+        function MyComponent() {
+          const data = useMyCustomHook();
+          const [count, setCount] = useState(0);
+          return <div>{count}</div>;
+        }
+      `;
+      const result = transform(code);
+      const registerCalls = result.match(/registerHook\([^)]*\)/g);
+      expect(registerCalls).toHaveLength(2);
+      expect(registerCalls[0]).toContain('"data", "useMyCustomHook", 0,');
+      expect(registerCalls[1]).toContain('"count", "useState", 1,');
+    });
+  });
 });
