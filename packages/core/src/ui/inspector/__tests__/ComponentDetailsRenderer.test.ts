@@ -502,8 +502,8 @@ describe('buildContextHtml', () => {
 
   it('renders contexts with values', () => {
     vi.mocked(extractContextValues).mockReturnValue([
-      { name: 'ThemeContext', value: 'dark' },
-      { name: 'UserContext', value: { id: 1 } },
+      { name: 'ThemeContext', value: 'dark', isUserContext: true },
+      { name: 'UserContext', value: { id: 1 }, isUserContext: true },
     ]);
     const info = createMockInfo({ changes: [] });
 
@@ -534,7 +534,7 @@ describe('buildContextHtml', () => {
 
     const callArgs = vi.mocked(renderContext).mock.calls[0][0];
     expect(callArgs.changedContexts).toHaveLength(1);
-    expect(callArgs.changedContexts[0].name).toBe('Theme');
+    expect(callArgs.changedContexts![0].name).toBe('Theme');
   });
 
   it('handles errors gracefully', () => {

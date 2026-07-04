@@ -257,7 +257,7 @@ describe('VirtualList', () => {
       virtualList.setItems(['A', 'B', 'C', 'D', 'E']);
 
       const scrollContainer = container.querySelector('.rri-virtual-scroll') as HTMLElement;
-      scrollContainer.scrollTo = vi.fn();
+      scrollContainer.scrollTo = vi.fn() as unknown as typeof scrollContainer.scrollTo;
 
       virtualList.scrollToIndex(3);
 
@@ -272,7 +272,7 @@ describe('VirtualList', () => {
       virtualList.setItems(['A', 'B']);
 
       const scrollContainer = container.querySelector('.rri-virtual-scroll') as HTMLElement;
-      scrollContainer.scrollTo = vi.fn();
+      scrollContainer.scrollTo = vi.fn() as unknown as typeof scrollContainer.scrollTo;
 
       virtualList.scrollToIndex(-1);
       virtualList.scrollToIndex(100);
@@ -285,7 +285,7 @@ describe('VirtualList', () => {
       virtualList.setItems(['A', 'B', 'C']);
 
       const scrollContainer = container.querySelector('.rri-virtual-scroll') as HTMLElement;
-      scrollContainer.scrollTo = vi.fn();
+      scrollContainer.scrollTo = vi.fn() as unknown as typeof scrollContainer.scrollTo;
 
       virtualList.scrollToIndex(1, 'smooth');
 
@@ -303,7 +303,7 @@ describe('VirtualList', () => {
       virtualList.setItems(items);
 
       const scrollContainer = container.querySelector('.rri-virtual-scroll') as HTMLElement;
-      scrollContainer.scrollTo = vi.fn();
+      scrollContainer.scrollTo = vi.fn() as unknown as typeof scrollContainer.scrollTo;
 
       virtualList.scrollToItem(items[2]);
 
@@ -318,7 +318,7 @@ describe('VirtualList', () => {
       virtualList.setItems(['A', 'B']);
 
       const scrollContainer = container.querySelector('.rri-virtual-scroll') as HTMLElement;
-      scrollContainer.scrollTo = vi.fn();
+      scrollContainer.scrollTo = vi.fn() as unknown as typeof scrollContainer.scrollTo;
 
       virtualList.scrollToItem('NotInList');
 

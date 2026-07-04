@@ -47,6 +47,9 @@ describe('ComponentOverlay', () => {
       left: 200,
       toJSON: () => ({}),
     }));
+
+    // The test DOM doesn't implement scrollIntoView — stub it for the hover path
+    targetElement.scrollIntoView = vi.fn();
   });
 
   afterEach(() => {

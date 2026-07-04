@@ -5,7 +5,7 @@
  * localStorage persistence, overlay positioning, event delegation, and DOM utilities.
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock, type MockInstance } from 'vitest';
 import { STORAGE_KEYS, PICKER_LABEL_MIN_TOP_SPACE_PX } from '../../constants';
 import { createMockFiber, createNamedFiber, createTestContainer, cleanupTestContainer, createMockStorage } from './test-utils';
 
@@ -257,7 +257,7 @@ describe('buildIDEUrl', () => {
 });
 
 describe('openInIDE', () => {
-  let openSpy: ReturnType<typeof vi.spyOn>;
+  let openSpy: MockInstance<Parameters<typeof window.open>, ReturnType<typeof window.open>>;
 
   beforeEach(() => {
     openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);

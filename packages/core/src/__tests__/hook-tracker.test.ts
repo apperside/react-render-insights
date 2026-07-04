@@ -286,7 +286,10 @@ describe('extractHooks', () => {
       const storage = getPrivateStorage();
       storage.componentHookNames.set(
         'Counter',
-        new Map([[0, 'stringName']])
+        new Map([[0, 'stringName']]) as unknown as Map<
+          number,
+          { name: string | null; fileName?: string; lineNumber?: number }
+        >
       );
 
       const fiber = createMockFiber({
