@@ -5,3 +5,7 @@ build
 *.log
 .DS_Store
 .worktrees
+
+# Internal working documents and local tooling
+docs/audit/
+.claude/
