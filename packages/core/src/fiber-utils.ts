@@ -171,11 +171,7 @@ export function isComponent(fiber: Fiber): boolean {
     throw new InvalidFiberError('Fiber structure is invalid', fiber);
   }
 
-  const isComp = (COMPONENT_TAGS as readonly number[]).includes(fiber.tag);
-
-  logger.debug(`isComponent: ${getComponentName(fiber)} (tag ${fiber.tag}/${getFiberTagName(fiber.tag)}) = ${isComp}`);
-
-  return isComp;
+  return (COMPONENT_TAGS as readonly number[]).includes(fiber.tag);
 }
 
 /**

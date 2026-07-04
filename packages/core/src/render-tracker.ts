@@ -153,18 +153,11 @@ export class RenderTracker {
       const componentId = getStableComponentId(fiber);
       const changes: RenderChange[] = [];
 
-      logger.debug(`trackRender: ${componentName} (ID: ${componentId})`);
-
-      // First, check if fiber.alternate exists - this tells us if this is an update or mount
+      // An alternate fiber means this is an update — diff against the previous
+      // render. Without one this is a mount: nothing to compare yet.
       const alternate = fiber.alternate;
-
       if (alternate) {
-        // This is an update - compare with alternate fiber
-        logger.debug(`${componentName}: Has alternate, comparing with previous render`);
         changes.push(...this.detectChanges(alternate, fiber));
-      } else {
-        // No alternate — this is a mount (first render). No changes to detect.
-        logger.debug(`${componentName}: No alternate (mounting), no changes to detect`);
       }
 
       // Update render count
@@ -186,8 +179,6 @@ export class RenderTracker {
       // Component did work if: mounting OR has PerformedWork flag
       const didWork = isMount || performedWork || legacyPerformedWork;
 
-      logger.debug(`${componentName}: didWork=${didWork} (mount=${isMount}, performed=${performedWork}, legacy=${legacyPerformedWork}), changeCount=${changes.length}`);
-
       // Determine render reason based on didWork and changes
       const hasRealChanges = changes.length > 0 && !changes.every((c) => c.type === 'parent');
       let reRenderReason: 'self' | 'parent' | 'bailout';
@@ -207,8 +198,6 @@ export class RenderTracker {
       const hasOnlyUnstableProps = propChanges.length > 0 && propChanges.every((c) => c.isUnstableReference);
       const isMemoCandidate = didWork && (reRenderReason === 'parent' || hasOnlyUnstableProps);
 
-      logger.debug(`${componentName}: isMemoCandidate=${isMemoCandidate} (propChanges=${propChanges.length}, allUnstable=${hasOnlyUnstableProps})`);
-
       const info: ComponentRenderInfo = {
         fiber,
         componentName: getComponentDisplayName(fiber),
@@ -219,6 +208,14 @@ export class RenderTracker {
         reRenderReason,
         isMemoCandidate,
       };
+
+      logger.debug(`[${componentName}] render tracked`, {
+        id: componentId,
+        didWork,
+        reason: reRenderReason,
+        changes: changes.length,
+        isMemoCandidate,
+      });
 
       // Notify listeners
       this.notifyListeners(info);
@@ -264,20 +261,18 @@ export class RenderTracker {
     const changes: RenderChange[] = [];
     const componentName = getComponentName(next);
 
-    logger.debug(`Detecting changes for ${componentName}`);
-
     // Check props changes with more robust comparison
     try {
       if (prev.memoizedProps !== next.memoizedProps) {
-        logger.debug(`${componentName}: Props reference changed`);
-
         // Get props that changed by value (deep comparison)
         const changedProps = this.getChangedProps(prev.memoizedProps, next.memoizedProps);
-        logger.debug(`${componentName}: ${changedProps.length} props changed`, changedProps);
 
         // Get props that changed only by reference (unstable references)
         const unstableProps = this.getUnstableReferenceProps(prev.memoizedProps, next.memoizedProps);
-        logger.debug(`${componentName}: ${unstableProps.length} unstable reference props`, unstableProps);
+
+        if (changedProps.length > 0 || unstableProps.length > 0) {
+          logger.debug(`${componentName}: ${changedProps.length} props changed, ${unstableProps.length} unstable refs`);
+        }
 
         // Add props that changed by value
         changedProps.forEach((propName) => {
@@ -311,12 +306,11 @@ export class RenderTracker {
     try {
       const prevHooks = extractHooks(prev);
       const nextHooks = extractHooks(next);
-
-      logger.debug(`${componentName}: Comparing ${prevHooks.length} prev hooks with ${nextHooks.length} next hooks`);
-
       const changedHooks = compareHooks(prevHooks, nextHooks);
 
-      logger.debug(`${componentName}: ${changedHooks.length} hooks changed`);
+      if (changedHooks.length > 0) {
+        logger.debug(`${componentName}: ${changedHooks.length} hooks changed`);
+      }
 
       changedHooks.forEach((hook) => {
         const prevHook = prevHooks[hook.index];
@@ -339,7 +333,6 @@ export class RenderTracker {
           const changedDeps = findChangedDependencies(prevHook.dependencies, hook.dependencies);
           if (changedDeps.length > 0) {
             change.changedDependencies = changedDeps;
-            logger.debug(`${componentName}: Hook ${hook.index} (${hook.type}) has ${changedDeps.length} changed dependencies`);
           }
         }
 
@@ -353,14 +346,12 @@ export class RenderTracker {
     try {
       const prevContexts = extractContextValues(prev);
       const nextContexts = extractContextValues(next);
-
-      logger.debug(`${componentName}: Comparing ${prevContexts.length} prev contexts with ${nextContexts.length} next contexts`);
-
       const contextChanges = compareContexts(prevContexts, nextContexts);
-      contextChanges.forEach((change) => {
-        logger.debug(`${componentName}: Context "${change.contextName}" changed (isUserContext: ${change.isUserContext})`);
-        changes.push(change);
-      });
+
+      if (contextChanges.length > 0) {
+        logger.debug(`${componentName}: ${contextChanges.length} contexts changed`);
+      }
+      changes.push(...contextChanges);
     } catch (error) {
       logger.warn(`Context extraction failed for ${componentName}`, error);
     }
@@ -387,11 +378,9 @@ export class RenderTracker {
 
     // If no specific changes detected but component rendered, mark as parent update
     if (changes.length === 0) {
-      logger.debug(`${componentName}: No changes detected, marking as parent update`);
       changes.push({ type: 'parent' });
     }
 
-    logger.debug(`${componentName}: Total changes detected: ${changes.length}`);
     return changes;
   }
 
@@ -404,11 +393,7 @@ export class RenderTracker {
    * @returns Array of prop names that changed
    */
   private getChangedProps(prevProps: any, nextProps: any): string[] {
-    const changed = compareProps(prevProps, nextProps, 'valueChanged');
-    changed.forEach((key) => {
-      logger.debug(`Prop '${key}' changed`, { prev: prevProps?.[key], next: nextProps?.[key] });
-    });
-    return changed;
+    return compareProps(prevProps, nextProps, 'valueChanged');
   }
 
   /**
