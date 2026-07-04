@@ -15,7 +15,7 @@ export default tseslint.config(
   },
   ...tseslint.configs.recommended,
   {
-    files: ['packages/core/src/**/*.ts'],
+    files: ['packages/core/src/**/*.{ts,tsx}'],
     rules: {
       // The project routes everything through utils/logger; console.warn is
       // allowed for the production-disable notice that must bypass the logger

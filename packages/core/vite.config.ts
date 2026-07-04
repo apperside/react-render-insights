@@ -40,6 +40,7 @@ export default defineConfig({
       entry: {
         index: resolve(__dirname, 'src/index.ts'),
         'babel-plugin': resolve(__dirname, 'src/babel-plugin/index.ts'),
+        react: resolve(__dirname, 'src/react.tsx'),
       },
       formats: ['es', 'cjs'],
       fileName: (format, entryName) => `${entryName}.${format === 'es' ? 'mjs' : 'js'}`,
