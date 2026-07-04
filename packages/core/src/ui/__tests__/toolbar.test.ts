@@ -6,7 +6,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { DebugToolbar } from '../toolbar';
-import { createMockStorage, createTestContainer, cleanupTestContainer, simulateClick, simulateMouseDown, simulateMouseMove, simulateMouseUp } from './test-utils';
+import { createMockStorage, simulateClick, simulateMouseDown, simulateMouseMove, simulateMouseUp } from './test-utils';
 import { STORAGE_KEYS } from '../../constants';
 
 // Mock template-engine

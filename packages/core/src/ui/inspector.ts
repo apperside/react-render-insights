@@ -12,7 +12,6 @@ import {
   renderTreeNode,
   renderFlamegraphView,
   renderCommitBarChart,
-  formatShortValue,
   type InspectorMainData,
   type TreeViewData,
   type TreeNodeData,
@@ -1201,7 +1200,7 @@ export class HookInspector implements InspectorActions {
   /**
    * Handle component item click from virtual list
    */
-  private handleComponentItemClick(comp: ComponentRenderInfo, index: number, e: Event): void {
+  private handleComponentItemClick(comp: ComponentRenderInfo, _index: number, _e: Event): void {
     this.currentInfo = comp;
     this.updateDetails();
     // Re-render the list to update selection state

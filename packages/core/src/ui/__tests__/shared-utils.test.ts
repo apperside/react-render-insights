@@ -5,9 +5,9 @@
  * localStorage persistence, overlay positioning, event delegation, and DOM utilities.
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi, type Mock, type MockInstance } from 'vitest';
-import { STORAGE_KEYS, PICKER_LABEL_MIN_TOP_SPACE_PX } from '../../constants';
-import { createMockFiber, createNamedFiber, createTestContainer, cleanupTestContainer, createMockStorage } from './test-utils';
+import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
+import { STORAGE_KEYS } from '../../constants';
+import { createNamedFiber, createTestContainer, cleanupTestContainer, createMockStorage } from './test-utils';
 
 // Mock dependencies before importing the module under test
 vi.mock('../../fiber-utils', () => ({

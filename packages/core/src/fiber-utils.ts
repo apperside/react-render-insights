@@ -347,7 +347,7 @@ export function getDirectDOMNode(fiber: Fiber): HTMLElement | null {
       return fiber.stateNode;
     }
     return null;
-  } catch (error) {
+  } catch {
     return null;
   }
 }

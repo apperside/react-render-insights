@@ -10,7 +10,7 @@ import { HookExtractionError } from './errors';
 import { logger } from './utils/logger';
 import { getPrivateStorage, getRegisteredContextInfo } from './private-storage';
 import { getComponentName } from './fiber-utils';
-import { getReactVersion, isReact18OrNewer } from './react-version';
+import { getReactVersion } from './react-version';
 import {
   MAX_HOOKS_SAFETY_LIMIT,
   MEMO_CALLBACK_STATE_LENGTH,

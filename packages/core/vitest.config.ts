@@ -23,6 +23,13 @@ export default defineConfig({
       reporter: ['text', 'json', 'html'],
       include: ['src/**/*.ts'],
       exclude: ['src/**/*.test.ts', 'src/**/*.d.ts', 'src/types.ts'],
+      // Regression floor, set just under measured coverage — raise as it grows
+      thresholds: {
+        statements: 65,
+        branches: 80,
+        functions: 50,
+        lines: 65,
+      },
     },
   },
 });

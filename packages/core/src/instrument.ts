@@ -3,7 +3,7 @@
  * Integrates with React's internal DevTools hook to track renders
  */
 
-import type { ReactDevToolsGlobalHook, FiberRoot, Fiber } from './types';
+import type { FiberRoot, Fiber } from './types';
 import { logger } from './utils/logger';
 import { InstrumentationError } from './errors';
 
@@ -26,7 +26,7 @@ interface InstrumentHandlers {
  * this safety net working — a no-op would silence the warning for the
  * entire page.
  */
-function checkDCE(fn: Function): void {
+function checkDCE(fn: (...args: unknown[]) => unknown): void {
   try {
     if (Function.prototype.toString.call(fn).indexOf('^_^') > -1) {
       // Thrown asynchronously so it surfaces as a console error without

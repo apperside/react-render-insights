@@ -4,7 +4,7 @@
  */
 
 import type { Fiber, FiberRoot, ComponentRenderInfo } from '../types';
-import { findOwningComponentFiber, getComponentDisplayName, getComponentName, getDOMNode, isComponent, isUserComponent, type OwningComponentResult } from '../fiber-utils';
+import { findOwningComponentFiber, getComponentDisplayName, getComponentName, getDOMNode, isComponent, type OwningComponentResult } from '../fiber-utils';
 import { getComponentSource } from '../private-storage';
 import { logger } from '../utils/logger';
 import { FiberTag } from '../constants/fiber';
@@ -310,7 +310,7 @@ export class DOMPicker {
   private showDualOverlay(
     element: HTMLElement,
     userComponent: Fiber | null,
-    immediateComponent: Fiber | null
+    _immediateComponent: Fiber | null
   ): void {
     if (!this.elementOverlay || !this.componentOverlay || !this.hoverLabel) return;
 

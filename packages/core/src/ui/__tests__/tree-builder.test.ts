@@ -15,7 +15,6 @@ import {
   expandAll,
   collapseAll,
   getMaxDepth,
-  type TreeNode,
 } from '../tree-builder';
 import type { ComponentRenderInfo, Fiber } from '../../types';
 import { createMockFiber, createNamedFiber, createMockComponentInfo } from './test-utils';

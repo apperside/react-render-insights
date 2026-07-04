@@ -139,7 +139,7 @@ export interface ReactDebugOptions {
 }
 
 export interface ReactDevToolsGlobalHook {
-  checkDCE: (fn: Function) => void;
+  checkDCE: (fn: (...args: unknown[]) => unknown) => void;
   supportsFiber: boolean;
   renderers: Map<number, any>;
   onScheduleFiberRoot: ((rendererID: number, root: FiberRoot, children: any) => void) | null;

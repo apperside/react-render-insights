@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { RenderTracker } from '../render-tracker';
 import { getPrivateStorage } from '../private-storage';
-import type { Fiber, ComponentRenderInfo } from '../types';
+import type { Fiber } from '../types';
 
 // Mock the logger
 vi.mock('../utils/logger', () => ({

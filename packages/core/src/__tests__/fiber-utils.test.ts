@@ -9,7 +9,6 @@ import {
   isUserComponent,
   findOwningComponentFiber,
   getComponentName,
-  isComponent,
   type OwningComponentResult,
 } from '../fiber-utils';
 import { getComponentSource } from '../private-storage';

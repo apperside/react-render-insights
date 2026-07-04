@@ -19,7 +19,7 @@ describe('VirtualList', () => {
   const defaultConfig: VirtualListConfig<string> = {
     container: null as any, // Will be set in beforeEach
     itemHeight: 50,
-    renderItem: (item, index) => `<span>${item}</span>`,
+    renderItem: (item) => `<span>${item}</span>`,
   };
 
   beforeEach(() => {
