@@ -1,7 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { init } from "@react-render-insights/core";
-import "@react-render-insights/core/dist/styles.css";
+import { init } from "react-render-insights";
 import App from "./App.tsx";
 import "./index.css";
 

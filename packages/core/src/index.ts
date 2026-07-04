@@ -85,7 +85,7 @@ function validateOptions(options: unknown): ReactDebugOptions {
  *
  * @example
  * ```typescript
- * import { init, type ReactRenderInsightsInstance } from '@react-render-insights/core';
+ * import { init, type ReactRenderInsightsInstance } from 'react-render-insights';
  *
  * const insights: ReactRenderInsightsInstance = init();
  * // ... later, e.g. on HMR teardown
@@ -591,7 +591,7 @@ class ReactRenderInsights implements ReactRenderInsightsInstance {
  *
  * @example
  * ```typescript
- * import { init } from '@react-render-insights/core';
+ * import { init } from 'react-render-insights';
  *
  * const insights = init({
  *   enabled: true,

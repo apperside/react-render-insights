@@ -12,8 +12,7 @@ import { transformSync } from '@babel/core';
 import { init, type ReactRenderInsightsInstance } from '../index';
 import { getPrivateStorage, clearPrivateStorage, INSIGHTS_SYMBOL } from '../private-storage';
 
-// @ts-expect-error — the plugin is plain CommonJS (consumed from babel configs), no type declarations
-import rriPlugin from '../../../babel-plugin/src/index.js';
+import rriPlugin from '../babel-plugin';
 
 /** Compile source with the insights plugin, then strip JSX so it can execute. */
 function compile(source: string): string {

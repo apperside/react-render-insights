@@ -1,10 +1,13 @@
-const babel = require('@babel/core');
-const plugin = require('../index');
+// @vitest-environment node
+
+import { describe, it, expect } from 'vitest';
+import * as babel from '@babel/core';
+import plugin from '../index';
 
 /**
  * Helper to transform code with the plugin
  */
-function transform(code, filename = 'test.tsx') {
+function transform(code: string, filename = 'test.tsx'): string {
   const result = babel.transformSync(code, {
     plugins: [plugin],
     filename,
@@ -12,13 +15,13 @@ function transform(code, filename = 'test.tsx') {
       plugins: ['jsx'],
     },
   });
-  return result.code;
+  return result!.code!;
 }
 
 /**
  * Helper to check if transformed code contains a specific pattern
  */
-function hasPattern(code, pattern) {
+function hasPattern(code: string, pattern: string): boolean {
   return code.includes(pattern);
 }
 
@@ -391,8 +394,8 @@ describe('react-render-insights babel plugin', () => {
       const result = transform(code);
       const registerCalls = result.match(/registerHook\([^)]*\)/g);
       expect(registerCalls).toHaveLength(2);
-      expect(registerCalls[0]).toContain('"id", "useId", 0,');
-      expect(registerCalls[1]).toContain('"count", "useState", 1,');
+      expect(registerCalls![0]).toContain('"id", "useId", 0,');
+      expect(registerCalls![1]).toContain('"count", "useState", 1,');
     });
 
     it('tracks useTransition (React 18)', () => {
@@ -417,8 +420,8 @@ describe('react-render-insights babel plugin', () => {
       const result = transform(code);
       const registerCalls = result.match(/registerHook\([^)]*\)/g);
       expect(registerCalls).toHaveLength(2);
-      expect(registerCalls[0]).toContain('"data", "useMyCustomHook", 0,');
-      expect(registerCalls[1]).toContain('"count", "useState", 1,');
+      expect(registerCalls![0]).toContain('"data", "useMyCustomHook", 0,');
+      expect(registerCalls![1]).toContain('"count", "useState", 1,');
     });
   });
 
@@ -438,7 +441,7 @@ describe('react-render-insights babel plugin', () => {
       const result = transform(code);
       const registerCalls = result.match(/registerHook\([^)]*\)/g);
       expect(registerCalls).toHaveLength(1);
-      expect(registerCalls[0]).toContain('"user", "useState", 0, "Profile"');
+      expect(registerCalls![0]).toContain('"user", "useState", 0, "Profile"');
     });
 
     it('attributes hooks to the enclosing component, restoring the parent after nested components', () => {
@@ -458,9 +461,9 @@ describe('react-render-insights babel plugin', () => {
       const result = transform(code);
       const calls = result.match(/registerHook\([^)]*\)/g);
       expect(calls).toHaveLength(3);
-      expect(calls[0]).toContain('"a", "useState", 0, "Parent"');
-      expect(calls[1]).toContain('"b", "useState", 0, "Child"');
-      expect(calls[2]).toContain('"c", "useState", 1, "Parent"');
+      expect(calls![0]).toContain('"a", "useState", 0, "Parent"');
+      expect(calls![1]).toContain('"b", "useState", 0, "Child"');
+      expect(calls![2]).toContain('"c", "useState", 1, "Parent"');
     });
   });
 

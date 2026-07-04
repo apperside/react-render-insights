@@ -1,8 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
-import { init } from '@react-render-insights/core';
-import '@react-render-insights/core/dist/styles.css';
+import { init } from 'react-render-insights';
 
 init({
   enabled: true,

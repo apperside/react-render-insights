@@ -8,8 +8,7 @@
     "build": "tsc && vite build"
   },
   "dependencies": {
-    "@react-render-insights/core": "*",
-    "@react-render-insights/babel-plugin": "*",
+    "react-render-insights": "*",
     "react": "^18.2.0",
     "react-dom": "^18.2.0"
   },

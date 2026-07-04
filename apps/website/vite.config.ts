@@ -6,7 +6,7 @@ export default defineConfig({
     plugins: [
       react({
         babel: {
-          plugins: ['@react-render-insights/babel-plugin'],
+          plugins: ['react-render-insights/babel-plugin'],
         },
       }),
     ],

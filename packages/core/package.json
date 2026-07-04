@@ -1,33 +1,75 @@
 {
-  "name": "@react-render-insights/core",
+  "name": "react-render-insights",
   "version": "0.1.0",
-  "description": "React debugging library runtime",
+  "description": "See why React components re-render — real hook variable names, visual highlights, and click-to-source.",
+  "license": "MIT",
+  "author": "Simone Gaspari",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/apperside/react-render-insights.git"
+  },
+  "homepage": "https://github.com/apperside/react-render-insights#readme",
+  "bugs": "https://github.com/apperside/react-render-insights/issues",
+  "keywords": [
+    "react",
+    "debug",
+    "devtools",
+    "hooks",
+    "performance",
+    "re-render",
+    "babel-plugin"
+  ],
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
+      "types": "./dist/index.d.ts",
       "import": "./dist/index.mjs",
-      "require": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "require": "./dist/index.js"
     },
-    "./dist/styles.css": "./dist/styles.css"
+    "./babel-plugin": {
+      "types": "./dist/babel-plugin.d.ts",
+      "import": "./dist/babel-plugin.mjs",
+      "require": "./dist/babel-plugin.js"
+    },
+    "./styles.css": "./dist/styles.css"
   },
   "files": [
     "dist"
   ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "build": "vite build",
     "dev": "vite build --watch",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@babel/types": "^7.23.0",
+    "eta": "^3.5.0"
+  },
+  "peerDependencies": {
+    "@babel/core": "^7.0.0",
+    "react": "^18.0.0 || ^19.0.0",
+    "react-dom": "^18.0.0 || ^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@babel/core": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@babel/core": "^7.29.7",
     "@babel/plugin-transform-react-jsx": "^7.29.7",
     "@testing-library/jest-dom": "^6.1.0",
     "@testing-library/react": "^14.1.0",
+    "@types/babel__core": "^7.20.0",
     "@types/react": "^18.2.0",
     "@types/react-dom": "^18.2.0",
     "@vitest/coverage-v8": "^1.0.0",
@@ -37,12 +79,5 @@
     "vite": "^6.0.0",
     "vite-plugin-dts": "^4.0.0",
     "vitest": "^1.0.0"
-  },
-  "peerDependencies": {
-    "react": ">=16.9.0",
-    "react-dom": ">=16.9.0"
-  },
-  "dependencies": {
-    "eta": "^3.5.0"
   }
 }

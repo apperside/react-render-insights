@@ -37,20 +37,15 @@ export default defineConfig({
   ],
   build: {
     lib: {
-      entry: resolve(__dirname, 'src/index.ts'),
-      name: 'ReactRenderInsights',
+      entry: {
+        index: resolve(__dirname, 'src/index.ts'),
+        'babel-plugin': resolve(__dirname, 'src/babel-plugin/index.ts'),
+      },
       formats: ['es', 'cjs'],
-      fileName: (format) => (format === 'es' ? 'index.mjs' : 'index.js'),
+      fileName: (format, entryName) => `${entryName}.${format === 'es' ? 'mjs' : 'js'}`,
     },
     rollupOptions: {
-      external: ['react', 'react-dom', 'eta'],
-      output: {
-        globals: {
-          react: 'React',
-          'react-dom': 'ReactDOM',
-          eta: 'Eta',
-        },
-      },
+      external: ['react', 'react-dom', 'eta', '@babel/types', '@babel/core'],
     },
     outDir: 'dist',
     emptyOutDir: true,
