@@ -25,7 +25,7 @@ React Render Insights is a visual debugging tool that shows you **why** React co
                               │
                               ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│              @react-render-insights/babel-plugin                │
+│              react-render-insights/babel-plugin                │
 │                                                                 │
 │  Build Time: Analyzes AST, extracts hook variable names,        │
 │              injects registration calls                         │
@@ -33,7 +33,7 @@ React Render Insights is a visual debugging tool that shows you **why** React co
                               │
                               ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│                @react-render-insights/core                      │
+│                react-render-insights (runtime)                      │
 │                                                                 │
 │  Runtime: Hooks into React DevTools, tracks renders,            │
 │           detects changes, renders UI overlay                   │
@@ -163,7 +163,7 @@ A function is considered a React component if:
 - Its name starts with a capital letter
 
 ```javascript
-// packages/babel-plugin/src/index.js:262-298
+// packages/core/src/babel-plugin/index.ts
 function isReactComponent(path) {
   // Must return JSX
   let returnsJSX = false;
@@ -189,7 +189,7 @@ function isReactComponent(path) {
 When a hook call is detected, the plugin extracts the variable name:
 
 ```javascript
-// packages/babel-plugin/src/index.js:229-259
+// packages/core/src/babel-plugin/index.ts
 function extractVariableName(path) {
   const parent = path.parentPath;
 
@@ -241,21 +241,21 @@ function Counter() {
 
 #### Hook Index Tracking
 
-The plugin maintains a `hookIndex` counter that resets for each component:
+The plugin maintains a stack of component frames, each with its own hook counter:
 
-```javascript
-// packages/babel-plugin/src/index.js:18-19
-let hookIndex = 0;
-let currentComponentName = null;
+```typescript
+// packages/core/src/babel-plugin/index.ts
+interface ComponentFrame {
+  name: string;
+  hookIndex: number;
+}
 
-// On entering a component:
-hookIndex = 0;
-
-// After each hook call:
-hookIndex++;
+// Entering a component pushes { name, hookIndex: 0 };
+// each hook call registers against the innermost frame and increments it;
+// leaving the component pops the frame.
 ```
 
-This is critical - React identifies hooks by their call order, so our indices must match exactly.
+A stack (rather than a single "current component" variable) is what keeps attribution correct for nested components and stops module-level custom hooks from inheriting the previous component's name. This is critical — React identifies hooks by their call order, so our indices must match exactly.
 
 ### Data Structures
 
@@ -530,7 +530,7 @@ export default {
   plugins: [
     babel({
       babelConfig: {
-        plugins: ['@react-render-insights/babel-plugin']
+        plugins: ['react-render-insights/babel-plugin']
       }
     })
   ]
@@ -539,18 +539,18 @@ export default {
 
 #### 2. Custom Hooks
 
-The library tracks built-in hooks (useState, useEffect, etc.) but doesn't track the internals of custom hooks:
+Any `use*` call inside a component is tracked by name at its position — built-in or custom. What can't be recovered statically are the hooks *inside* a custom hook's body: at compile time there is no way to know which component will call it, and at runtime its inner hooks occupy that caller's index space.
 
 ```javascript
 function useCustomHook() {
-  const [count, setCount] = useState(0);  // Tracked
-  const [name, setName] = useState('');   // Tracked
+  const [count, setCount] = useState(0);  // Not individually attributable
+  const [name, setName] = useState('');   // (caller unknown at compile time)
   return { count, name };
 }
 
 function MyComponent() {
-  const { count, name } = useCustomHook();  // NOT tracked as "count" and "name"
-  // Shows as single "useCustomHook" entry
+  const totals = useCustomHook();  // Tracked: "totals" (useCustomHook)
+  // Its two internal useState slots show without recovered names
 }
 ```
 

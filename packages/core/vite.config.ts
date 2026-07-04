@@ -5,7 +5,7 @@ import dts from 'vite-plugin-dts';
 
 export default defineConfig({
   plugins: [
-    // Handle .eta files as raw text (replaces tsup's esbuild loader)
+    // Inline .eta template files as raw strings
     {
       name: 'eta-raw-loader',
       transform(code, id) {

@@ -1,194 +1,180 @@
 # React Render Insights
 
-A React debugging library that shows **exact hook names** and provides visual insights into component renders.
+[![CI](https://github.com/apperside/react-render-insights/actions/workflows/ci.yml/badge.svg)](https://github.com/apperside/react-render-insights/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-## Features
+**React Render Insights tells you the *name* of the hook variable that triggered a re-render.**
 
-- **Hook Name Preservation** — See actual variable names, not just "Hook 0", "Hook 1"
-- **Visual Render Highlights** — Components flash when they render, color-coded by reason
-- **Hook Inspector** — Detailed view of all hooks with their current values
-- **Source Location** — Jump directly to component source in your IDE
-- **Minimal Performance Impact** — Automatic production mode detection
-- **Clean UX** — Draggable toolbar, intuitive inspector panel
+Not `Hook 0`. Not `useState`. The actual variable: **`count` changed from `0` to `1`**, **`onClick` got a new reference (try `useCallback`)**, **`theme` context updated**. Components flash when they render, color-coded by *why* — and every finding links straight to the line of source in your IDE.
 
-## Quick Start
+![The inspector showing real hook variable names — isExpanded (useState) with its current value and source line, handleToggleExpand (useCallback) — plus the props that changed and the re-render reason](docs/assets/inspector.png)
 
-### Installation
+React's internals store hooks as an anonymous ordered list, which is why every debugging tool shows `Hook 0, Hook 1, Hook 2`. This library recovers the names at build time — a small Babel plugin registers each hook's variable name while it still exists — and a runtime matches them back to React's fiber tree while you interact with your app. If the build step is missing, everything still works; you just lose the names. [How it works →](./ARCHITECTURE.md)
+
+## Quick start
 
 ```bash
-npm install @react-render-insights/core @react-render-insights/babel-plugin
+npm install react-render-insights
 ```
 
-### Setup
-
-1. **Configure Babel** (in `.babelrc` or `babel.config.js`):
-```javascript
-{
-  "plugins": ["@react-render-insights/babel-plugin"]
-}
-```
-
-2. **Initialize in your app**:
-```javascript
-import { init } from '@react-render-insights/core';
-import '@react-render-insights/core/dist/styles.css';
-
-// Basic initialization
-init();
-
-// With options
-init({
-  enabled: process.env.NODE_ENV === 'development',
-  logLevel: 'warn',           // 'error' | 'warn' | 'info' | 'debug' | 'silent'
-  maxCacheSize: 1000,         // Prevent memory leaks
-  showToolbar: true,
-  highlightRenders: true,
-  logToConsole: false
-});
-```
-
-## Build Tool Integration
-
-### Vite
+**1. Add the Babel plugin** (this is what recovers your variable names):
 
 ```js
 // vite.config.js
-import react from '@vitejs/plugin-react'
+import react from '@vitejs/plugin-react';
 
 export default {
   plugins: [
     react({
       babel: {
-        plugins: ['@react-render-insights/babel-plugin']
-      }
-    })
-  ]
+        plugins: ['react-render-insights/babel-plugin'],
+      },
+    }),
+  ],
+};
+```
+
+**2. Initialize once in your app entry:**
+
+```ts
+import { init } from 'react-render-insights';
+
+init(); // styles are injected automatically; auto-disables in production
+```
+
+Or, as a component (ideal for the Next.js App Router):
+
+```tsx
+'use client';
+import { Insights } from 'react-render-insights/react';
+
+<Insights />  // mounts on effect, cleans up on unmount
+```
+
+That's it. Interact with your app: components flash as they render, the toolbar counts render cycles, and the inspector shows exactly which variable changed — with its old and new value and a link to the source line.
+
+## What you get
+
+- **Hook variable names** — `cartItems`, `isLoading`, `handleSubmit`; never `Hook 0`. Works for every `use*` hook, built-in or custom.
+- **Visual render highlights** — components flash color-coded by cause: hook change, prop change, class state, or parent re-render.
+- **Re-render reasons** — including *parent-only* re-renders and *unstable references* (a prop that changed identity but not value), each flagged as a `React.memo` / `useCallback` candidate.
+- **Inspector panel** — per-component props, hooks, and context values with old → new diffs, plus a render-cycle timeline.
+- **Click-to-source** — jump from any component or hook to the exact file and line in VS Code, Cursor, WebStorm, and others.
+- **Element picker** — hover any DOM node to find the component that owns it.
+- **AI-ready export** — one click copies a structured JSON analysis of wasted renders, prompt-ready for your favorite assistant.
+- **Production-safe** — `init()` is a no-op when `NODE_ENV === 'production'`, and the Babel plugin's injected calls are inert without the runtime.
+
+## Options
+
+```ts
+init({
+  enabled: true,          // master switch
+  showToolbar: true,      // draggable toolbar + inspector UI
+  highlightRenders: true, // flash components when they render
+  logToConsole: false,    // also log tracked renders to the console
+  logLevel: 'warn',       // 'error' | 'warn' | 'info' | 'debug' | 'silent'
+  maxCacheSize: 1000,     // LRU cap for per-component tracking state
+  styles: 'auto',         // 'auto' injects the stylesheet; 'external' → you import it
+  onRender: (info) => {}, // programmatic access to every tracked render
+});
+```
+
+`init()` returns an instance with `getStats()` and `destroy()` — call `destroy()` to remove the UI, listeners, and instrumentation (the `<Insights />` component does this for you on unmount).
+
+With `styles: 'external'`:
+
+```ts
+import 'react-render-insights/styles.css';
+```
+
+## Framework setup
+
+### Vite
+
+Shown in the quick start above — works out of the box.
+
+### Next.js
+
+**Pages Router:** add a `.babelrc`. Note that any `.babelrc` switches Next.js off SWC and onto Babel, which slows builds noticeably — keep it out of production builds.
+
+```json
+{
+  "presets": ["next/babel"],
+  "plugins": ["react-render-insights/babel-plugin"]
 }
 ```
 
-### Create React App
-
-**With CRACO** (no eject):
-```bash
-npm install @craco/craco -D
-```
-
-```js
-// craco.config.js
-module.exports = {
-  babel: {
-    plugins: ['@react-render-insights/babel-plugin']
-  }
-}
-```
-
-Update `package.json` scripts to use `craco` instead of `react-scripts`.
+**App Router:** render `<Insights />` from any client component (see quick start). With Turbopack the Babel plugin can't run, so hook *names* aren't recovered — highlights, re-render reasons, props/context diffs, and the picker all still work. An SWC plugin is on the roadmap.
 
 ### Webpack
 
 ```js
-// webpack.config.js
 module.exports = {
   module: {
-    rules: [{
-      test: /\.(js|jsx|ts|tsx)$/,
-      use: {
-        loader: 'babel-loader',
-        options: {
-          plugins: ['@react-render-insights/babel-plugin']
-        }
-      }
-    }]
-  }
-}
+    rules: [
+      {
+        test: /\.(js|jsx|ts|tsx)$/,
+        use: {
+          loader: 'babel-loader',
+          options: {
+            plugins: ['react-render-insights/babel-plugin'],
+          },
+        },
+      },
+    ],
+  },
+};
 ```
 
-### Next.js
+### Create React App
 
-> ⚠️ **Warning**: Adding `.babelrc` disables Next.js SWC compiler, resulting in slower builds (~17x slower). Only use in development.
-
-```json
-// .babelrc (development only)
-{
-  "presets": ["next/babel"],
-  "plugins": ["@react-render-insights/babel-plugin"]
-}
-```
-
-For production, consider removing `.babelrc` or using conditional configuration.
+CRA is deprecated; if you're still on it, [CRACO](https://craco.js.org) can inject the Babel plugin. Consider migrating to Vite.
 
 ### Plain Babel
 
 ```json
-// .babelrc or babel.config.json
 {
-  "plugins": ["@react-render-insights/babel-plugin"]
+  "plugins": ["react-render-insights/babel-plugin"]
 }
 ```
 
-### Development
+## How it compares
 
-#### Quick Start (One Command)
+|                                       | React Render Insights | why-did-you-render | React DevTools Profiler |
+| ------------------------------------- | :---: | :---: | :---: |
+| Hook **variable names**               | ✅ | ❌ (`hook #1`) | ❌ (`State`, `Memo`) |
+| Visual flash, color-coded by cause    | ✅ | ❌ | coarse |
+| Unstable-reference / memo hints       | ✅ | ✅ | ❌ |
+| Click-to-source from the page         | ✅ | ❌ | ⚠️ when source maps cooperate |
+| Setup                                 | package + Babel plugin | package + monkey-patch | browser extension |
+| Works without touching React itself   | ✅ | ❌ (patches React) | ✅ |
 
-```bash
-npm install && npm run dev
-```
+If you've wired up `why-did-you-render` and been told *"your useState value at index 2 changed"* — the missing piece, the variable's name, is this library's whole reason to exist.
 
-> **Note:** `npm install` automatically builds the packages via the `postinstall` script, so you can start developing immediately!
+## FAQ
 
-#### Manual Build (If Needed)
+**Does it work with React 19?** Yes — peer range is `^18 || ^19`, and hook detection follows the Rules-of-Hooks naming convention (`use` + capital), so new built-ins and custom hooks are tracked without allowlists.
 
-```bash
-# Install dependencies
-npm install
+**What about custom hooks?** A component's call to `useCartTotals()` is tracked by name at its position. Hooks *inside* the custom hook belong to whichever component called it — a static compile step can't know that, so their inner slots aren't individually named.
 
-# Build packages (runs automatically after install)
-npm run build
+**Is it safe to ship?** `init()` disables itself in production builds, and injected registration calls are optional-chained no-ops without the runtime. As with any dev tool, keeping the Babel plugin out of production configs also keeps your bundle free of registration calls.
 
-# Start demo app
-npm run dev
-```
+**Why Babel and not SWC?** Recovering variable names needs an AST pass wherever your JSX is compiled. Babel covers Vite, webpack, and Next's Babel mode today; an SWC plugin (Turbopack support) is the top roadmap item. [The full reasoning →](./ARCHITECTURE.md#why-babel)
 
-Open http://localhost:5173 and interact with the demo app!
-
-#### Fresh Clone Setup
-
-If you've just cloned the repo:
-
-```bash
-git clone <https://github.com/apperside/react-render-insights>
-cd react-render-insights
-npm install    # Automatically builds packages
-npm run dev    # Start development server
-```
-
-> ⚠️ **Important:** The packages must be built before running the dev server. If you see errors about missing `@react-render-insights/core`, run `npm run build` manually.
-
-## Configuration
-
-```typescript
-interface ReactDebugOptions {
-  enabled?: boolean;          // Enable/disable (default: true)
-  showToolbar?: boolean;      // Show toolbar UI (default: true)
-  highlightRenders?: boolean; // Flash on render (default: true)
-  logToConsole?: boolean;     // Log renders (default: false)
-  logLevel?: 'error' | 'warn' | 'info' | 'debug' | 'silent'; // (default: 'warn')
-  maxCacheSize?: number;      // Cache limit (default: 1000)
-}
-```
-
-## Documentation
-
-- See the example app in `examples/basic` for usage examples
-- See [CONTRIBUTING.md](./CONTRIBUTING.md) for architecture overview and development guide
+**Something rendered and nothing flashed?** Components that bail out (memo hits) don't flash by design — toggle "bailed out" in the inspector to see them.
 
 ## Development
 
-- `npm run build` - Build all packages
-- `npm run test` - Run all tests
-- `npm run dev` - Start demo app
-- `npm run clean` - Clean all dependencies
+```bash
+git clone https://github.com/apperside/react-render-insights.git
+cd react-render-insights
+npm install        # builds the package via the prepare script
+npm run dev        # demo app on http://localhost:5173
+npm test           # vitest suite (runtime + babel plugin + integration)
+```
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for the development guide and [ARCHITECTURE.md](./ARCHITECTURE.md) for a deep dive into fiber traversal, the Babel plugin, and context detection.
 
 ## License
 
-MIT
+[MIT](./LICENSE) © Simone Gaspari

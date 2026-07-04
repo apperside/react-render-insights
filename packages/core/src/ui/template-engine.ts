@@ -5,7 +5,7 @@
 import { Eta } from 'eta';
 import { logger } from '../utils/logger';
 
-// Import templates at build-time (esbuild loads .eta as text via tsup.config.ts)
+// Import templates at build-time (the eta-raw-loader vite plugin inlines .eta files as strings)
 import toolbarTemplate from './templates/toolbar.eta';
 import inspectorEmptyTemplate from './templates/inspector/empty.eta';
 import inspectorMainTemplate from './templates/inspector/main.eta';

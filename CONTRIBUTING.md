@@ -18,7 +18,7 @@ npm install
 npm run dev
 ```
 
-The `npm install` command automatically runs `npm run build` via the `postinstall` hook, ensuring all packages are built and ready to use.
+The `npm install` command automatically runs `npm run build` via the `prepare` script, ensuring all packages are built and ready to use.
 
 ---
 
@@ -29,18 +29,18 @@ This is a **monorepo** using npm workspaces:
 ```
 react-render-insights/
 ├── packages/
-│   ├── core/              # Main library (@react-render-insights/core)
-│   │   ├── src/           # Source code
-│   │   ├── dist/          # Built output (generated)
-│   │   └── package.json
-│   └── babel-plugin/      # Babel plugin for hook name preservation
-│       ├── src/
+│   └── core/                  # The react-render-insights package
+│       ├── src/               # Runtime source
+│       │   ├── babel-plugin/  # Babel plugin (ships as the /babel-plugin subpath)
+│       │   ├── react.tsx      # <Insights /> component (/react subpath)
+│       │   └── ui/            # Toolbar, overlay, inspector, picker
+│       ├── dist/              # Built output (generated)
 │       └── package.json
 ├── examples/
-│   └── basic/             # Demo application
-│       ├── src/
-│       └── package.json
-└── package.json           # Root workspace config
+│   └── basic/                 # Demo application
+├── apps/
+│   └── website/               # Marketing/demo site
+└── package.json               # Root workspace config
 ```
 
 ---
@@ -50,12 +50,8 @@ react-render-insights/
 ### Building
 
 ```bash
-# Build all packages
+# Build the package
 npm run build
-
-# Build specific package
-npm run build -w packages/core
-npm run build -w packages/babel-plugin
 
 # Watch mode (auto-rebuild on changes)
 cd packages/core && npm run dev
@@ -103,7 +99,7 @@ npm install
 
 ## Common Issues & Solutions
 
-### Issue: "Failed to resolve entry for package @react-render-insights/core"
+### Issue: "Failed to resolve entry for package react-render-insights"
 
 **Cause:** The packages haven't been built yet.
 
@@ -112,7 +108,7 @@ npm install
 npm run build
 ```
 
-The `postinstall` script should handle this automatically, but if you manually deleted `dist/` folders or ran `npm clean`, you'll need to rebuild.
+The `prepare` script should handle this automatically, but if you manually deleted `dist/` folders or ran `npm clean`, you'll need to rebuild.
 
 ---
 
@@ -123,7 +119,7 @@ The `postinstall` script should handle this automatically, but if you manually d
 **Current Status:** This is a known limitation with Vite + Fast Refresh. We configure Babel via `@vitejs/plugin-react`'s `babel.plugins` option.
 
 **Verification:**
-1. Check `examples/basic/vite.config.ts` includes `vite-plugin-babel`
+1. Check `examples/basic/vite.config.ts` passes the plugin via `@vitejs/plugin-react`'s `babel.plugins`
 2. Rebuild the core package: `npm run build -w packages/core`
 3. Restart dev server
 
@@ -142,14 +138,14 @@ The `postinstall` script should handle this automatically, but if you manually d
 
 ### Workflow
 
-1. **Make changes** to source files in `packages/core/src/` or `packages/babel-plugin/src/`
-2. **Build** the package: `npm run build -w packages/<package-name>`
+1. **Make changes** to source files in `packages/core/src/`
+2. **Build** the package: `npm run build`
 3. **Test** in the demo app: `npm run dev`
 4. **Commit** your changes with a clear message
 
 ### Code Quality
 
-- Professional logger system (no raw `console.log`)
+- Professional logger system (no raw `console.log` — enforced by eslint)
 - LRU cache for memory leak prevention
 - Comprehensive error handling
 - Type guards and runtime validation
@@ -175,7 +171,7 @@ npm run dev
 
 ## Architecture Overview
 
-### Core Package (`@react-render-insights/core`)
+### Runtime (`react-render-insights`)
 
 **Purpose:** Runtime library that tracks React component renders and provides UI.
 
@@ -189,7 +185,7 @@ npm run dev
 - `src/constants/` - React Fiber constants (26 FiberTag types)
 - `src/errors/` - Custom error classes
 
-### Babel Plugin (`@react-render-insights/babel-plugin`)
+### Babel Plugin (`react-render-insights/babel-plugin`)
 
 **Purpose:** Transforms code at build time to inject hook name mappings.
 
@@ -197,10 +193,10 @@ npm run dev
 1. Detects React components (functions returning JSX)
 2. Finds hook calls (useState, useEffect, etc.)
 3. Extracts variable names from destructuring: `[count, setCount] = useState(0)`
-4. Injects tracking calls: `window[Symbol.for('react-render-insights')].registerHook("count", "useState", 0, ...)`
+4. Injects tracking calls: `globalThis[Symbol.for('react-render-insights')]?.registerHook?.("count", "useState", 0, ...)`
 
 **Key File:**
-- `src/index.js` - Babel visitor that transforms the AST
+- `src/babel-plugin/index.ts` - Babel visitor that transforms the AST
 
 ---
 
