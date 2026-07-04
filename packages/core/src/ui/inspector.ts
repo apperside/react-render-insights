@@ -1339,16 +1339,8 @@ export class HookInspector implements InspectorActions {
    */
   public fixWithAI(): void {
     if (this.renderCycleHistory.length === 0) {
-      alert('No render cycles recorded yet.');
+      logger.warn('Fix with AI: no render cycles recorded yet');
       return;
-    }
-
-    if (this.renderCycleHistory.length > 10) {
-      const proceed = confirm(
-        `There are ${this.renderCycleHistory.length} render cycles in history. ` +
-        `Extracting all of them may produce a large output. Continue?`
-      );
-      if (!proceed) return;
     }
 
     const storage = getPrivateStorage();
@@ -1415,8 +1407,16 @@ export class HookInspector implements InspectorActions {
     };
 
     const jsonOutput = JSON.stringify(result, null, 2);
-    console.log('[React Render Insights] Fix with AI data:', result);
-    alert(jsonOutput);
+    navigator.clipboard
+      ?.writeText(jsonOutput)
+      .then(() => {
+        logger.info('Fix with AI: analysis copied to clipboard', { cycles: cycles.length });
+      })
+      .catch((error) => {
+        // Clipboard needs a secure context; fall back to the console
+        logger.error('Fix with AI: clipboard write failed, logging instead', error);
+        logger.info('Fix with AI analysis', result);
+      });
   }
 
   /**
