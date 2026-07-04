@@ -3,7 +3,7 @@
  * for visualization of component render hierarchy
  */
 
-import type { ComponentRenderInfo, Fiber } from '../types';
+import type { ComponentRenderInfo, ComponentTypeLike, Fiber } from '../types';
 
 export interface TreeNode {
   info: ComponentRenderInfo;
@@ -233,14 +233,15 @@ function getFiberDisplayName(fiber: Fiber): string {
   if (!type) return 'Unknown';
 
   if (typeof type === 'string') return type;
-  if (typeof type === 'function') return type.displayName || type.name || 'Anonymous';
+  const named = type as ComponentTypeLike;
+  if (typeof type === 'function') return named.displayName || named.name || 'Anonymous';
   // ForwardRef / Memo wrappers
-  if (type.displayName) return type.displayName;
-  if (type.render?.displayName || type.render?.name) {
-    return type.render.displayName || type.render.name;
+  if (named.displayName) return named.displayName;
+  if (named.render && (named.render.displayName || named.render.name)) {
+    return named.render.displayName || named.render.name || 'Anonymous';
   }
-  if (type.type?.displayName || type.type?.name) {
-    return type.type.displayName || type.type.name;
+  if (named.type && (named.type.displayName || named.type.name)) {
+    return named.type.displayName || named.type.name || 'Anonymous';
   }
   return 'Anonymous';
 }

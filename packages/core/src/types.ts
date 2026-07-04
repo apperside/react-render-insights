@@ -9,20 +9,32 @@ export interface ContextDependency {
   next: ContextDependency | null;
 }
 
+/**
+ * Structural shape of the values React stores in fiber.type/elementType:
+ * function and class components, plus memo/forwardRef wrappers. Lets the
+ * library probe display names without claiming React's full internals.
+ */
+export interface ComponentTypeLike {
+  displayName?: string;
+  name?: string;
+  render?: ComponentTypeLike;
+  type?: ComponentTypeLike;
+}
+
 export interface Fiber {
   tag: number;
-  type: any;
-  stateNode: any;
-  memoizedState: any;
-  memoizedProps: any;
-  pendingProps: any;
+  type: unknown;
+  stateNode: unknown;
+  memoizedState: unknown;
+  memoizedProps: Record<string, unknown> | null;
+  pendingProps: Record<string, unknown> | null;
   child: Fiber | null;
   sibling: Fiber | null;
   return: Fiber | null;
   alternate: Fiber | null;
   key: string | null;
   index: number;
-  elementType: any;
+  elementType: unknown;
   flags?: number;
   effectTag?: number;
   _debugSource?: {

@@ -3,7 +3,7 @@
  * Provides traversal, identification, and manipulation of fiber nodes
  */
 
-import type { Fiber } from './types';
+import type { Fiber, ComponentTypeLike } from './types';
 import { FiberTag, COMPONENT_TAGS } from './constants/fiber';
 import { isValidFiber } from './utils/type-guards';
 import { InvalidFiberError } from './errors';
@@ -85,12 +85,13 @@ export function getComponentName(fiber: Fiber): string {
 
   // Function component
   if (typeof type === 'function') {
-    return type.displayName || type.name || 'Anonymous';
+    const named = type as ComponentTypeLike;
+    return named.displayName || named.name || 'Anonymous';
   }
 
   // Class component
   if (typeof type === 'object' && type !== null) {
-    return type.displayName || 'Component';
+    return (type as ComponentTypeLike).displayName || 'Component';
   }
 
   // Host component (div, span, etc)

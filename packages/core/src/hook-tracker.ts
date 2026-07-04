@@ -62,7 +62,9 @@ export function extractHooks(fiber: Fiber): ExtractedHook[] {
       return hooks;
     }
 
-    let currentHook: Hook | null = fiber.memoizedState;
+    // memoizedState is unknown on the Fiber type; for function components it
+    // is the hook linked list, validated node-by-node by isHookLike below
+    let currentHook = fiber.memoizedState as Hook | null;
     let index = 0;
 
     while (currentHook && index < MAX_HOOKS_SAFETY_LIMIT) {
