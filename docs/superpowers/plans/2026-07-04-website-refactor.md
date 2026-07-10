@@ -45,10 +45,12 @@ Visual comparison against Task 1's baseline screenshots is performed by the orch
 ### Task 1: Branch, revert WIP, capture baselines
 
 **Files:**
+
 - Delete: `apps/website/src/components/examples/use-rri.ts`
 - Revert to HEAD: `apps/website/src/main.tsx`, `apps/website/src/components/examples/CounterDemo.tsx`, `apps/website/src/components/examples/TodoDemo.tsx`, `apps/website/src/components/examples/ComplexDemo.tsx`
 
 **Interfaces:**
+
 - Produces: branch `refactor/website-code-quality`; baseline files `docs/superpowers/plans/.baseline-eslint.txt` and `.baseline-tsc.txt` (gitignored artifacts of the run, do not commit).
 
 - [ ] **Step 1: Create branch**
@@ -101,10 +103,12 @@ git commit -m "chore(website): drop per-demo init experiment, restore global ini
 ### Task 2: Fix lib/performance.ts and its App.tsx call sites
 
 **Files:**
+
 - Modify: `apps/website/src/lib/performance.ts` (full rewrite, shrinks to one function)
 - Modify: `apps/website/src/App.tsx:3-4,81-87`
 
 **Interfaces:**
+
 - Produces: `reportWebVitals(): void` — sole export of `lib/performance.ts`.
 - Deletes: `preloadCriticalAssets` (no-op), `createSectionObserver` (dead — `LazySection` in Task 12 keeps its own observer).
 
@@ -139,30 +143,36 @@ export function reportWebVitals() {
 - [ ] **Step 2: In `apps/website/src/App.tsx`, update the import (line 4) and the effect (lines 81-87)**
 
 Change:
+
 ```ts
 import { reportWebVitals, preloadCriticalAssets } from './lib/performance';
 ```
+
 to:
+
 ```ts
 import { reportWebVitals } from './lib/performance';
 ```
 
 Change the `useEffect` body inside `App` from:
-```ts
-  useEffect(() => {
-    // Initialize performance monitoring in development
-    reportWebVitals();
 
-    // Preload critical assets
-    preloadCriticalAssets();
-  }, []);
-```
-to:
 ```ts
-  useEffect(() => {
-    // Initialize performance monitoring in development
-    reportWebVitals();
-  }, []);
+useEffect(() => {
+  // Initialize performance monitoring in development
+  reportWebVitals();
+
+  // Preload critical assets
+  preloadCriticalAssets();
+}, []);
+```
+
+to:
+
+```ts
+useEffect(() => {
+  // Initialize performance monitoring in development
+  reportWebVitals();
+}, []);
 ```
 
 - [ ] **Step 3: Run gates** (build + eslint + tsc; see "Verification gates")
@@ -179,11 +189,13 @@ git commit -m "fix(website): repair web-vitals v5 reporting, drop dead perf help
 ### Task 3: Shared ErrorScreen; fix ErrorBoundary reset; unify route error UI
 
 **Files:**
+
 - Create: `apps/website/src/components/ErrorScreen.tsx`
 - Modify: `apps/website/src/components/ErrorBoundary.tsx`
 - Modify: `apps/website/src/App.tsx:22-40,67`
 
 **Interfaces:**
+
 - Produces: `ErrorScreen({ error, onRetry, onReload }: { error: Error | null; onRetry?: () => void; onReload: () => void })` — the single error view, styled as today's ErrorBoundary fallback.
 
 - [ ] **Step 1: Create `apps/website/src/components/ErrorScreen.tsx`:**
@@ -316,6 +328,7 @@ function RouteErrorComponent({ error }: { error: Error }) {
 ```
 
 Add the import at the top of App.tsx:
+
 ```ts
 import { ErrorScreen } from './components/ErrorScreen';
 ```
@@ -336,13 +349,15 @@ git commit -m "refactor(website): unify error UIs, fix ErrorBoundary hash-router
 ### Task 4: DocumentHead cleanup (fake SEO, unused preconnects)
 
 **Files:**
+
 - Modify: `apps/website/src/components/layout/DocumentHead.tsx:62-65,88-107,109-135`
 
 - [ ] **Step 1: Remove the fabricated Twitter creator (line 65)**
 
 Delete this line only (the other twitter tags stay):
+
 ```ts
-    addMetaTag('twitter:creator', '@reactinsights');
+addMetaTag('twitter:creator', '@reactinsights');
 ```
 
 - [ ] **Step 2: Remove the unused preconnect block (lines 88-107)**
@@ -352,6 +367,7 @@ Delete from the comment `// Preconnect to critical domains` through the closing 
 - [ ] **Step 3: Remove the fake aggregateRating from the JSON-LD block**
 
 In the `structuredData` object, delete:
+
 ```ts
         aggregateRating: {
           '@type': 'AggregateRating',
@@ -359,6 +375,7 @@ In the `structuredData` object, delete:
           ratingCount: '1234',
         },
 ```
+
 and remove the now-trailing comma after the `offers` object if eslint complains.
 
 - [ ] **Step 4: Run gates. Load `/` in a browser (orchestrator optional here — head-only change, no pixels).**
@@ -375,6 +392,7 @@ git commit -m "fix(website): remove fabricated SEO data and unused preconnects"
 ### Task 5: Rename hashed assets, drop figma: aliases, add vite-env.d.ts
 
 **Files:**
+
 - Rename: `apps/website/src/assets/cd2cd69598f3f568860b2e800981e822dab91d32.png` → `apps/website/src/assets/demo-overview.png`
 - Rename: `apps/website/src/assets/26923a01dfbff33af549880e72cf6e2ef79088e5.png` → `apps/website/src/assets/demo-details.png`
 - Rename: `apps/website/src/assets/7dc1b6011d4053351013269d6b4f321a61c68777.png` → `apps/website/src/assets/demo-timeline.png`
@@ -401,12 +419,15 @@ git mv apps/website/src/assets/7dc1b6011d4053351013269d6b4f321a61c68777.png apps
 - [ ] **Step 3: Update Demo.tsx imports (lines 6-8)**
 
 Change:
+
 ```ts
 import screenshot1 from 'figma:asset/cd2cd69598f3f568860b2e800981e822dab91d32.png';
 import screenshot2 from 'figma:asset/26923a01dfbff33af549880e72cf6e2ef79088e5.png';
 import screenshot3 from 'figma:asset/7dc1b6011d4053351013269d6b4f321a61c68777.png';
 ```
+
 to:
+
 ```ts
 import screenshot1 from '../../assets/demo-overview.png';
 import screenshot2 from '../../assets/demo-details.png';
@@ -416,12 +437,14 @@ import screenshot3 from '../../assets/demo-timeline.png';
 - [ ] **Step 4: In `apps/website/vite.config.ts`, delete the three alias lines and their comment**
 
 Remove:
+
 ```ts
         // Figma asset mappings
         'figma:asset/cd2cd69598f3f568860b2e800981e822dab91d32.png': path.resolve(__dirname, './src/assets/cd2cd69598f3f568860b2e800981e822dab91d32.png'),
         'figma:asset/7dc1b6011d4053351013269d6b4f321a61c68777.png': path.resolve(__dirname, './src/assets/7dc1b6011d4053351013269d6b4f321a61c68777.png'),
         'figma:asset/26923a01dfbff33af549880e72cf6e2ef79088e5.png': path.resolve(__dirname, './src/assets/26923a01dfbff33af549880e72cf6e2ef79088e5.png'),
 ```
+
 keeping the `'@': path.resolve(__dirname, './src')` alias.
 
 - [ ] **Step 5: Run gates; grep for stragglers**
@@ -439,9 +462,12 @@ git commit -m "refactor(website): rename hashed Figma assets, drop figma: aliase
 
 ---
 
-### Task 6: Align @types/react with React 18
+### Task 6: Align @types/react with React 18 — **DROPPED during execution (2026-07-10)**
+
+> Attempted and reverted. With `@types/react@18`, the type definitions shipped by this dependency set (TanStack Router v1.139, Radix primitives) — which are written against the v19 types — produced 22 new tsc errors, fixable only by editing vendored `ui/*` files and demo internals, both forbidden by Global Constraints. The v19 `@types` are what this dependency set requires; the runtime stays React 18.3 and is unaffected. Keeping `@types/react@^19` is the status quo on `main`, so dropping this task changes nothing. Original task text kept below for the record.
 
 **Files:**
+
 - Modify: `apps/website/package.json:20-21`
 - Modify: `package-lock.json` (via npm)
 
@@ -451,7 +477,9 @@ git commit -m "refactor(website): rename hashed Figma assets, drop figma: aliase
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
 ```
+
 to:
+
 ```json
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
@@ -480,26 +508,30 @@ git commit -m "fix(website): align @types/react with React 18 runtime"
 ### Task 7: content/render-causes.ts — one source for the color legend
 
 **Files:**
+
 - Create: `apps/website/src/content/render-causes.ts`
 - Modify: `apps/website/src/components/sections/Hero.tsx:6-32,169-185`
 - Modify: `apps/website/src/components/sections/Demo.tsx:121-138`
 - Modify: `apps/website/src/components/sections/ProblemSolution.tsx:94-98`
 
 **Interfaces:**
+
 - Produces:
+
   ```ts
   interface RenderCause {
     key: 'hooks' | 'props' | 'classState' | 'parent';
-    label: string;            // 'Hook Changes' | 'Props Changed' | ...
-    emoji: string;            // '🔴' | '🔵' | '🟡' | '🟢'
-    gradient: string;         // Hero tile: 'from-red-500 to-rose-500', ...
-    dot: string;              // Demo legend dot: 'bg-red-500', ...
-    dotBorder: string;        // Demo legend card border: 'border-red-500/30', ...
-    heroDescription: string;  // Hero copy
-    legendDescription: string;// Demo legend copy
+    label: string; // 'Hook Changes' | 'Props Changed' | ...
+    emoji: string; // '🔴' | '🔵' | '🟡' | '🟢'
+    gradient: string; // Hero tile: 'from-red-500 to-rose-500', ...
+    dot: string; // Demo legend dot: 'bg-red-500', ...
+    dotBorder: string; // Demo legend card border: 'border-red-500/30', ...
+    heroDescription: string; // Hero copy
+    legendDescription: string; // Demo legend copy
   }
   export const RENDER_CAUSES: readonly RenderCause[];
   ```
+
   Per-surface description fields exist because today's Hero and Demo copy genuinely differ ('useState, useEffect, etc.' vs 'useState, useEffect, useMemo, custom hooks') and must stay byte-identical.
 
 - [ ] **Step 1: Create `apps/website/src/content/render-causes.ts`:**
@@ -576,6 +608,7 @@ export const RENDER_CAUSES: readonly RenderCause[] = [
 - [ ] **Step 2: In Hero.tsx, delete the `HERO_STATS` array (lines 6-32) and map from RENDER_CAUSES**
 
 Add import:
+
 ```ts
 import { RENDER_CAUSES } from '../../content/render-causes';
 ```
@@ -583,27 +616,32 @@ import { RENDER_CAUSES } from '../../content/render-causes';
 Replace the stats map (lines 169-185). Current field usages translate as: `stat.color` → `cause.gradient`, `stat.icon` → `cause.emoji`, `stat.label` → `cause.label`, `stat.description` → `cause.heroDescription`:
 
 ```tsx
-          {RENDER_CAUSES.map((cause, index) => (
-            <motion.div
-              key={cause.label}
-              className="text-center p-6 rounded-xl bg-slate-900/50 border border-slate-800 hover:border-slate-700 transition-all group"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.7 + index * 0.1 }}
-              whileHover={{ y: -5 }}
-            >
-              <div className={`text-4xl mb-3 inline-block px-4 py-2 rounded-lg bg-gradient-to-br ${cause.gradient} group-hover:scale-110 transition-transform`}>
-                {cause.emoji}
-              </div>
-              <div className="font-semibold mb-1 text-white">{cause.label}</div>
-              <div className="text-sm text-slate-400">{cause.heroDescription}</div>
-            </motion.div>
-          ))}
+{
+  RENDER_CAUSES.map((cause, index) => (
+    <motion.div
+      key={cause.label}
+      className="text-center p-6 rounded-xl bg-slate-900/50 border border-slate-800 hover:border-slate-700 transition-all group"
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5, delay: 0.7 + index * 0.1 }}
+      whileHover={{ y: -5 }}
+    >
+      <div
+        className={`text-4xl mb-3 inline-block px-4 py-2 rounded-lg bg-gradient-to-br ${cause.gradient} group-hover:scale-110 transition-transform`}
+      >
+        {cause.emoji}
+      </div>
+      <div className="font-semibold mb-1 text-white">{cause.label}</div>
+      <div className="text-sm text-slate-400">{cause.heroDescription}</div>
+    </motion.div>
+  ));
+}
 ```
 
 - [ ] **Step 3: In Demo.tsx, replace the inline legend array (lines 122-127) with RENDER_CAUSES**
 
 Add import:
+
 ```ts
 import { RENDER_CAUSES } from '../../content/render-causes';
 ```
@@ -611,18 +649,20 @@ import { RENDER_CAUSES } from '../../content/render-causes';
 Replace the legend map so each rendered value matches today byte-for-byte (`item.color` → `cause.dot`, `item.border` → `cause.dotBorder`, `item.label` → `cause.legendLabel`, `item.description` → `cause.legendDescription`):
 
 ```tsx
-            {RENDER_CAUSES.map((cause, index) => (
-              <motion.div
-                key={cause.legendLabel}
-                className={`p-4 bg-slate-900/50 border ${cause.dotBorder} rounded-lg text-center hover:bg-slate-900/80 transition-all`}
-                {...staggerChild(index, 0.1)}
-                whileHover={{ y: -3 }}
-              >
-                <div className={`w-4 h-4 ${cause.dot} rounded-full mx-auto mb-2`} />
-                <div className="text-sm font-semibold mb-1 text-white">{cause.legendLabel}</div>
-                <div className="text-xs text-slate-400">{cause.legendDescription}</div>
-              </motion.div>
-            ))}
+{
+  RENDER_CAUSES.map((cause, index) => (
+    <motion.div
+      key={cause.legendLabel}
+      className={`p-4 bg-slate-900/50 border ${cause.dotBorder} rounded-lg text-center hover:bg-slate-900/80 transition-all`}
+      {...staggerChild(index, 0.1)}
+      whileHover={{ y: -3 }}
+    >
+      <div className={`w-4 h-4 ${cause.dot} rounded-full mx-auto mb-2`} />
+      <div className="text-sm font-semibold mb-1 text-white">{cause.legendLabel}</div>
+      <div className="text-xs text-slate-400">{cause.legendDescription}</div>
+    </motion.div>
+  ));
+}
 ```
 
 - [ ] **Step 4: ProblemSolution pills (lines 94-98) — leave as-is.**
@@ -643,6 +683,7 @@ git commit -m "refactor(website): single source of truth for render-cause legend
 ### Task 8: Extract remaining content modules + HookNamesSnippet
 
 **Files:**
+
 - Create: `apps/website/src/components/sections/HookNamesSnippet.tsx`
 - Create: `apps/website/src/content/features.ts`
 - Create: `apps/website/src/content/use-cases.ts`
@@ -657,6 +698,7 @@ git commit -m "refactor(website): single source of truth for render-cause legend
 - Modify: `apps/website/src/components/sections/ProblemSolution.tsx:124-127`
 
 **Interfaces:**
+
 - Produces (exact export names later tasks and imports rely on):
   - `content/features.ts`: `interface Feature { icon: LucideIcon; title: string; description: string; color: string; demo?: string }`, `export const FEATURES: readonly Feature[]`
   - `content/use-cases.ts`: `interface UseCase { icon: LucideIcon; color: string; title: string; problem: string; solution: string; before: string; after: string; gradient: string; border: string }`, `export const USE_CASES: readonly UseCase[]`
@@ -691,9 +733,10 @@ export const FEATURES: readonly Feature[] = [
   {
     icon: Eye,
     title: 'Visual Render Highlights',
-    description: 'Components flash with color-coded borders when they render. See exactly when and why components update in real-time.',
+    description:
+      'Components flash with color-coded borders when they render. See exactly when and why components update in real-time.',
     color: 'from-indigo-500 to-blue-500',
-    demo: '🔴 🔵 🟡 🟢'
+    demo: '🔴 🔵 🟡 🟢',
   },
   // …the remaining 7 entries copied verbatim from Features.tsx lines 24-72…
 ] as const;
@@ -717,27 +760,31 @@ export const HOW_IT_WORKS_STEPS: readonly HowItWorksStep[] = [
   {
     number: '01',
     title: 'Install the Package',
-    description: 'Add React Render Insights to your project with a single command. Works with any React setup.',
-    code: 'npm install react-render-insights'
+    description:
+      'Add React Render Insights to your project with a single command. Works with any React setup.',
+    code: 'npm install react-render-insights',
   },
   {
     number: '02',
     title: 'Configure Babel Plugin',
-    description: 'Our Babel plugin instruments your code at build time, preserving hook names and source locations.',
-    code: 'plugins: ["react-render-insights/babel-plugin"]'
+    description:
+      'Our Babel plugin instruments your code at build time, preserving hook names and source locations.',
+    code: 'plugins: ["react-render-insights/babel-plugin"]',
   },
   {
     number: '03',
     title: 'Initialize Once',
-    description: 'Call init() in your app entry — or render the <Insights /> component. Styles are injected automatically.',
-    code: 'init(); // auto-disables in production'
+    description:
+      'Call init() in your app entry — or render the <Insights /> component. Styles are injected automatically.',
+    code: 'init(); // auto-disables in production',
   },
   {
     number: '04',
     title: 'Debug with Confidence',
-    description: 'Open the insights panel and see exactly why every component renders. Click to navigate to source.',
-    code: 'Toggle Highlights & Inspector from the toolbar'
-  }
+    description:
+      'Open the insights panel and see exactly why every component renders. Click to navigate to source.',
+    code: 'Toggle Highlights & Inspector from the toolbar',
+  },
 ];
 ```
 
@@ -756,6 +803,7 @@ const IMPACT_STATS = [
   { stat: '2 minutes', label: 'Setup time with React Render Insights', color: 'text-green-400' },
 ];
 ```
+
 and map over `IMPACT_STATS` in the JSX. (Stays local: single-use, not shared content.)
 
 - [ ] **Step 7: Create `apps/website/src/components/sections/HookNamesSnippet.tsx`** — the "Hook 0/1/2" mono block is duplicated in `Features.tsx:113-117` and `ProblemSolution.tsx:34-38` (identical content, different wrapper classes, so the class comes in as a prop):
@@ -779,15 +827,19 @@ export function HookNamesSnippet({ className }: { className?: string }) {
 ```
 
 In `Features.tsx`, replace the inner mono div (lines 113-117) with:
+
 ```tsx
 <HookNamesSnippet className="font-mono text-sm text-slate-400" />
 ```
+
 (the outer `p-4 bg-slate-950/50 border border-red-900/30 rounded-lg` box div and its "❌ React DevTools" label stay).
 
 In `ProblemSolution.tsx`, replace the single combined div (lines 34-38) with:
+
 ```tsx
 <HookNamesSnippet className="bg-slate-950 border border-red-900/30 rounded p-3 font-mono text-sm text-slate-400" />
 ```
+
 Add the import to both files. The green "real names" mono blocks are NOT extracted — their content differs between the two files.
 
 - [ ] **Step 8: Run gates. Orchestrator: screenshot `/` — Features grid, UseCases, HowItWorks, Comparison table must be identical (except HowItWorks steps 02–04 text, which carry the approved copy-accuracy fixes).**
@@ -804,11 +856,14 @@ git commit -m "refactor(website): extract section data to typed content modules"
 ### Task 9: Installation — dedupe commands, render steps once, fix babel path
 
 **Files:**
+
 - Create: `apps/website/src/content/installation.ts`
 - Modify: `apps/website/src/components/sections/Installation.tsx` (full rewrite)
 
 **Interfaces:**
+
 - Produces: `content/installation.ts` exporting:
+
   ```ts
   export type PackageManager = 'npm' | 'yarn' | 'pnpm';
   export const PACKAGE_MANAGERS: readonly PackageManager[];
@@ -904,8 +959,12 @@ export function Installation() {
         <motion.div {...fadeUpLarge()}>
           <Tabs defaultValue="npm" className="w-full">
             <TabsList className="grid w-full max-w-md mx-auto grid-cols-3 mb-8 bg-slate-900/50">
-              {PACKAGE_MANAGERS.map(manager => (
-                <TabsTrigger key={manager} value={manager} className="data-[state=inactive]:text-slate-400">
+              {PACKAGE_MANAGERS.map((manager) => (
+                <TabsTrigger
+                  key={manager}
+                  value={manager}
+                  className="data-[state=inactive]:text-slate-400"
+                >
                   {manager}
                 </TabsTrigger>
               ))}
@@ -913,7 +972,7 @@ export function Installation() {
 
             <Card variant="glass" className="p-8">
               <div className="space-y-6">
-                {PACKAGE_MANAGERS.map(manager => (
+                {PACKAGE_MANAGERS.map((manager) => (
                   <TabsContent key={manager} value={manager}>
                     <CopyableStep
                       label="1. Install the package"
@@ -941,7 +1000,8 @@ export function Installation() {
                 <div className="pt-4 border-t border-slate-800">
                   <p className="text-slate-400 mb-2">4. Open the insights panel</p>
                   <p className="text-sm text-slate-500">
-                    Use the floating toolbar to toggle render highlights and open the inspector panel
+                    Use the floating toolbar to toggle render highlights and open the inspector
+                    panel
                   </p>
                 </div>
               </div>
@@ -970,17 +1030,21 @@ git commit -m "refactor(website): dedupe installation steps, fix babel-plugin pa
 ### Task 10: Motion presets adoption (FinalCTA, FeatureCard, Demo)
 
 **Files:**
+
 - Modify: `apps/website/src/lib/motion-presets.ts` (add two mount-based presets)
 - Modify: `apps/website/src/components/sections/FeatureCard.tsx:16-20`
 - Modify: `apps/website/src/components/sections/FinalCTA.tsx`
 - Modify: `apps/website/src/components/sections/Demo.tsx`
 
 **Interfaces:**
+
 - Produces in `lib/motion-presets.ts`:
+
   ```ts
-  export const scaleUpMount: (delay?: number) => MountPreset;  // initial/animate (no viewport) scale 0.95→1, duration 0.5
-  export const fadeUpMount: (delay?: number) => MountPreset;   // initial/animate y 20→0, duration 0.5
+  export const scaleUpMount: (delay?: number) => MountPreset; // initial/animate (no viewport) scale 0.95→1, duration 0.5
+  export const fadeUpMount: (delay?: number) => MountPreset; // initial/animate y 20→0, duration 0.5
   ```
+
   where `MountPreset = { initial: …; animate: …; transition: { duration: number; delay?: number } }`. These animate on mount, unlike the existing `whileInView` presets — do NOT substitute one for the other; it changes when animations fire.
 
 - [ ] **Step 1: Add mount presets to `lib/motion-presets.ts`** (append at the end):
@@ -1016,6 +1080,7 @@ export const scaleUpMount = (delay = 0): MountPreset => ({
 - [ ] **Step 2: FeatureCard.tsx — replace the inline motion config (lines 17-20)**
 
 Current:
+
 ```tsx
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -1024,14 +1089,19 @@ Current:
       transition={{ duration: 0.5, delay: index * 0.1 }}
     >
 ```
+
 becomes (`staggerChild(index, 0.1)` produces exactly these values: y 20, once, duration 0.5, delay index*0.1):
+
 ```tsx
     <motion.div {...staggerChild(index, 0.1)}>
 ```
+
 Add `import { staggerChild } from '@/lib/motion-presets';`. The inner icon `motion.div` (whileHover spring) keeps its inline `whileHover`/`transition` — hover springs are gesture configs, fine inline, but hoist the transition object to module scope:
+
 ```ts
 const ICON_HOVER_TRANSITION = { type: 'spring', stiffness: 400, damping: 10 } as const;
 ```
+
 and use `transition={ICON_HOVER_TRANSITION}`.
 
 - [ ] **Step 3: FinalCTA.tsx — adopt presets where values match exactly, hoist the rest**
@@ -1050,6 +1120,7 @@ const TERMINAL_LINE_REVEAL = {
 ```
 
 Replacements (each matches the existing values exactly — verify against lines 10-21, 24-29, 59-64, 83-88, 104-108):
+
 - background orb `motion.div`: `animate={ORB_ANIMATION} transition={ORB_TRANSITION}` (keeps className).
 - main wrapper (lines 26-29: y 40, duration 0.8, once): `{...fadeUpLarge()}`.
 - quick-links `motion.div` (opacity only, duration 0.6, delay 0.3): `{...fadeIn(0.3)}`.
@@ -1075,6 +1146,7 @@ In `Comparison.tsx`, the "ours" cell (lines 85-90) creates `transition={{ type: 
 const checkSpring = (index: number) =>
   ({ type: 'spring', stiffness: 500, delay: index * 0.03 + 0.2 }) as const;
 ```
+
 and use `transition={checkSpring(index)}`.
 
 - [ ] **Step 6: Run gates. Orchestrator: reload `/`, scroll the full page — every section must animate in as before; switch Demo tabs (scale-in replays); confirm FinalCTA orb pulses.**
@@ -1091,10 +1163,12 @@ git commit -m "refactor(website): adopt motion presets, hoist animation configs"
 ### Task 11: Extract LazySection to its own component
 
 **Files:**
+
 - Create: `apps/website/src/components/LazySection.tsx`
 - Modify: `apps/website/src/routes/index.lazy.tsx:22-74`
 
 **Interfaces:**
+
 - Produces: `LazySection({ children, className }: { children: React.ReactNode; className?: string })` — identical behavior to today's inline version (IntersectionObserver, rootMargin 100px, threshold 0.01, disconnect after first intersection, Suspense with spinner).
 
 - [ ] **Step 1: Create `apps/website/src/components/LazySection.tsx`** by moving `SectionLoader` (index.lazy.tsx lines 22-29) and `LazySection` (lines 31-74) verbatim:
@@ -1167,9 +1241,11 @@ git commit -m "refactor(website): extract LazySection from the index route"
 ### Task 12: Header — data-driven nav, stable callbacks, memoized links
 
 **Files:**
+
 - Modify: `apps/website/src/components/layout/Header.tsx` (full rewrite)
 
 **Interfaces:**
+
 - Internal to the file: `NAV_ITEMS: readonly NavItem[]` where `NavItem = { label: string; to: '/'; hash: string } | { label: string; to: '/examples' }`, and a memoized `NavLinks({ variant, onNavigate })` child.
 
 - [ ] **Step 1: Replace the entire content of `Header.tsx` with:**
@@ -1182,8 +1258,7 @@ import { memo, useCallback, useState } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
 
 type NavItem =
-  | { label: string; to: '/'; hash: string }
-  | { label: string; to: '/examples'; hash?: undefined };
+  { label: string; to: '/'; hash: string } | { label: string; to: '/examples'; hash?: undefined };
 
 const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Features', to: '/', hash: 'features' },
@@ -1204,7 +1279,7 @@ const NavLinks = memo(function NavLinks({ variant, onNavigate }: NavLinksProps) 
   const isDesktop = variant === 'desktop';
   return (
     <>
-      {NAV_ITEMS.map(item => (
+      {NAV_ITEMS.map((item) => (
         <Link
           key={item.label}
           to={item.to}
@@ -1266,7 +1341,10 @@ export function Header() {
           className="flex items-center gap-2 hover:scale-[1.02] transition-transform"
           aria-label="React Render Insights - Home"
         >
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center" aria-hidden="true">
+          <div
+            className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center"
+            aria-hidden="true"
+          >
             <span className="text-white text-lg">🎯</span>
           </div>
           <span className="font-semibold bg-gradient-to-r from-white to-slate-300 bg-clip-text text-transparent">
@@ -1274,7 +1352,11 @@ export function Header() {
           </span>
         </Link>
 
-        <nav className="hidden md:flex items-center gap-8" role="navigation" aria-label="Main navigation">
+        <nav
+          className="hidden md:flex items-center gap-8"
+          role="navigation"
+          aria-label="Main navigation"
+        >
           <NavLinks variant="desktop" onNavigate={handleNavigate} />
         </nav>
 
@@ -1296,7 +1378,13 @@ export function Header() {
             className="bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 hidden sm:inline-flex"
             asChild
           >
-            <Link to="/" hash="installation" onClick={(e: React.MouseEvent<HTMLAnchorElement>) => handleNavigate(e, '#installation')}>
+            <Link
+              to="/"
+              hash="installation"
+              onClick={(e: React.MouseEvent<HTMLAnchorElement>) =>
+                handleNavigate(e, '#installation')
+              }
+            >
               Get Started
             </Link>
           </Button>
@@ -1327,7 +1415,11 @@ export function Header() {
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.3 }}
           >
-            <nav className="container mx-auto px-4 py-6 flex flex-col gap-4" role="navigation" aria-label="Mobile navigation">
+            <nav
+              className="container mx-auto px-4 py-6 flex flex-col gap-4"
+              role="navigation"
+              aria-label="Mobile navigation"
+            >
               <NavLinks variant="mobile" onNavigate={handleNavigate} />
               <div className="flex flex-col gap-3 pt-4 border-t border-slate-800">
                 <Button variant="ghost" size="sm" className="gap-2 justify-start" asChild>
@@ -1336,8 +1428,18 @@ export function Header() {
                     GitHub
                   </a>
                 </Button>
-                <Button size="sm" className="bg-gradient-to-r from-indigo-500 to-purple-600" asChild>
-                  <Link to="/" hash="installation" onClick={(e: React.MouseEvent<HTMLAnchorElement>) => handleNavigate(e, '#installation')}>
+                <Button
+                  size="sm"
+                  className="bg-gradient-to-r from-indigo-500 to-purple-600"
+                  asChild
+                >
+                  <Link
+                    to="/"
+                    hash="installation"
+                    onClick={(e: React.MouseEvent<HTMLAnchorElement>) =>
+                      handleNavigate(e, '#installation')
+                    }
+                  >
                     Get Started
                   </Link>
                 </Button>
@@ -1369,11 +1471,13 @@ git commit -m "refactor(website): data-driven header nav with stable callbacks"
 ### Task 13: DemosOverview — dedupe DemoShowcase and the examples page
 
 **Files:**
+
 - Create: `apps/website/src/components/sections/DemosOverview.tsx`
 - Modify: `apps/website/src/components/sections/DemoShowcase.tsx` (full rewrite)
 - Modify: `apps/website/src/routes/examples.lazy.tsx` (full rewrite)
 
 **Interfaces:**
+
 - Produces: `DemosOverview({ title }: { title: string })` — SectionHeader (shared description) + DemosList + the shared trailing note with `fadeUp(0.3)`.
 
 - [ ] **Step 1: Create `apps/website/src/components/sections/DemosOverview.tsx`:**
@@ -1400,7 +1504,8 @@ export function DemosOverview({ title }: { title: string }) {
 
       <motion.div className="text-center mt-12" {...fadeUp(0.3)}>
         <p className="text-sm text-slate-500">
-          All demos include console logs showing re-render patterns. Open DevTools to see what's happening!
+          All demos include console logs showing re-render patterns. Open DevTools to see what's
+          happening!
         </p>
       </motion.div>
     </>
@@ -1471,15 +1576,19 @@ git commit -m "refactor(website): share DemosOverview between homepage and examp
 ### Task 14: Shared gradient class constants
 
 **Files:**
+
 - Create: `apps/website/src/lib/styles.ts`
 - Modify (adopt the constants): `apps/website/src/components/sections/Hero.tsx`, `FinalCTA.tsx`, `Demo.tsx`, `components/layout/Header.tsx`, `components/ErrorScreen.tsx`, `routes/__root.tsx`
 
 **Interfaces:**
+
 - Produces:
+
   ```ts
   export const GRADIENT_BRAND = 'bg-gradient-to-r from-indigo-500 to-purple-600';
   export const GRADIENT_BRAND_HOVER = `${GRADIENT_BRAND} hover:from-indigo-600 hover:to-purple-700`;
   ```
+
   (A wrapper component was rejected — see Spec deviations #3. The demo files keep their inline gradient strings: importing shared style constants into intentionally-messy demo code adds coupling for no reader benefit, and demos are excluded from cleanup beyond Task 16.)
 
 - [ ] **Step 1: Create `apps/website/src/lib/styles.ts`:**
@@ -1502,9 +1611,11 @@ export const GRADIENT_BRAND_HOVER = `${GRADIENT_BRAND} hover:from-indigo-600 hov
 - [ ] **Step 2: Adopt in each file** — mechanical replacement of the exact substrings; the surrounding classes stay. Examples of the edit shape (apply the same pattern at every occurrence in the six files listed):
 
 Hero.tsx line 136:
+
 ```tsx
 <Button size="lg" className={`gap-2 ${GRADIENT_BRAND_HOVER} text-lg px-8`}>
 ```
+
 Header.tsx Get Started buttons: `className={`${GRADIENT_BRAND_HOVER} hidden sm:inline-flex`}` (desktop) and `className={GRADIENT_BRAND}` (mobile — it has no hover classes today; do not add them).
 Demo.tsx CTA anchor (line 152): `className={`inline-flex items-center gap-2 px-6 py-3 ${GRADIENT_BRAND_HOVER} rounded-lg transition-all`}`.
 FinalCTA.tsx Install Now button (line 50): `className={`gap-2 ${GRADIENT_BRAND_HOVER} text-lg px-8 py-6`}`.
@@ -1521,6 +1632,7 @@ Deliberately NOT changed: gradient strings inside `CounterDemo/TodoDemo/ComplexD
 npm --workspace apps/website run build
 grep -rn "from-indigo-500 to-purple-600" apps/website/src --include='*.tsx' | grep -v examples/ | grep -v "to-br"
 ```
+
 Expected: remaining matches only in vendored `components/ui/` files (untouched) — every non-demo `bg-gradient-to-r` usage goes through the constants.
 
 - [ ] **Step 4: Run remaining gates. Orchestrator: hover every primary CTA (Hero, Header, Demo, FinalCTA) — gradient + hover shift identical.**
@@ -1537,10 +1649,12 @@ git commit -m "refactor(website): share brand-gradient class constants"
 ### Task 15: Demo page shells — DemoPageLayout and PerformanceIssuesCard
 
 **Files:**
+
 - Create: `apps/website/src/components/examples/DemoPageLayout.tsx`
 - Create: `apps/website/src/components/examples/PerformanceIssuesCard.tsx`
 
 **Interfaces:**
+
 - Produces:
   ```tsx
   DemoPageLayout({ maxWidthClass, children }: { maxWidthClass: 'max-w-4xl' | 'max-w-7xl'; children: ReactNode })
@@ -1619,7 +1733,7 @@ export const PerformanceIssuesCard = memo(function PerformanceIssuesCard({
     <Card className="p-6 bg-red-500/10 border-red-500/20">
       <h3 className="text-lg mb-2 text-red-400">Performance Issues in This Demo</h3>
       <ul className="space-y-2 text-sm text-slate-300">
-        {issues.map(issue => (
+        {issues.map((issue) => (
           <li key={issue.text}>
             • {issue.strong && <strong>{issue.strong}</strong>}
             {issue.text}
@@ -1648,6 +1762,7 @@ git commit -m "refactor(website): add demo page shell components"
 ### Task 16: Recompose demo routes; slim the demo files
 
 **Files:**
+
 - Modify: `apps/website/src/routes/examples/counter.lazy.tsx` (full rewrite)
 - Modify: `apps/website/src/routes/examples/todo.lazy.tsx` (full rewrite)
 - Modify: `apps/website/src/routes/examples/complex.lazy.tsx` (full rewrite)
@@ -1656,6 +1771,7 @@ git commit -m "refactor(website): add demo page shell components"
 - Modify: `apps/website/src/components/examples/ComplexDemo.tsx` (same + two type fixes)
 
 **Interfaces:**
+
 - Consumes: `DemoPageLayout`, `PerformanceIssuesCard` (Task 15).
 - The demo components now render ONLY their demo content (header through render-stat cards). The page container, back link, mount animation, and issues card move to the route files.
 
@@ -1667,7 +1783,10 @@ git commit -m "refactor(website): add demo page shell components"
 import { createLazyFileRoute } from '@tanstack/react-router';
 import { CounterDemo } from '../../components/examples/CounterDemo';
 import { DemoPageLayout } from '../../components/examples/DemoPageLayout';
-import { PerformanceIssuesCard, type DemoIssue } from '../../components/examples/PerformanceIssuesCard';
+import {
+  PerformanceIssuesCard,
+  type DemoIssue,
+} from '../../components/examples/PerformanceIssuesCard';
 
 export const Route = createLazyFileRoute('/examples/counter')({
   component: CounterPage,
@@ -1697,38 +1816,38 @@ function CounterPage() {
 - [ ] **Step 2: Slim `CounterDemo.tsx`** — inside the `CounterDemo` function, the state, refs, `debug.render`, and handlers (lines 129-143) are untouched. Replace ONLY the returned JSX shell: today it returns the page `div > container > Link + motion.div > [StaticHeader … issues Card]`. It now returns a fragment of exactly the demo content that was inside the motion.div, minus the issues card (moved to the route):
 
 ```tsx
-  return (
-    <>
-      <StaticHeader />
+return (
+  <>
+    <StaticHeader />
 
-      <Card className="p-8 mb-6 bg-slate-900/50 border-slate-800">
-        <CountDisplay count={count} />
-        <ActionButtons
-          onIncrement={handleIncrement}
-          onDecrement={handleDecrement}
-          onReset={handleReset}
-        />
-      </Card>
+    <Card className="p-8 mb-6 bg-slate-900/50 border-slate-800">
+      <CountDisplay count={count} />
+      <ActionButtons
+        onIncrement={handleIncrement}
+        onDecrement={handleDecrement}
+        onReset={handleReset}
+      />
+    </Card>
 
-      <div className="grid md:grid-cols-2 gap-6 mb-6">
-        <ExpensiveStats />
+    <div className="grid md:grid-cols-2 gap-6 mb-6">
+      <ExpensiveStats />
 
-        <Card className="p-6 bg-slate-900/50 border-slate-800">
-          <h3 className="text-lg mb-2">Render Statistics</h3>
-          <div className="space-y-2 text-sm">
-            <div className="flex justify-between">
-              <span className="text-slate-400">Total Renders:</span>
-              <span className="text-white">{renderCountRef.current}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-400">Current Count:</span>
-              <span className="text-white">{count}</span>
-            </div>
+      <Card className="p-6 bg-slate-900/50 border-slate-800">
+        <h3 className="text-lg mb-2">Render Statistics</h3>
+        <div className="space-y-2 text-sm">
+          <div className="flex justify-between">
+            <span className="text-slate-400">Total Renders:</span>
+            <span className="text-white">{renderCountRef.current}</span>
           </div>
-        </Card>
-      </div>
-    </>
-  );
+          <div className="flex justify-between">
+            <span className="text-slate-400">Current Count:</span>
+            <span className="text-white">{count}</span>
+          </div>
+        </div>
+      </Card>
+    </div>
+  </>
+);
 ```
 
 Remove the now-unused imports from CounterDemo.tsx: `motion` from 'motion/react' and `Link` from '@tanstack/react-router'. Everything above the return (all four `❌ ISSUE` child components and the CounterDemo hook/handler block) is byte-identical.
@@ -1741,7 +1860,10 @@ DOM note: the demo content previously ended with `mb-6` on the stats grid follow
 import { createLazyFileRoute } from '@tanstack/react-router';
 import { TodoDemo } from '../../components/examples/TodoDemo';
 import { DemoPageLayout } from '../../components/examples/DemoPageLayout';
-import { PerformanceIssuesCard, type DemoIssue } from '../../components/examples/PerformanceIssuesCard';
+import {
+  PerformanceIssuesCard,
+  type DemoIssue,
+} from '../../components/examples/PerformanceIssuesCard';
 
 export const Route = createLazyFileRoute('/examples/todo')({
   component: TodoPage,
@@ -1752,7 +1874,10 @@ const TODO_ISSUES: readonly DemoIssue[] = [
   { strong: 'Input changes', text: ' cause entire todo list to re-render' },
   { strong: 'Filter operation', text: ' runs on every render (not memoized)' },
   { strong: 'TodoStats', text: ' recalculates stats on every keystroke' },
-  { strong: 'Inline functions', text: ' (handleToggle, handleDelete) cause all items to re-render' },
+  {
+    strong: 'Inline functions',
+    text: ' (handleToggle, handleDelete) cause all items to re-render',
+  },
   { strong: 'TodoHeader', text: ' re-renders when todos change' },
 ];
 
@@ -1777,17 +1902,29 @@ function TodoPage() {
 import { createLazyFileRoute } from '@tanstack/react-router';
 import { ComplexDemo } from '../../components/examples/ComplexDemo';
 import { DemoPageLayout } from '../../components/examples/DemoPageLayout';
-import { PerformanceIssuesCard, type DemoIssue } from '../../components/examples/PerformanceIssuesCard';
+import {
+  PerformanceIssuesCard,
+  type DemoIssue,
+} from '../../components/examples/PerformanceIssuesCard';
 
 export const Route = createLazyFileRoute('/examples/complex')({
   component: ComplexPage,
 });
 
 const COMPLEX_ISSUES: readonly DemoIssue[] = [
-  { strong: 'React Context overuse', text: ' - Single context with multiple values causes all consumers to re-render' },
+  {
+    strong: 'React Context overuse',
+    text: ' - Single context with multiple values causes all consumers to re-render',
+  },
   { strong: 'Context value not memoized', text: ' - New object created on every provider render' },
-  { strong: 'DashboardHeader', text: ' re-renders when settings change even though it only needs userName and lastUpdated' },
-  { strong: 'TrendChart', text: ' re-renders from Context even though it only checks showTrends flag' },
+  {
+    strong: 'DashboardHeader',
+    text: ' re-renders when settings change even though it only needs userName and lastUpdated',
+  },
+  {
+    strong: 'TrendChart',
+    text: ' re-renders from Context even though it only checks showTrends flag',
+  },
   { strong: 'Deep component tree', text: ' causes cascading re-renders down the hierarchy' },
   { strong: 'MetricCard', text: ' components all re-render when any single metric changes' },
   { strong: 'TrendChart', text: ' performs expensive SVG calculations on every render' },
@@ -1836,6 +1973,7 @@ git commit -m "refactor(website): move demo page chrome to routes, keep demo int
 ### Task 17: Notes for the future — globals.css comment, TODO entry
 
 **Files:**
+
 - Modify: `apps/website/src/styles/globals.css:1` (prepend comment)
 - Modify: `TODO` (repo root, gitignored — appended, not committed)
 
@@ -1874,6 +2012,7 @@ git commit -m "docs(website): mark globals.css as unwired Tailwind source"
 ```bash
 grep -rn "figma:asset\|preloadCriticalAssets\|createSectionObserver\|onFID\|process\.env\.NODE_ENV" apps/website/src
 ```
+
 Expected: no matches. Fix any stragglers.
 
 ```bash
@@ -1882,6 +2021,7 @@ grep -rn "react-render-insights/babel'" apps/website/src
 grep -rn "RenderInsights>" apps/website/src
 grep -rn "Ctrl+Shift" apps/website/src
 ```
+
 Expected: no matches for any of the four (only `/babel-plugin` remains — check `vite.config.ts` still has it: `grep -n babel-plugin apps/website/vite.config.ts`; `RenderInsights>` catches the removed fake `<RenderInsights>` wrapper without matching the brand name "React Render Insights").
 
 - [ ] **Step 2: Full gates one more time** (build, eslint vs baseline, tsc vs baseline).
@@ -1900,6 +2040,7 @@ rm -f docs/superpowers/plans/.baseline-eslint.txt docs/superpowers/plans/.baseli
 git log --oneline main..HEAD
 git diff main..HEAD --stat
 ```
+
 Confirm: no `packages/core` changes except none (the pre-existing `event-handlers.ts` WIP stays uncommitted), no vendored `ui/` primitive changes, no `routeTree.gen.ts` changes.
 
 ---
