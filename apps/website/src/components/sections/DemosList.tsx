@@ -2,56 +2,27 @@ import { motion } from 'motion/react';
 import { Card } from '../ui/card';
 import { Button } from '../ui/button';
 import { staggerChild } from '@/lib/motion-presets';
-import { ArrowRight, Activity, CheckSquare, Layers } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
-
-export const demos = [
-  {
-    title: 'Counter Demo',
-    description: 'Simple counter with unnecessary re-renders, inline functions, and expensive calculations.',
-    icon: Activity,
-    color: 'from-indigo-500 to-blue-500',
-    path: '/examples/counter' as const,
-    issues: ['Static components re-rendering', 'Inline function creation', 'No memoization'],
-  },
-  {
-    title: 'Todo List Demo',
-    description: 'Todo app with list rendering issues, filter operations, and sibling re-renders.',
-    icon: CheckSquare,
-    color: 'from-purple-500 to-pink-500',
-    path: '/examples/todo' as const,
-    issues: ['List items re-rendering', 'Expensive filters', 'Prop drilling'],
-  },
-  {
-    title: 'Complex Dashboard',
-    description: 'Analytics dashboard demonstrating React Context performance issues and deep component nesting.',
-    icon: Layers,
-    color: 'from-orange-500 to-red-500',
-    path: '/examples/complex' as const,
-    issues: ['React Context re-renders', 'Deep component tree', 'Context value creation'],
-  },
-];
+import { DEMOS } from '../../content/demos';
 
 export function DemosList() {
   return (
     <div className="grid md:grid-cols-3 gap-6">
-      {demos.map((demo, index) => {
+      {DEMOS.map((demo, index) => {
         const Icon = demo.icon;
         return (
-          <motion.div
-            key={demo.title}
-            {...staggerChild(index)}
-          >
+          <motion.div key={demo.title} {...staggerChild(index)}>
             <Card variant="glassHover" className="p-6 h-full flex flex-col group">
-              <div className={`w-14 h-14 rounded-xl bg-gradient-to-br ${demo.color} flex items-center justify-center mb-4 group-hover:scale-110 transition-transform`}>
+              <div
+                className={`w-14 h-14 rounded-xl bg-gradient-to-br ${demo.color} flex items-center justify-center mb-4 group-hover:scale-110 transition-transform`}
+              >
                 <Icon className="w-7 h-7 text-white" />
               </div>
 
               <h3 className="text-xl mb-2 text-white">{demo.title}</h3>
 
-              <p className="text-slate-400 text-sm mb-4 flex-1">
-                {demo.description}
-              </p>
+              <p className="text-slate-400 text-sm mb-4 flex-1">{demo.description}</p>
 
               <div className="mb-4">
                 <p className="text-xs text-slate-500 mb-2">Common issues:</p>
