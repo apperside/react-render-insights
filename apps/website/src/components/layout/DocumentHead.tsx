@@ -62,7 +62,6 @@ export function DocumentHead() {
     addMetaTag('twitter:card', 'summary_large_image');
     addMetaTag('twitter:title', 'React Render Insights - X-Ray Vision for React Performance');
     addMetaTag('twitter:description', 'Debug React re-renders instantly with visual highlights, real hook names, and color-coded tracking.');
-    addMetaTag('twitter:creator', '@reactinsights');
 
     // Mobile Web App Tags
     addMetaTag('mobile-web-app-capable', 'yes');
@@ -85,27 +84,6 @@ export function DocumentHead() {
       document.head.appendChild(canonical);
     }
 
-    // Preconnect to critical domains
-    const preconnects = [
-      'https://images.unsplash.com',
-      'https://fonts.googleapis.com',
-    ];
-    
-    preconnects.forEach(domain => {
-      if (!document.querySelector(`link[href="${domain}"]`)) {
-        const preconnect = document.createElement('link');
-        preconnect.rel = 'preconnect';
-        preconnect.href = domain;
-        preconnect.crossOrigin = 'anonymous';
-        document.head.appendChild(preconnect);
-
-        const dnsPrefetch = document.createElement('link');
-        dnsPrefetch.rel = 'dns-prefetch';
-        dnsPrefetch.href = domain;
-        document.head.appendChild(dnsPrefetch);
-      }
-    });
-
     // Add JSON-LD structured data for SEO
     const existingScript = document.querySelector('script[type="application/ld+json"]');
     if (!existingScript) {
@@ -120,12 +98,7 @@ export function DocumentHead() {
           '@type': 'Offer',
           price: '0',
           priceCurrency: 'USD',
-        },
-        aggregateRating: {
-          '@type': 'AggregateRating',
-          ratingValue: '4.9',
-          ratingCount: '1234',
-        },
+        }
       };
 
       const script = document.createElement('script');
