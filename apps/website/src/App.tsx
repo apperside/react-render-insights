@@ -3,6 +3,7 @@ import { routeTree } from './routeTree.gen';
 import { Suspense, useEffect } from 'react';
 import { reportWebVitals } from './lib/performance';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { ErrorScreen } from './components/ErrorScreen';
 
 /**
  * Loading component shown during route transitions
@@ -23,20 +24,7 @@ function LoadingScreen() {
  * Error component for route-level errors
  */
 function RouteErrorComponent({ error }: { error: Error }) {
-  return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
-      <div className="text-center max-w-md">
-        <h1 className="text-2xl text-white mb-4">Something went wrong</h1>
-        <p className="text-slate-400 mb-6">{error.message}</p>
-        <button
-          onClick={() => window.location.reload()}
-          className="px-4 py-2 bg-indigo-500 hover:bg-indigo-600 rounded-lg text-white transition-colors"
-        >
-          Reload Page
-        </button>
-      </div>
-    </div>
-  );
+  return <ErrorScreen error={error} onReload={() => window.location.reload()} />;
 }
 
 /**
