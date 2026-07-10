@@ -68,6 +68,7 @@ Extract exactly what the duplication inventory demands, nothing speculative:
 - `Attributions.md` stays (license attribution, harmless).
 - Record in the gitignored `TODO` file: "Wire Tailwind v4 properly (vite plugin + globals.css as source, drop pre-compiled index.css) with pixel-parity verification."
 - Fix the rendered marketing copy that instructs visitors to use `react-render-insights/babel`: the real plugin path is `react-render-insights/babel-plugin` (`HowItWorks.tsx:17`, `Installation.tsx` babel snippets). Approved exception to the zero-visual-change rule — the site currently gives wrong instructions.
+- Fix the rendered API instructions (second approved copy exception, 2026-07-10): the site tells users to wrap their app in `<RenderInsights>` — that component does not exist — and to "Press Ctrl+Shift+D", a shortcut the library does not implement. Corrected copy: initialize with `init()` from `react-render-insights` (styles auto-injected, auto-disables in production) and use the floating toolbar to toggle highlights/inspector. Affects `HowItWorks` steps 03–04 and `Installation` step 3 snippet + step 4 text.
 
 ## Phase 5 — Demos (duplication only)
 
@@ -92,4 +93,4 @@ Feature branch off `main`; one conventional commit per phase (no AI co-author tr
 - Tailwind v4 wiring (recorded follow-up)
 - Any `packages/core` change
 - New unit tests for the website (marketing site; the library's 532 tests are unaffected)
-- Copy/SEO rewrites beyond removing fabricated data and fixing the `/babel-plugin` path (Phase 4)
+- Copy/SEO rewrites beyond removing fabricated data and the approved Phase 4 accuracy fixes (`/babel-plugin` path, `init()` API, toolbar toggle)

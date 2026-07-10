@@ -703,13 +703,43 @@ In `Features.tsx`: delete the moved array and icon imports, add `import { FEATUR
 
 - [ ] **Step 2: Create `content/use-cases.ts`** — same pattern: `UseCase` interface as specified above, `USE_CASES` constant with the four entries from `UseCases.tsx` lines 7-52 verbatim, icon imports (`Turtle, RefreshCw, HelpCircle, Zap`) move here. `UseCases.tsx` keeps its `Clock` import (used in JSX), imports `USE_CASES`, renames `useCases.map` → `USE_CASES.map`.
 
-- [ ] **Step 3: Create `content/how-it-works.ts`** — `HowItWorksStep` interface, `HOW_IT_WORKS_STEPS` from `HowItWorks.tsx` lines 6-31 verbatim **except one approved copy fix** in step 02:
+- [ ] **Step 3: Create `content/how-it-works.ts`** — `HowItWorksStep` interface plus this exact array. Steps 01 is verbatim from `HowItWorks.tsx`; steps 02–04 carry the **approved copy-accuracy fixes** (real babel-plugin path; `init()` instead of the nonexistent `<RenderInsights>` component; the floating toolbar instead of the nonexistent Ctrl+Shift+D shortcut):
 
 ```ts
-    code: 'plugins: ["react-render-insights/babel-plugin"]'
-```
+export interface HowItWorksStep {
+  number: string;
+  title: string;
+  description: string;
+  code: string;
+}
 
-(was `react-render-insights/babel` — wrong path; approved exception to the zero-visual-change rule.)
+export const HOW_IT_WORKS_STEPS: readonly HowItWorksStep[] = [
+  {
+    number: '01',
+    title: 'Install the Package',
+    description: 'Add React Render Insights to your project with a single command. Works with any React setup.',
+    code: 'npm install react-render-insights'
+  },
+  {
+    number: '02',
+    title: 'Configure Babel Plugin',
+    description: 'Our Babel plugin instruments your code at build time, preserving hook names and source locations.',
+    code: 'plugins: ["react-render-insights/babel-plugin"]'
+  },
+  {
+    number: '03',
+    title: 'Initialize Once',
+    description: 'Call init() in your app entry — or render the <Insights /> component. Styles are injected automatically.',
+    code: 'init(); // auto-disables in production'
+  },
+  {
+    number: '04',
+    title: 'Debug with Confidence',
+    description: 'Open the insights panel and see exactly why every component renders. Click to navigate to source.',
+    code: 'Toggle Highlights & Inspector from the toolbar'
+  }
+];
+```
 
 `HowItWorks.tsx` imports `HOW_IT_WORKS_STEPS`, maps over it.
 
@@ -760,7 +790,7 @@ In `ProblemSolution.tsx`, replace the single combined div (lines 34-38) with:
 ```
 Add the import to both files. The green "real names" mono blocks are NOT extracted — their content differs between the two files.
 
-- [ ] **Step 8: Run gates. Orchestrator: screenshot `/` — Features grid, UseCases, HowItWorks, Comparison table must be identical (except the babel-plugin code string in HowItWorks step 02, which is the approved fix).**
+- [ ] **Step 8: Run gates. Orchestrator: screenshot `/` — Features grid, UseCases, HowItWorks, Comparison table must be identical (except HowItWorks steps 02–04 text, which carry the approved copy-accuracy fixes).**
 
 - [ ] **Step 9: Commit**
 
@@ -784,7 +814,7 @@ git commit -m "refactor(website): extract section data to typed content modules"
   export const PACKAGE_MANAGERS: readonly PackageManager[];
   export const INSTALL_COMMANDS: Record<PackageManager, string>;
   export const BABEL_CONFIG_SNIPPET: string;
-  export const WRAP_APP_SNIPPET: string;
+  export const INIT_SNIPPET: string;
   ```
 
 - [ ] **Step 1: Create `apps/website/src/content/installation.ts`:**
@@ -806,18 +836,12 @@ export const BABEL_CONFIG_SNIPPET = `{
   "plugins": ["react-render-insights/babel-plugin"]
 }`;
 
-export const WRAP_APP_SNIPPET = `import { RenderInsights } from 'react-render-insights';
+export const INIT_SNIPPET = `import { init } from 'react-render-insights';
 
-function App() {
-  return (
-    <RenderInsights>
-      <YourApp />
-    </RenderInsights>
-  );
-}`;
+init(); // styles injected automatically; auto-disables in production`;
 ```
 
-(`babel-plugin` is the approved copy fix — the displayed and copied text both change. `WRAP_APP_SNIPPET` keeps today's copy verbatim; see plan-level note about the `RenderInsights` name being flagged separately.)
+(Both snippets carry approved copy-accuracy fixes — displayed and copied text change: `babel-plugin` is the real plugin path, and `init()` replaces the nonexistent `<RenderInsights>` wrapper shown today.)
 
 - [ ] **Step 2: Replace the entire content of `Installation.tsx` with:**
 
@@ -832,9 +856,9 @@ import { Copy, Check } from 'lucide-react';
 import { useState } from 'react';
 import {
   BABEL_CONFIG_SNIPPET,
+  INIT_SNIPPET,
   INSTALL_COMMANDS,
   PACKAGE_MANAGERS,
-  WRAP_APP_SNIPPET,
 } from '../../content/installation';
 
 interface CopyableStepProps {
@@ -908,16 +932,16 @@ export function Installation() {
                 />
 
                 <CopyableStep
-                  label="3. Wrap your application"
-                  code={WRAP_APP_SNIPPET}
+                  label="3. Initialize in your app entry"
+                  code={INIT_SNIPPET}
                   copied={copiedStep === 3}
-                  onCopy={() => copyToClipboard(WRAP_APP_SNIPPET, 3)}
+                  onCopy={() => copyToClipboard(INIT_SNIPPET, 3)}
                 />
 
                 <div className="pt-4 border-t border-slate-800">
                   <p className="text-slate-400 mb-2">4. Open the insights panel</p>
                   <p className="text-sm text-slate-500">
-                    Press <kbd className="px-2 py-1 bg-slate-800 rounded border border-slate-700">Ctrl+Shift+D</kbd> or click the floating button to toggle the insights panel
+                    Use the floating toolbar to toggle render highlights and open the inspector panel
                   </p>
                 </div>
               </div>
@@ -930,7 +954,7 @@ export function Installation() {
 }
 ```
 
-Structural notes for the reviewer: the Card no longer remounts per tab — only the step-1 `TabsContent` swaps. Radix keeps inactive `TabsContent` unmounted, so exactly one step-1 block renders at a time, inside the same `space-y-6` flow as before. `CopyableStep` renders the same div/pre/button markup as the old inline blocks. Visual output is unchanged; the copied text for step 2 changes to `babel-plugin` (approved).
+Structural notes for the reviewer: the Card no longer remounts per tab — only the step-1 `TabsContent` swaps. Radix keeps inactive `TabsContent` unmounted, so exactly one step-1 block renders at a time, inside the same `space-y-6` flow as before. `CopyableStep` renders the same div/pre/button markup as the old inline blocks. Approved copy changes in this section: step 2's snippet says `babel-plugin`; step 3 is retitled "Initialize in your app entry" and shows the `init()` snippet; step 4's text drops the fabricated Ctrl+Shift+D `<kbd>` and describes the floating toolbar. Everything else is pixel-identical.
 
 - [ ] **Step 3: Run gates. Orchestrator: screenshot the Installation section on all three tabs; click each copy button and verify the check-icon feedback still works.**
 
@@ -1855,12 +1879,14 @@ Expected: no matches. Fix any stragglers.
 ```bash
 grep -rn "react-render-insights/babel\"" apps/website/src
 grep -rn "react-render-insights/babel'" apps/website/src
+grep -rn "RenderInsights>" apps/website/src
+grep -rn "Ctrl+Shift" apps/website/src
 ```
-Expected: no matches (only `/babel-plugin` remains — check `vite.config.ts` still has it: `grep -n babel-plugin apps/website/vite.config.ts`).
+Expected: no matches for any of the four (only `/babel-plugin` remains — check `vite.config.ts` still has it: `grep -n babel-plugin apps/website/vite.config.ts`; `RenderInsights>` catches the removed fake `<RenderInsights>` wrapper without matching the brand name "React Render Insights").
 
 - [ ] **Step 2: Full gates one more time** (build, eslint vs baseline, tsc vs baseline).
 
-- [ ] **Step 3: Orchestrator full visual pass** — all 5 routes × 2 widths vs Task 1 baselines; the only allowed diffs are the two `babel-plugin` code strings (HowItWorks step 02 and Installation step 2). Full demo interaction pass per Task 16 Step 8.
+- [ ] **Step 3: Orchestrator full visual pass** — all 5 routes × 2 widths vs Task 1 baselines; the only allowed diffs are the approved copy-accuracy fixes (HowItWorks steps 02–04; Installation step 2 snippet, step 3 title+snippet, step 4 text). Full demo interaction pass per Task 16 Step 8.
 
 - [ ] **Step 4: Delete baseline scratch files**
 
@@ -1878,6 +1904,6 @@ Confirm: no `packages/core` changes except none (the pre-existing `event-handler
 
 ---
 
-## Flagged for Simone (not in any task)
+## Copy-accuracy fixes (approved 2026-07-10)
 
-The Installation/HowItWorks copy tells users to wrap their app in `<RenderInsights>` — that component does not exist; the real API is `init()` or `<Insights />` from `react-render-insights/react`. Step 4's "Press Ctrl+Shift+D" may be similarly stale. This is a marketing-copy accuracy problem, not a refactor problem — fixing it changes rendered text beyond the approved babel-plugin exception, so it needs a separate decision.
+The Installation/HowItWorks copy told users to wrap their app in `<RenderInsights>` (a component that does not exist — the real API is `init()` or `<Insights />` from `react-render-insights/react`) and to "Press Ctrl+Shift+D" (a shortcut the library does not implement — nothing in `packages/core` handles it). Simone approved fixing both; the corrections are baked into Task 8 Step 3 (HowItWorks steps 03–04) and Task 9 (Installation step 3 snippet + step 4 text), and swept in Task 18 Step 1.
