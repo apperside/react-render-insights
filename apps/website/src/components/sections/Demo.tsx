@@ -3,9 +3,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { ImageWithFallback } from '../ui/image-with-fallback';
 import { SectionHeader } from '../ui/section-header';
 import { fadeUpLarge, fadeUp, staggerChild, fadeIn } from '@/lib/motion-presets';
-import screenshot1 from 'figma:asset/cd2cd69598f3f568860b2e800981e822dab91d32.png';
-import screenshot2 from 'figma:asset/26923a01dfbff33af549880e72cf6e2ef79088e5.png';
-import screenshot3 from 'figma:asset/7dc1b6011d4053351013269d6b4f321a61c68777.png';
+import screenshot1 from '../../assets/demo-overview.png';
+import screenshot2 from '../../assets/demo-details.png';
+import screenshot3 from '../../assets/demo-timeline.png';
 
 export function Demo() {
   return (
