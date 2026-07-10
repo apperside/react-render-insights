@@ -2,34 +2,7 @@ import { Button } from '../ui/button';
 import { ArrowRight, Play, Github, Sparkles } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Badge } from '../ui/badge';
-
-// Static data extracted outside component to prevent recreation on each render
-const HERO_STATS = [
-  {
-    color: 'from-red-500 to-rose-500',
-    label: 'Hook Changes',
-    icon: '🔴',
-    description: 'useState, useEffect, etc.'
-  },
-  {
-    color: 'from-cyan-500 to-teal-500',
-    label: 'Prop Changes',
-    icon: '🔵',
-    description: 'Component props'
-  },
-  {
-    color: 'from-yellow-400 to-orange-500',
-    label: 'Class State',
-    icon: '🟡',
-    description: 'Class components'
-  },
-  {
-    color: 'from-green-400 to-emerald-500',
-    label: 'Parent Updates',
-    icon: '🟢',
-    description: 'Optimize opportunity'
-  }
-] as const;
+import { RENDER_CAUSES } from '../../content/render-causes';
 
 // Animation variants extracted outside component
 const containerVariants = {
@@ -81,7 +54,10 @@ export function Hero() {
             transition={{ duration: 0.5, delay: 0.1 }}
             className="inline-block mb-6"
           >
-            <Badge variant="secondary" className="px-4 py-2 bg-gradient-to-r from-indigo-500/10 to-purple-500/10 text-indigo-300 border-indigo-500/20">
+            <Badge
+              variant="secondary"
+              className="px-4 py-2 bg-gradient-to-r from-indigo-500/10 to-purple-500/10 text-indigo-300 border-indigo-500/20"
+            >
               <Sparkles className="w-4 h-4 inline mr-2" />
               Real hook names • IDE navigation • Zero production impact
             </Badge>
@@ -120,8 +96,8 @@ export function Hero() {
             animate="animate"
             transition={{ duration: 0.6, delay: 0.35 }}
           >
-            See real hook names, visual render highlights, and exact change tracking.
-            Find performance issues in <span className="text-indigo-400">seconds, not hours</span>.
+            See real hook names, visual render highlights, and exact change tracking. Find
+            performance issues in <span className="text-indigo-400">seconds, not hours</span>.
           </motion.p>
 
           <motion.div
@@ -132,17 +108,29 @@ export function Hero() {
             transition={{ duration: 0.6, delay: 0.4 }}
           >
             <a href="#interactive-demos">
-              <Button size="lg" className="gap-2 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-lg px-8">
+              <Button
+                size="lg"
+                className="gap-2 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-lg px-8"
+              >
                 Try Live Demos <Play className="w-5 h-5" />
               </Button>
             </a>
             <a href="#installation">
-              <Button size="lg" variant="outline" className="gap-2 border-slate-700 hover:bg-slate-800 text-lg px-8">
+              <Button
+                size="lg"
+                variant="outline"
+                className="gap-2 border-slate-700 hover:bg-slate-800 text-lg px-8"
+              >
                 Install Now <ArrowRight className="w-5 h-5" />
               </Button>
             </a>
             <Button size="lg" variant="ghost" className="gap-2 text-lg" asChild>
-              <a href="https://github.com" target="_blank" rel="noopener noreferrer" aria-label="View on GitHub">
+              <a
+                href="https://github.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="View on GitHub"
+              >
                 <Github className="w-5 h-5" /> GitHub
               </a>
             </Button>
@@ -166,20 +154,22 @@ export function Hero() {
           animate="animate"
           transition={{ duration: 0.8, delay: 0.6 }}
         >
-          {HERO_STATS.map((stat, index) => (
+          {RENDER_CAUSES.map((cause, index) => (
             <motion.div
-              key={stat.label}
+              key={cause.label}
               className="text-center p-6 rounded-xl bg-slate-900/50 border border-slate-800 hover:border-slate-700 transition-all group"
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.7 + index * 0.1 }}
               whileHover={{ y: -5 }}
             >
-              <div className={`text-4xl mb-3 inline-block px-4 py-2 rounded-lg bg-gradient-to-br ${stat.color} group-hover:scale-110 transition-transform`}>
-                {stat.icon}
+              <div
+                className={`text-4xl mb-3 inline-block px-4 py-2 rounded-lg bg-gradient-to-br ${cause.gradient} group-hover:scale-110 transition-transform`}
+              >
+                {cause.emoji}
               </div>
-              <div className="font-semibold mb-1 text-white">{stat.label}</div>
-              <div className="text-sm text-slate-400">{stat.description}</div>
+              <div className="font-semibold mb-1 text-white">{cause.label}</div>
+              <div className="text-sm text-slate-400">{cause.heroDescription}</div>
             </motion.div>
           ))}
         </motion.div>
@@ -194,7 +184,9 @@ export function Hero() {
         >
           <div className="inline-block px-6 py-3 bg-slate-900/50 border border-slate-800 rounded-full">
             <span className="text-slate-400">Debug React renders </span>
-            <span className="text-2xl bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent mx-2">faster than ever</span>
+            <span className="text-2xl bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent mx-2">
+              faster than ever
+            </span>
           </div>
         </motion.div>
       </div>
