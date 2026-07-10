@@ -2,11 +2,14 @@ import { motion } from 'motion/react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { ImageWithFallback } from '../ui/image-with-fallback';
 import { SectionHeader } from '../ui/section-header';
-import { fadeUpLarge, fadeUp, staggerChild, fadeIn } from '@/lib/motion-presets';
+import { fadeUpLarge, fadeUp, staggerChild, fadeIn, scaleUpMount } from '@/lib/motion-presets';
 import { RENDER_CAUSES } from '../../content/render-causes';
 import screenshot1 from '../../assets/demo-overview.png';
 import screenshot2 from '../../assets/demo-details.png';
 import screenshot3 from '../../assets/demo-timeline.png';
+
+const PULSE_ANIMATION = { scale: [1, 1.5, 1], opacity: [1, 0.5, 1] };
+const PULSE_TRANSITION = { duration: 2, repeat: Infinity, ease: 'easeInOut' } as const;
 
 export function Demo() {
   return (
@@ -29,9 +32,7 @@ export function Demo() {
             <TabsContent value="overview" className="space-y-4">
               <motion.div
                 className="rounded-xl overflow-hidden border border-slate-800 shadow-2xl bg-slate-950 relative group"
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.5 }}
+                {...scaleUpMount()}
               >
                 <ImageWithFallback
                   src={screenshot1}
@@ -41,15 +42,8 @@ export function Demo() {
                 {/* Animated pulse indicators */}
                 <motion.div
                   className="absolute top-4 right-4 w-3 h-3 bg-green-400 rounded-full"
-                  animate={{
-                    scale: [1, 1.5, 1],
-                    opacity: [1, 0.5, 1],
-                  }}
-                  transition={{
-                    duration: 2,
-                    repeat: Infinity,
-                    ease: 'easeInOut',
-                  }}
+                  animate={PULSE_ANIMATION}
+                  transition={PULSE_TRANSITION}
                 />
               </motion.div>
               <div className="text-center">
@@ -66,9 +60,7 @@ export function Demo() {
             <TabsContent value="details" className="space-y-4">
               <motion.div
                 className="rounded-xl overflow-hidden border border-slate-800 shadow-2xl bg-slate-950"
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.5 }}
+                {...scaleUpMount()}
               >
                 <ImageWithFallback
                   src={screenshot2}
@@ -90,9 +82,7 @@ export function Demo() {
             <TabsContent value="cycles" className="space-y-4">
               <motion.div
                 className="rounded-xl overflow-hidden border border-slate-800 shadow-2xl bg-slate-950"
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.5 }}
+                {...scaleUpMount()}
               >
                 <ImageWithFallback
                   src={screenshot3}

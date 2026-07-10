@@ -5,6 +5,9 @@ import { fadeUpLarge, fadeUp, fadeInLeft } from '@/lib/motion-presets';
 import { Check, X, Minus } from 'lucide-react';
 import { COMPARISON_ROWS, SELLING_POINTS } from '../../content/comparison';
 
+const checkSpring = (index: number) =>
+  ({ type: 'spring', stiffness: 500, delay: index * 0.03 + 0.2 }) as const;
+
 export function Comparison() {
   return (
     <section className="py-24 px-4">
@@ -74,11 +77,7 @@ export function Comparison() {
                             initial={{ scale: 0 }}
                             whileInView={{ scale: 1 }}
                             viewport={{ once: true }}
-                            transition={{
-                              type: 'spring',
-                              stiffness: 500,
-                              delay: index * 0.03 + 0.2,
-                            }}
+                            transition={checkSpring(index)}
                           >
                             <Check className="w-6 h-6 text-green-400 mx-auto" />
                           </motion.div>

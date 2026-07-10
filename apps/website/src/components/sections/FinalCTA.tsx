@@ -1,6 +1,16 @@
 import { motion } from 'motion/react';
 import { Button } from '../ui/button';
 import { ArrowRight, Github, BookOpen, Play } from 'lucide-react';
+import { fadeUpLarge, fadeIn, fadeUp } from '@/lib/motion-presets';
+
+const ORB_ANIMATION = { scale: [1, 1.3, 1], opacity: [0.3, 0.5, 0.3] };
+const ORB_TRANSITION = { duration: 8, repeat: Infinity, ease: 'easeInOut' } as const;
+const TERMINAL_LINE_REVEAL = {
+  initial: { opacity: 0 },
+  whileInView: { opacity: 1 },
+  viewport: { once: true },
+  transition: { duration: 0.3, delay: 0.6 },
+} as const;
 
 export function FinalCTA() {
   return (
@@ -9,25 +19,12 @@ export function FinalCTA() {
       <div className="absolute inset-0 bg-gradient-to-b from-indigo-500/10 via-purple-500/10 to-transparent pointer-events-none" />
       <motion.div
         className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-indigo-500/20 rounded-full blur-3xl"
-        animate={{
-          scale: [1, 1.3, 1],
-          opacity: [0.3, 0.5, 0.3],
-        }}
-        transition={{
-          duration: 8,
-          repeat: Infinity,
-          ease: "easeInOut"
-        }}
+        animate={ORB_ANIMATION}
+        transition={ORB_TRANSITION}
       />
 
       <div className="container mx-auto max-w-4xl relative">
-        <motion.div
-          className="text-center"
-          initial={{ opacity: 0, y: 40 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.8 }}
-        >
+        <motion.div className="text-center" {...fadeUpLarge()}>
           <h2 className="text-4xl md:text-6xl mb-6">
             <span className="bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">
               Start Debugging
@@ -47,10 +44,17 @@ export function FinalCTA() {
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-4 mb-12">
-            <Button size="lg" className="gap-2 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-lg px-8 py-6">
+            <Button
+              size="lg"
+              className="gap-2 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-lg px-8 py-6"
+            >
               Install Now <ArrowRight className="w-5 h-5" />
             </Button>
-            <Button size="lg" variant="outline" className="gap-2 border-slate-700 hover:bg-slate-800 text-lg px-8 py-6">
+            <Button
+              size="lg"
+              variant="outline"
+              className="gap-2 border-slate-700 hover:bg-slate-800 text-lg px-8 py-6"
+            >
               <Play className="w-5 h-5" /> Try Demo
             </Button>
           </div>
@@ -58,35 +62,35 @@ export function FinalCTA() {
           {/* Quick links */}
           <motion.div
             className="flex flex-wrap items-center justify-center gap-6 text-sm"
-            initial={{ opacity: 0 }}
-            whileInView={{ opacity: 1 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6, delay: 0.3 }}
+            {...fadeIn(0.3)}
           >
-            <a href="#github" className="flex items-center gap-2 text-slate-400 hover:text-white transition-colors">
+            <a
+              href="#github"
+              className="flex items-center gap-2 text-slate-400 hover:text-white transition-colors"
+            >
               <Github className="w-4 h-4" />
               GitHub Repository
             </a>
             <span className="text-slate-700">•</span>
-            <a href="#docs" className="flex items-center gap-2 text-slate-400 hover:text-white transition-colors">
+            <a
+              href="#docs"
+              className="flex items-center gap-2 text-slate-400 hover:text-white transition-colors"
+            >
               <BookOpen className="w-4 h-4" />
               Documentation
             </a>
             <span className="text-slate-700">•</span>
-            <a href="#examples" className="flex items-center gap-2 text-slate-400 hover:text-white transition-colors">
+            <a
+              href="#examples"
+              className="flex items-center gap-2 text-slate-400 hover:text-white transition-colors"
+            >
               <Play className="w-4 h-4" />
               Live Examples
             </a>
           </motion.div>
 
           {/* Terminal preview */}
-          <motion.div
-            className="mt-12 max-w-2xl mx-auto"
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6, delay: 0.4 }}
-          >
+          <motion.div className="mt-12 max-w-2xl mx-auto" {...fadeUp(0.4)}>
             <div className="bg-slate-950 border border-slate-800 rounded-lg p-6 text-left">
               <div className="flex items-center gap-2 mb-4">
                 <div className="w-3 h-3 rounded-full bg-red-500" />
@@ -101,14 +105,7 @@ export function FinalCTA() {
                   <span className="text-slate-300">react-render-insights</span>
                 </div>
                 <div className="text-slate-500">
-                  <motion.span
-                    initial={{ opacity: 0 }}
-                    whileInView={{ opacity: 1 }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 0.3, delay: 0.6 }}
-                  >
-                    ✓ Installed successfully
-                  </motion.span>
+                  <motion.span {...TERMINAL_LINE_REVEAL}>✓ Installed successfully</motion.span>
                 </div>
                 <div className="pt-2">
                   <span className="text-slate-500">$</span>{' '}

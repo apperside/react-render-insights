@@ -85,3 +85,29 @@ export const scaleUp = (delay = 0): MotionPreset => ({
   viewport: { once: true },
   transition: { duration: 0.5, delay },
 });
+
+type MountPreset = {
+  initial: { opacity: number; y?: number; scale?: number };
+  animate: { opacity: number; y?: number; scale?: number };
+  transition: { duration: number; delay?: number };
+};
+
+/**
+ * Mount-triggered fade up (y: 20). Unlike fadeUp this fires on mount,
+ * not on scroll into view — used for route-level page entrances.
+ */
+export const fadeUpMount = (delay = 0): MountPreset => ({
+  initial: { opacity: 0, y: 20 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.5, delay },
+});
+
+/**
+ * Mount-triggered scale up. Used for tab-content reveals that must
+ * replay every time the content remounts (e.g. Demo screenshots).
+ */
+export const scaleUpMount = (delay = 0): MountPreset => ({
+  initial: { opacity: 0, scale: 0.95 },
+  animate: { opacity: 1, scale: 1 },
+  transition: { duration: 0.5, delay },
+});
