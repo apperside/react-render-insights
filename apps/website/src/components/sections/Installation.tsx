@@ -6,6 +6,35 @@ import { SectionHeader } from '../ui/section-header';
 import { fadeUpLarge } from '@/lib/motion-presets';
 import { Copy, Check } from 'lucide-react';
 import { useState } from 'react';
+import {
+  BABEL_CONFIG_SNIPPET,
+  INIT_SNIPPET,
+  INSTALL_COMMANDS,
+  PACKAGE_MANAGERS,
+} from '../../content/installation';
+
+interface CopyableStepProps {
+  label: string;
+  code: string;
+  copied: boolean;
+  onCopy: () => void;
+}
+
+function CopyableStep({ label, code, copied, onCopy }: CopyableStepProps) {
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-3">
+        <span className="text-slate-400">{label}</span>
+        <Button size="sm" variant="ghost" onClick={onCopy}>
+          {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+        </Button>
+      </div>
+      <pre className="bg-slate-950 border border-slate-800 rounded-lg p-4 overflow-x-auto">
+        <code className="text-indigo-300">{code}</code>
+      </pre>
+    </div>
+  );
+}
 
 export function Installation() {
   const [copiedStep, setCopiedStep] = useState<number | null>(null);
@@ -27,112 +56,53 @@ export function Installation() {
         <motion.div {...fadeUpLarge()}>
           <Tabs defaultValue="npm" className="w-full">
             <TabsList className="grid w-full max-w-md mx-auto grid-cols-3 mb-8 bg-slate-900/50">
-              <TabsTrigger value="npm" className="data-[state=inactive]:text-slate-400">npm</TabsTrigger>
-              <TabsTrigger value="yarn" className="data-[state=inactive]:text-slate-400">yarn</TabsTrigger>
-              <TabsTrigger value="pnpm" className="data-[state=inactive]:text-slate-400">pnpm</TabsTrigger>
+              {PACKAGE_MANAGERS.map((manager) => (
+                <TabsTrigger
+                  key={manager}
+                  value={manager}
+                  className="data-[state=inactive]:text-slate-400"
+                >
+                  {manager}
+                </TabsTrigger>
+              ))}
             </TabsList>
 
-            {['npm', 'yarn', 'pnpm'].map(manager => (
-              <TabsContent key={manager} value={manager}>
-                <Card variant="glass" className="p-8">
-                  <div className="space-y-6">
-                    <div>
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-slate-400">1. Install the package</span>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => copyToClipboard(
-                            manager === 'npm' ? 'npm install react-render-insights' :
-                            manager === 'yarn' ? 'yarn add react-render-insights' :
-                            'pnpm add react-render-insights',
-                            1
-                          )}
-                        >
-                          {copiedStep === 1 ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                        </Button>
-                      </div>
-                      <pre className="bg-slate-950 border border-slate-800 rounded-lg p-4 overflow-x-auto">
-                        <code className="text-indigo-300">
-                          {manager === 'npm' && 'npm install react-render-insights'}
-                          {manager === 'yarn' && 'yarn add react-render-insights'}
-                          {manager === 'pnpm' && 'pnpm add react-render-insights'}
-                        </code>
-                      </pre>
-                    </div>
+            <Card variant="glass" className="p-8">
+              <div className="space-y-6">
+                {PACKAGE_MANAGERS.map((manager) => (
+                  <TabsContent key={manager} value={manager}>
+                    <CopyableStep
+                      label="1. Install the package"
+                      code={INSTALL_COMMANDS[manager]}
+                      copied={copiedStep === 1}
+                      onCopy={() => copyToClipboard(INSTALL_COMMANDS[manager], 1)}
+                    />
+                  </TabsContent>
+                ))}
 
-                    <div>
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-slate-400">2. Configure Babel</span>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => copyToClipboard(
-                            `{
-  "plugins": ["react-render-insights/babel"]
-}`,
-                            2
-                          )}
-                        >
-                          {copiedStep === 2 ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                        </Button>
-                      </div>
-                      <pre className="bg-slate-950 border border-slate-800 rounded-lg p-4 overflow-x-auto">
-                        <code className="text-indigo-300">
-{`{
-  "plugins": ["react-render-insights/babel"]
-}`}
-                        </code>
-                      </pre>
-                    </div>
+                <CopyableStep
+                  label="2. Configure Babel"
+                  code={BABEL_CONFIG_SNIPPET}
+                  copied={copiedStep === 2}
+                  onCopy={() => copyToClipboard(BABEL_CONFIG_SNIPPET, 2)}
+                />
 
-                    <div>
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-slate-400">3. Wrap your application</span>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => copyToClipboard(
-                            `import { RenderInsights } from 'react-render-insights';
+                <CopyableStep
+                  label="3. Initialize in your app entry"
+                  code={INIT_SNIPPET}
+                  copied={copiedStep === 3}
+                  onCopy={() => copyToClipboard(INIT_SNIPPET, 3)}
+                />
 
-function App() {
-  return (
-    <RenderInsights>
-      <YourApp />
-    </RenderInsights>
-  );
-}`,
-                            3
-                          )}
-                        >
-                          {copiedStep === 3 ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                        </Button>
-                      </div>
-                      <pre className="bg-slate-950 border border-slate-800 rounded-lg p-4 overflow-x-auto">
-                        <code className="text-indigo-300">
-{`import { RenderInsights } from 'react-render-insights';
-
-function App() {
-  return (
-    <RenderInsights>
-      <YourApp />
-    </RenderInsights>
-  );
-}`}
-                        </code>
-                      </pre>
-                    </div>
-
-                    <div className="pt-4 border-t border-slate-800">
-                      <p className="text-slate-400 mb-2">4. Open the insights panel</p>
-                      <p className="text-sm text-slate-500">
-                        Press <kbd className="px-2 py-1 bg-slate-800 rounded border border-slate-700">Ctrl+Shift+D</kbd> or click the floating button to toggle the insights panel
-                      </p>
-                    </div>
-                  </div>
-                </Card>
-              </TabsContent>
-            ))}
+                <div className="pt-4 border-t border-slate-800">
+                  <p className="text-slate-400 mb-2">4. Open the insights panel</p>
+                  <p className="text-sm text-slate-500">
+                    Use the floating toolbar to toggle render highlights and open the inspector
+                    panel
+                  </p>
+                </div>
+              </div>
+            </Card>
           </Tabs>
         </motion.div>
       </div>
