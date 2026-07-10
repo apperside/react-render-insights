@@ -1,7 +1,7 @@
 import { createRouter, RouterProvider } from '@tanstack/react-router';
 import { routeTree } from './routeTree.gen';
 import { Suspense, useEffect } from 'react';
-import { reportWebVitals, preloadCriticalAssets } from './lib/performance';
+import { reportWebVitals } from './lib/performance';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
 /**
@@ -81,9 +81,6 @@ export default function App() {
   useEffect(() => {
     // Initialize performance monitoring in development
     reportWebVitals();
-
-    // Preload critical assets
-    preloadCriticalAssets();
   }, []);
 
   return (
