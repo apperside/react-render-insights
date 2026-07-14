@@ -1,9 +1,6 @@
 import { createLazyFileRoute, Link } from '@tanstack/react-router';
-import { motion } from 'motion/react';
 import { ArrowLeft } from 'lucide-react';
-import { SectionHeader } from '../components/ui/section-header';
-import { DemosList } from '../components/sections/DemosList';
-import { fadeUp } from '@/lib/motion-presets';
+import { DemosOverview } from '../components/sections/DemosOverview';
 
 export const Route = createLazyFileRoute('/examples')({
   component: ExamplesPage,
@@ -22,21 +19,7 @@ function ExamplesPage() {
           Back to Home
         </Link>
 
-        <SectionHeader
-          title="Interactive Demos"
-          description="Experience common React performance issues firsthand. Each demo intentionally includes rendering problems that React Render Insights would help you identify."
-        />
-
-        <DemosList />
-
-        <motion.div
-          className="text-center mt-12"
-          {...fadeUp(0.3)}
-        >
-          <p className="text-sm text-slate-500">
-            All demos include console logs showing re-render patterns. Open DevTools to see what's happening!
-          </p>
-        </motion.div>
+        <DemosOverview title="Interactive Demos" />
       </div>
     </div>
   );
