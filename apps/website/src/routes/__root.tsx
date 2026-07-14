@@ -2,6 +2,7 @@ import { createRootRoute, Outlet, Link } from '@tanstack/react-router';
 import { Header } from '../components/layout/Header';
 import { Footer } from '../components/layout/Footer';
 import { DocumentHead } from '../components/layout/DocumentHead';
+import { GRADIENT_BRAND } from '../lib/styles';
 
 export const Route = createRootRoute({
   component: RootComponent,
@@ -18,7 +19,7 @@ function NotFoundComponent() {
         <p className="text-xl text-slate-400 mb-8">Page not found</p>
         <Link
           to="/"
-          className="inline-block px-6 py-3 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-lg hover:from-indigo-600 hover:to-purple-700 transition-all"
+          className={`inline-block px-6 py-3 ${GRADIENT_BRAND} rounded-lg hover:from-indigo-600 hover:to-purple-700 transition-all`}
         >
           Back to Home
         </Link>
@@ -32,7 +33,10 @@ function RootComponent() {
     <>
       <DocumentHead />
       <div className="min-h-screen bg-slate-950 text-slate-100">
-        <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-indigo-600 focus:text-white focus:rounded-lg">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-indigo-600 focus:text-white focus:rounded-lg"
+        >
           Skip to main content
         </a>
         <Header />

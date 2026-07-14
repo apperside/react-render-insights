@@ -3,6 +3,7 @@ import { ArrowRight, Play, Github, Sparkles } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Badge } from '../ui/badge';
 import { RENDER_CAUSES } from '../../content/render-causes';
+import { GRADIENT_BRAND_HOVER } from '../../lib/styles';
 
 // Animation variants extracted outside component
 const containerVariants = {
@@ -108,10 +109,7 @@ export function Hero() {
             transition={{ duration: 0.6, delay: 0.4 }}
           >
             <a href="#interactive-demos">
-              <Button
-                size="lg"
-                className="gap-2 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-lg px-8"
-              >
+              <Button size="lg" className={`gap-2 ${GRADIENT_BRAND_HOVER} text-lg px-8`}>
                 Try Live Demos <Play className="w-5 h-5" />
               </Button>
             </a>

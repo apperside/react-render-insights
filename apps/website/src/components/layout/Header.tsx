@@ -3,6 +3,7 @@ import { Github, Menu, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { memo, useCallback, useState } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
+import { GRADIENT_BRAND, GRADIENT_BRAND_HOVER } from '../../lib/styles';
 
 type NavItem =
   { label: string; to: '/'; hash: string } | { label: string; to: '/examples'; hash?: undefined };
@@ -39,7 +40,7 @@ const NavLinks = memo(function NavLinks({ variant, onNavigate }: NavLinksProps) 
           {item.label}
           {isDesktop && (
             <span
-              className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-indigo-500 to-purple-600 group-hover:w-full transition-all duration-300"
+              className={`absolute -bottom-1 left-0 w-0 h-0.5 ${GRADIENT_BRAND} group-hover:w-full transition-all duration-300`}
               aria-hidden="true"
             />
           )}
@@ -120,11 +121,7 @@ export function Header() {
               <span>GitHub</span>
             </a>
           </Button>
-          <Button
-            size="sm"
-            className="bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 hidden sm:inline-flex"
-            asChild
-          >
+          <Button size="sm" className={`${GRADIENT_BRAND_HOVER} hidden sm:inline-flex`} asChild>
             <Link
               to="/"
               hash="installation"
@@ -175,11 +172,7 @@ export function Header() {
                     GitHub
                   </a>
                 </Button>
-                <Button
-                  size="sm"
-                  className="bg-gradient-to-r from-indigo-500 to-purple-600"
-                  asChild
-                >
+                <Button size="sm" className={GRADIENT_BRAND} asChild>
                   <Link
                     to="/"
                     hash="installation"

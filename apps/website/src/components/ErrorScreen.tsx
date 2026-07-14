@@ -1,5 +1,6 @@
 import { Button } from './ui/button';
 import { AlertCircle, RefreshCw } from 'lucide-react';
+import { GRADIENT_BRAND_HOVER } from '../lib/styles';
 
 interface ErrorScreenProps {
   error: Error | null;
@@ -39,10 +40,7 @@ export function ErrorScreen({ error, onRetry, onReload }: ErrorScreenProps) {
             </Button>
           )}
 
-          <Button
-            onClick={onReload}
-            className="gap-2 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700"
-          >
+          <Button onClick={onReload} className={`gap-2 ${GRADIENT_BRAND_HOVER}`}>
             Reload Page
           </Button>
         </div>

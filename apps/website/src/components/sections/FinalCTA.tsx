@@ -2,6 +2,7 @@ import { motion } from 'motion/react';
 import { Button } from '../ui/button';
 import { ArrowRight, Github, BookOpen, Play } from 'lucide-react';
 import { fadeUpLarge, fadeIn, fadeUp } from '@/lib/motion-presets';
+import { GRADIENT_BRAND_HOVER } from '@/lib/styles';
 
 const ORB_ANIMATION = { scale: [1, 1.3, 1], opacity: [0.3, 0.5, 0.3] };
 const ORB_TRANSITION = { duration: 8, repeat: Infinity, ease: 'easeInOut' } as const;
@@ -44,10 +45,7 @@ export function FinalCTA() {
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-4 mb-12">
-            <Button
-              size="lg"
-              className="gap-2 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-lg px-8 py-6"
-            >
+            <Button size="lg" className={`gap-2 ${GRADIENT_BRAND_HOVER} text-lg px-8 py-6`}>
               Install Now <ArrowRight className="w-5 h-5" />
             </Button>
             <Button

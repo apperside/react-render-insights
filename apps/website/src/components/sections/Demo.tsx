@@ -3,6 +3,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { ImageWithFallback } from '../ui/image-with-fallback';
 import { SectionHeader } from '../ui/section-header';
 import { fadeUpLarge, fadeUp, staggerChild, fadeIn, scaleUpMount } from '@/lib/motion-presets';
+import { GRADIENT_BRAND_HOVER } from '@/lib/styles';
 import { RENDER_CAUSES } from '../../content/render-causes';
 import screenshot1 from '../../assets/demo-overview.png';
 import screenshot2 from '../../assets/demo-details.png';
@@ -132,7 +133,7 @@ export function Demo() {
           <p className="text-slate-400 mb-4">Want to try this in your own app?</p>
           <a
             href="#installation"
-            className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 rounded-lg transition-all"
+            className={`inline-flex items-center gap-2 px-6 py-3 ${GRADIENT_BRAND_HOVER} rounded-lg transition-all`}
           >
             Install in 2 Minutes →
           </a>
