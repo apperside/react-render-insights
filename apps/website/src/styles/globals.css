@@ -1,3 +1,10 @@
+/*
+ * NOT IMPORTED ANYWHERE (yet). This is the Tailwind v4 source (design
+ * tokens) that Figma Make exported alongside the pre-compiled
+ * src/index.css actually used by the app. Kept as the source of truth
+ * for the planned "wire Tailwind properly" follow-up — see TODO.
+ */
+
 @custom-variant dark (&:is(.dark *));
 
 :root {
@@ -133,7 +140,7 @@
  * Base typography. This is not applied to elements which have an ancestor with a Tailwind text class.
  */
 @layer base {
-  :where(:not(:has([class*=" text-"]), :not(:has([class^="text-"])))) {
+  :where(:not(:has([class*=' text-']), :not(:has([class^='text-'])))) {
     h1 {
       font-size: var(--text-2xl);
       font-weight: var(--font-weight-medium);
