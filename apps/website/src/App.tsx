@@ -38,6 +38,8 @@ function RouteErrorComponent({ error }: { error: Error }) {
  */
 const router = createRouter({
   routeTree,
+  // Follows Vite's `base` (e.g. /react-render-insights/ on GitHub Pages); '/' locally
+  basepath: import.meta.env.BASE_URL,
   // Use browser history (default) - clean URLs, better SEO
   // No need to specify history - browser history is the default
 
