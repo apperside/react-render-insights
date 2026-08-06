@@ -37,7 +37,7 @@ jobs:
       # SPA fallback: GitHub Pages serves 404.html for unknown paths,
       # letting the router handle deep links like /examples/counter
       - run: cp apps/website/build/index.html apps/website/build/404.html
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v3
         with:
           path: apps/website/build
